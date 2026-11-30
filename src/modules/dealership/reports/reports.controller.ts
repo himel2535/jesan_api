@@ -8,6 +8,7 @@ import {
   DailySummaryQueryDto,
   DuesReportQueryDto,
   ExpensesReportQueryDto,
+  FiscalYearQueryDto,
   SalesReportQueryDto,
   StockMovementsReportQueryDto,
   StockReportQueryDto,
@@ -17,10 +18,12 @@ import {
   DailySummaryResponse,
   DuesReportResponse,
   ExpensesReportResponse,
+  FiscalYearReportResponse,
   SalesReportResponse,
   StockMovementsReportResponse,
   StockReportResponse,
 } from './dto/responses';
+import { FiscalYearReportService } from './fiscal-year.service';
 import { ReportsService } from './reports.service';
 
 /**
@@ -30,7 +33,10 @@ import { ReportsService } from './reports.service';
  */
 @Controller('b/:businessSlug/reports')
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly fiscalYear: FiscalYearReportService,
+  ) {}
 
   @Get('sales')
   @RequirePermission('report.view')
@@ -82,5 +88,17 @@ export class ReportsController {
   @SerializeWith(DailySummaryResponse)
   dailySummary(@CurrentAccess() access: BusinessAccess, @Query() query: DailySummaryQueryDto) {
     return this.reports.dailySummary(access, query);
+  }
+
+  /**
+   * The yearly update (July to June), month by month. The one report that carries purchase money
+   * and commission, so the same gates apply as everywhere: `product.cost.view` and
+   * `commission.view` drop those keys on the server, `customer.due.view` the due figures.
+   */
+  @Get('fiscal-year')
+  @RequirePermission('report.view')
+  @SerializeWith(FiscalYearReportResponse)
+  fiscalYearReport(@CurrentAccess() access: BusinessAccess, @Query() query: FiscalYearQueryDto) {
+    return this.fiscalYear.read(access, query);
   }
 }

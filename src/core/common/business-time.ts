@@ -53,6 +53,19 @@ export function periodOf(date: string): number {
   return Number(date.slice(0, 4)) * 100 + Number(date.slice(5, 7));
 }
 
+/**
+ * The first `YYYYMM` period whose 1st day is on or after `date`: this month when `date` is the 1st,
+ * otherwise next month. A month typed by hand (no day known) belongs to a date window only when the
+ * window contains its 1st, so a "today" or mid-month window never swallows a whole month.
+ */
+export function firstPeriodOnOrAfter(date: string): number {
+  const period = periodOf(date);
+  if (date.slice(8, 10) === '01') {
+    return period;
+  }
+  return period % 100 === 12 ? period + 89 : period + 1;
+}
+
 /** Offset of the time zone from UTC at an instant, in minutes (Dhaka: +360). */
 function offsetMinutes(timeZone: string, instant: Date): number {
   const parts = new Intl.DateTimeFormat('en-US', {

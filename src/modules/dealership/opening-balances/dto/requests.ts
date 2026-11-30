@@ -73,6 +73,11 @@ export class CreateOpeningBalanceDto {
   @IsString()
   @Matches(MONEY_PATTERN, { message: `dueAmount ${MONEY_MESSAGE}` })
   dueAmount?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `collectionAmount ${MONEY_MESSAGE}` })
+  collectionAmount?: string;
 }
 
 /**
@@ -115,4 +120,9 @@ export class UpdateOpeningBalanceDto extends ReasonDto {
   @IsString()
   @Matches(MONEY_PATTERN, { message: `dueAmount ${MONEY_MESSAGE}` })
   dueAmount?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `collectionAmount ${MONEY_MESSAGE}` })
+  collectionAmount?: string;
 }

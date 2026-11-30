@@ -70,15 +70,16 @@ export class DashboardService {
       cashMethods,
     );
     // Owner-typed pre-platform months have no method, so like a commission
-    // receipt with no method, they land in `unassigned`: sales and commission
-    // as money in, purchase and expense as money out.
+    // receipt with no method, they land in `unassigned`: the collected cash and the
+    // commission as money in, purchase and expense as money out (their sales are not
+    // money in: live sales are not either, only collections are).
     buckets.unassigned.opening = buckets.unassigned.opening
-      .add(openingBeforeFlows.sales)
+      .add(openingBeforeFlows.collection)
       .add(openingBeforeFlows.commission)
       .sub(openingBeforeFlows.purchase)
       .sub(openingBeforeFlows.expense);
     buckets.unassigned.in = buckets.unassigned.in
-      .add(openingRangeFlows.sales)
+      .add(openingRangeFlows.collection)
       .add(openingRangeFlows.commission);
     buckets.unassigned.out = buckets.unassigned.out
       .add(openingRangeFlows.purchase)
@@ -105,7 +106,23 @@ export class DashboardService {
     const config = await this.context.config(access.businessId);
     const current = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
-    return { current: await kpiWindow(db, current) };
+    const [live, opening] = await Promise.all([
+      kpiWindow(db, current),
+      this.openingBalances.flowTotalsInRange(access.businessId, current.from, current.to),
+    ]);
+    // The owner-typed pre-platform months whose 1st falls in the window add on top of the live
+    // figures, so "All Time" and a fiscal-year window match the paper books.
+    return {
+      current: {
+        ...live,
+        collection: moneyString(new Prisma.Decimal(live.collection).add(opening.collection)),
+        sales: moneyString(new Prisma.Decimal(live.sales).add(opening.sales)),
+        salesQuantity: new Prisma.Decimal(live.salesQuantity).add(opening.salesQuantity).toFixed(3),
+        purchaseQuantity: new Prisma.Decimal(live.purchaseQuantity)
+          .add(opening.purchaseQuantity)
+          .toFixed(3),
+      },
+    };
   }
 
   /**
@@ -148,6 +165,7 @@ export class DashboardService {
           salesQuantity: true,
           purchaseAmount: true,
           purchaseQuantity: true,
+          collectionAmount: true,
         },
       }),
     ]);
@@ -192,6 +210,7 @@ export class DashboardService {
     for (const row of openingRows) {
       const month = rows.get(monthKey(year, row.period % 100));
       if (!month) continue;
+      month.collection = month.collection.add(row.collectionAmount);
       month.sales = month.sales.add(row.salesAmount);
       month.salesQuantity = month.salesQuantity.add(row.salesQuantity);
       month.purchaseAmount = month.purchaseAmount.add(row.purchaseAmount);
@@ -224,8 +243,9 @@ export class DashboardService {
    * zero: `costComplete` is false while any were delivered in the window.
    *
    * Collection is reported but never fed into profit: money coming in is not
-   * revenue. Customer due adds the owner-typed lifetime opening due on top of
-   * the live snapshot (both are a point-in-time total, never windowed).
+   * revenue. Customer due is the live snapshot of what active customers owe now
+   * (each customer starts from their own opening balance); the owner-typed month-end
+   * due figures are snapshots too and are never added to it.
    *
    * A window that reaches back before the platform also folds in the owner-typed
    * opening-balance months inside it: their sales, purchase, expense and commission
@@ -255,7 +275,6 @@ export class DashboardService {
       valueOpening,
       valueClosing,
       openingFlows,
-      openingDue,
     ] = await Promise.all([
       db.delivery.aggregate({
         where: { status: 'active', deliveryDate: range },
@@ -307,7 +326,6 @@ export class DashboardService {
       this.stockValueAt(db, dayBefore),
       this.stockValueAt(db, toDbDate(to)),
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
-      this.openingBalances.lifetimeDue(access.businessId),
     ]);
 
     const amountOf = (type: string, direction: 'in' | 'out') =>
@@ -316,7 +334,7 @@ export class DashboardService {
     const sales = (deliveries._sum.totalAmount ?? ZERO).add(openingFlows.sales);
     const expenses = amountOf('expense', 'out').add(openingFlows.expense);
     const commissionReceived = amountOf('commission_receipt', 'in').add(openingFlows.commission);
-    const collection = amountOf('collection', 'in');
+    const collection = amountOf('collection', 'in').add(openingFlows.collection);
     const totalPurchase = (purchases._sum.totalAmount ?? ZERO).add(openingFlows.purchase);
     const cogs = snapshots
       .reduce((sum, line) => sum.add(line.costAmount ?? ZERO), ZERO)
@@ -339,7 +357,7 @@ export class DashboardService {
       to,
       sales: moneyString(sales),
       collection: moneyString(collection),
-      customerDue: moneyString((due._sum.currentBalance ?? ZERO).add(openingDue)),
+      customerDue: moneyString(due._sum.currentBalance ?? ZERO),
       expenses: moneyString(expenses),
       commissionReceived: moneyString(commissionReceived),
       totalPurchase: moneyString(totalPurchase),
@@ -366,7 +384,9 @@ export class DashboardService {
       // True only when every bag delivered in the window had a known cost; otherwise the
       // cost of goods sold, gross profit and net profit are incomplete, not verified.
       costComplete: uncostedDelivered.isZero() && deliveredLines === 0,
-      purchaseQuantity: (purchases._sum.totalQuantity ?? ZERO).toFixed(3),
+      purchaseQuantity: (purchases._sum.totalQuantity ?? ZERO)
+        .add(openingFlows.purchaseQuantity)
+        .toFixed(3),
       openingStockQuantity: (stockQuantityOpening._sum.quantity ?? ZERO).toFixed(3),
       closingStockQuantity: (stockQuantityClosing._sum.quantity ?? ZERO).toFixed(3),
       openingStockValue: moneyString(valueOpening.toDecimalPlaces(2)),

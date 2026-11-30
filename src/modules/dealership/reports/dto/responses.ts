@@ -146,3 +146,55 @@ export class DailySummaryResponse {
   @VisibleWith('cashbook.view')
   cash!: DailyCash;
 }
+
+/**
+ * The yearly update. Purchase money needs `product.cost.view`, commission `commission.view`
+ * (owner-only), bags bought `purchase.view`, and every "due" figure `customer.due.view`: the keys
+ * are dropped on the server, not hidden in the browser.
+ */
+export class FiscalYearMonthResponse {
+  @Expose() period!: number;
+  @Expose() fiscalYear!: number;
+  @Expose() month!: number;
+  /** `opening` (typed), `live` (software), `missing` (a gap in the typed months) or `future`. */
+  @Expose() source!: string;
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() collectionAmount!: string;
+  @Expose() expenseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+  @VisibleWith('customer.due.view') dueAtEnd!: string | null;
+  @VisibleWith('customer.due.view') dueCheck!: string | null;
+}
+
+export class FiscalYearTotalsResponse {
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() collectionAmount!: string;
+  @Expose() expenseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+  @VisibleWith('customer.due.view') dueAtEnd!: string | null;
+}
+
+export class FiscalYearGoLiveResponse {
+  @Expose() fiscalYear!: number;
+  @Expose() month!: number;
+  @Expose() typedDue!: string;
+  @Expose() softwareDue!: string;
+  @Expose() difference!: string;
+}
+
+export class FiscalYearReportResponse {
+  @Expose() fiscalYear!: number;
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @Expose() @Type(() => FiscalYearMonthResponse) months!: FiscalYearMonthResponse[];
+  @Expose() @Type(() => FiscalYearTotalsResponse) totals!: FiscalYearTotalsResponse;
+  @VisibleWith('customer.due.view')
+  @Type(() => FiscalYearGoLiveResponse)
+  goLiveCheck!: FiscalYearGoLiveResponse | null;
+}
