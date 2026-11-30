@@ -21,6 +21,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 13. [খরচ, ক্যাশ বই ও মূল রিপোর্ট](#১৩-খরচ-ক্যাশ-বই-ও-মূল-রিপোর্ট)
 14. [হিসাব (Accounts)](#১৪-হিসাব-accounts)
 14-ক. [ড্যাশবোর্ড: নগদ অবস্থান ও মাসিক সারসংক্ষেপ](#১৪-ক-ড্যাশবোর্ড-নগদ-অবস্থান-ও-মাসিক-সারসংক্ষেপ)
+14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
 15. [ত্রুটির রূপ ও কোড](#১৫-ত্রুটির-রূপ-ও-কোড)
 16. [রোল ও অনুমতি](#১৬-রোল-ও-অনুমতি)
 
@@ -236,6 +237,9 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/dashboard/kpis?from=&to=&prevFrom=&prevTo=` | হ্যাঁ | `report.view` (কেনার বস্তা `purchase.view`) | 200 |
 | GET | `/b/:businessSlug/dashboard/monthly-series?year=` | হ্যাঁ | `report.view` (কেনার টাকায় `product.cost.view`) | 200 |
 | GET | `/b/:businessSlug/dashboard/commission-series?year=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
+| GET | `/b/:businessSlug/opening-balances?fiscalYear=&page=` | হ্যাঁ | `opening.balance.view` বা `opening.balance.manage` | 200 |
+| POST | `/b/:businessSlug/opening-balances` | হ্যাঁ | `opening.balance.manage` | 201 |
+| PATCH | `/b/:businessSlug/opening-balances/:id` | হ্যাঁ | `opening.balance.manage` + `reason` | 200 |
 
 `/b/:businessSlug/...` পথে আগে যাচাই হয় ইউজার ওই ব্যবসায় ঢুকতে পারেন কি না, তারপর অনুমতি। অজানা ব্যবসা আর ঢোকার অনুমতি নেই, দুটোই একই 403।
 
@@ -2192,6 +2196,72 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - **দাম-অজানা ব্যাচ** (`source=adjustment`): `unitCost`, `purchaseValue`, `remainingValue`, `cogs`, `grossProfit`, `profitPerBag` সব `null`, `costComplete: false` — শূন্য নয়, যাচাইহীন।
 - `GET inventory/batches/:id` একই ঘরগুলোর সঙ্গে `deliveries` (কোন ডেলিভারি কত বস্তা, খরচ ও আয় নিয়েছে, তারিখের ক্রমে) আর `events` (প্রাপ্তি, সংশোধন, বাতিল — শুধু-যোগ-হওয়া ইতিহাস) দেয়। অন্য ব্যবসার বা না-থাকা id হলে 404 `BATCH_NOT_FOUND`।
 
+## ১৪-খ. শুরুর হিসাব (Opening balances)
+
+পথের উপসর্গ `/b/:businessSlug/opening-balances`। ব্যবসা প্ল্যাটফর্মে আসার আগে যে মাসগুলো চলেছে, তার হিসাব। কিছুই গণনা হয় না: মালিক প্রতি মাসের সংখ্যা নিজে লেখেন, এক মাসে একটাই সারি। **এই ধাপে কোনো রিপোর্ট এই সংখ্যা ব্যবহার করে না** — শুধু রাখা ও সংশোধনের ব্যবস্থা।
+
+অর্থবছর জুলাই–জুন: `fiscalYear: 2024` মানে জুলাই ২০২৪ – জুন ২০২৫। `month` ৭–১২ ওই অর্থবছরের (জুলাই ২০২৪ → `month: 7`), আর ১–৬ পরের ক্যালেন্ডার বছরের (জানুয়ারি ২০২৫ → `month: 1`)। ডাটাবেসে শুধু মাস (`YYYYMM`) থাকে; `fiscalYear` ও `month` API-তেই গণনা হয়।
+
+**`POST opening-balances`** (`opening.balance.manage`; ডিফল্টে মালিক-স্তর):
+
+```json
+{
+  "fiscalYear": 2024,
+  "month": 7,
+  "purchaseAmount": "125000.00",
+  "purchaseQuantity": "500",
+  "salesAmount": "140000.00",
+  "salesQuantity": "480",
+  "commissionAmount": "3500.00",
+  "expenseAmount": "9000.00"
+}
+```
+
+- `fiscalYear` ২০০০–২১০০, `month` ১–১২; ছয়টা সংখ্যার ঘর ঐচ্ছিক, না দিলে `"0"`।
+- টাকা স্ট্রিং, দুই দশমিক (`"125000.00"`); পরিমাণ স্ট্রিং, তিন দশমিক পর্যন্ত (`"500"`, `"500.250"`)। ঋণাত্মক নয়।
+- একই ব্যবসায় একই অর্থবছর+মাস আবার দিলে 409 `OPENING_BALANCE_DUPLICATE`। সংঘর্ষ দুই ঘর মিলে, তাই `field` নেই এবং আগের সারির কথা কিছু বলা হয় না।
+- উত্তরে `version: 1`।
+
+**`GET opening-balances?fiscalYear=&page=`** (`opening.balance.view`; শুধু `opening.balance.manage` থাকলেও চলে, কারণ লেখার অনুমতি দেখার অনুমতিও বোঝায়): প্রতি পাতায় ১০ সারি, নতুন মাস আগে। `fiscalYear` দিলে শুধু ওই অর্থবছরের জুলাই–জুন।
+
+```json
+{
+  "items": [{
+    "id": "01a1f347-c33b-7546-b92d-f977780d6726",
+    "fiscalYear": 2024, "month": 7,
+    "purchaseAmount": "125000.00", "purchaseQuantity": "500",
+    "salesAmount": "140000.00", "salesQuantity": "480",
+    "commissionAmount": "3500.00", "expenseAmount": "9000.00",
+    "version": 1,
+    "createdAt": "2026-11-30T10:00:00.000Z", "updatedAt": "2026-11-30T10:00:00.000Z"
+  }],
+  "page": 1, "pageSize": 10, "total": 1
+}
+```
+
+- `purchaseAmount` শুধু `product.cost.view` থাকলে আসে, `commissionAmount` শুধু `commission.view` (owner-only) থাকলে। না থাকলে ঘরটা **থাকেই না** (`null` নয়) — সার্ভারেই বাদ পড়ে।
+
+**`PATCH opening-balances/:id`** (`opening.balance.manage` + `reason`): শুধু ছয়টা সংখ্যার ঘর বদলানো যায়।
+
+```json
+{ "salesAmount": "150000.00", "reason": "খাতার হিসাবে ১৫০০০০ ছিল" }
+```
+
+- `fiscalYear`, `month` বা `period` বদলানো যায় না (অজানা ঘর পাঠালে 400)। ভুল মাস হলে মালিক সেটা শূন্য করে সঠিক মাস যোগ করেন; এখানে কিছু মোছা হয় না।
+- `reason` বাধ্যতামূলক (৩–৫০০ অক্ষর), কারণ এটা আর্থিক সংশোধন। প্রতিটা সফল সংশোধনে `version` এক বাড়ে আর `audit_logs`-এ আগের ও পরের মান ও কারণ লেখা হয়।
+- কোনো ঘরই আসলে না বদলালে 400 `NOTHING_TO_CHANGE`।
+
+### ত্রুটি
+
+| Status | `code` (`field`) | কখন |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | `fiscalYear`/`month` সীমার বাইরে, টাকা বা পরিমাণের রূপ ভুল, `reason` নেই বা ছোট, অজানা ঘর |
+| 400 | `NOTHING_TO_CHANGE` | সংশোধনে কোনো ঘরই বদলায়নি |
+| 404 | `OPENING_BALANCE_NOT_FOUND` | সারি নেই বা অন্য ব্যবসার |
+| 409 | `OPENING_BALANCE_DUPLICATE` | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
+
+---
+
 ## ১৫. ত্রুটির রূপ ও কোড
 
 ### রূপ
@@ -2379,6 +2449,9 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `LEDGER_ENTRY_METHOD_UNKNOWN` | 400 | `method` | পদ্ধতি ব্যবসার তালিকায় নেই |
 | `ENTRY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `entryDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
 | `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
+| **শুরুর হিসাব** (অংশ ১৪-খ) | | | |
+| `OPENING_BALANCE_NOT_FOUND` | 404 | - | শুরুর হিসাবের সারি নেই বা অন্য ব্যবসার |
+| `OPENING_BALANCE_DUPLICATE` | 409 | - | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
 
 429-এর আসল উত্তর (`Retry-After` header আগের মতোই):
 
@@ -2468,6 +2541,8 @@ Retry-After: 60
 | `commission.view` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা |
 | `commission.manage` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন |
 | `profit.view` | dealership | **হ্যাঁ** | | | | লাভ দেখা |
+| `opening.balance.view` | dealership | | | | | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা |
+| `opening.balance.manage` | dealership | | | | | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ) |
 
 `dealership` module-এর অনুমতি শুধু `type: "dealership"` ব্যবসায় প্রযোজ্য; ভবিষ্যতের অন্য ধরনের ব্যবসা (যেমন manufacturing) নিজের অনুমতি আনবে। এখন পর্যন্ত মাস্টার ডেটা, কেনা ও স্টক (অংশ ১০), অর্ডার, ডেলিভারি ও আদায় (অংশ ১১), খরচ, ক্যাশ বই ও রিপোর্ট (অংশ ১৩), আর Akij কমিশনে পাওয়া টাকা ও কারণ (অংশ ১০-এর শেষে) তৈরি হয়েছে; `summary.finance.view` ও `reports.finance.view` ভবিষ্যতের লাভের ধাপের জন্য আগে থেকে ঘোষণা করা আছে, এখনো কোনো endpoint নেই।
 

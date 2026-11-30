@@ -56,6 +56,7 @@ model Business {
   expenses                 Expense[]
   commissionReceipts       CommissionReceipt[]
   ledgerEntries            BusinessLedgerEntry[]
+  openingBalances          OpeningBalance[]
 
   @@map("businesses")
 }
@@ -111,6 +112,8 @@ model User {
   voidedExpenses           Expense[]                 @relation("voidedExpenses")
   createdExpenseCategories ExpenseCategory[]         @relation("createdExpenseCategories")
   updatedExpenseCategories ExpenseCategory[]         @relation("updatedExpenseCategories")
+  createdOpeningBalances   OpeningBalance[]          @relation("createdOpeningBalances")
+  updatedOpeningBalances   OpeningBalance[]          @relation("updatedOpeningBalances")
   ledgerEntries            CustomerLedgerEntry[]
   createdLedgerEntries     BusinessLedgerEntry[]
   stockMovements           StockMovement[]
@@ -808,6 +811,42 @@ model MonthlyPurchaseCounter {
 
   @@id([businessId, period])
   @@map("monthly_purchase_counters")
+}
+
+// ---------------------------------------------------------------------------
+// Opening balances: the months a business traded before it joined the platform.
+// Nothing computes these — the owner types what each month was, so reports can
+// one day include the time before go-live. One row per business month.
+/// Figures of one month from before go-live: what was bought, sold, received as
+/// commission and spent. Entered by the owner; corrections carry a reason.
+model OpeningBalance {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  businessId       String   @map("business_id") @db.Uuid
+  /// YYYYMM, e.g. 202407 for July of fiscal year 2024 (July 2024 - June 2025).
+  /// The fiscal year and month travel separately in the API; only this is stored.
+  period           Int
+  purchaseAmount   Decimal  @default(0) @map("purchase_amount") @db.Decimal(14, 2)
+  purchaseQuantity Decimal  @default(0) @map("purchase_quantity") @db.Decimal(14, 3)
+  salesAmount      Decimal  @default(0) @map("sales_amount") @db.Decimal(14, 2)
+  salesQuantity    Decimal  @default(0) @map("sales_quantity") @db.Decimal(14, 3)
+  commissionAmount Decimal  @default(0) @map("commission_amount") @db.Decimal(14, 2)
+  expenseAmount    Decimal  @default(0) @map("expense_amount") @db.Decimal(14, 2)
+  version          Int      @default(1)
+  createdBy        String   @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator  User     @relation("createdOpeningBalances", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?    @relation("updatedOpeningBalances", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, period])
+  @@unique([businessId, id])
+  @@index([businessId, period(sort: Desc)])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("opening_balances")
 }
 
 // ---------------------------------------------------------------------------
