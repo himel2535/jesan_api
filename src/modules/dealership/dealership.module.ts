@@ -74,6 +74,8 @@ import {
   DeliveriesController,
   OrdersController,
 } from './sales/sales.controllers';
+import { OpeningBalancesController } from './opening-balances/opening-balances.controller';
+import { OpeningBalancesService } from './opening-balances/opening-balances.service';
 
 @Module({
   imports: [PermissionsModule, ApprovalsModule],
@@ -101,6 +103,7 @@ import {
     CommissionSummaryController,
     AccountsController,
     DashboardController,
+    OpeningBalancesController,
   ],
   providers: [
     DealershipContext,
@@ -132,6 +135,7 @@ import {
     BusinessLedgerService,
     AccountsService,
     DashboardService,
+    OpeningBalancesService,
   ],
 })
 export class DealershipModule {

@@ -222,6 +222,7 @@ export class TestData {
     ]);
     for (const table of [
       'change_requests',
+      'opening_balances',
       'business_ledger_entries',
       'commission_receipts',
       'expenses',

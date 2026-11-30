@@ -14,6 +14,7 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
   let categoryA: string;
   let categoryB: string;
   let productB: string;
+  let openingB: string;
 
   beforeAll(async () => {
     await runSeed();
@@ -47,6 +48,13 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
       });
     }
     productB = (await b.product.findFirstOrThrow({ where: { nameEn: 'Only In B' } })).id;
+
+    const author = await data.createUser({ name: 'Iso Author' });
+    openingB = (
+      await b.openingBalance.create({
+        data: { businessId: shopB.id, period: 202407, createdBy: author.id },
+      })
+    ).id;
   });
 
   afterAll(async () => {
@@ -61,6 +69,15 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
     expect(await a.product.count()).toBe(1);
     expect(await a.product.findUnique({ where: { id: productB } })).toBeNull();
     expect(await a.product.findFirst({ where: { nameEn: 'Only In B' } })).toBeNull();
+  });
+
+  it('keeps opening balances to their own business', async () => {
+    const a = t.prisma.forBusiness(shopA.id);
+    expect(await a.openingBalance.findUnique({ where: { id: openingB } })).toBeNull();
+    expect(await a.openingBalance.count()).toBe(0);
+    await expect(
+      a.openingBalance.update({ where: { id: openingB }, data: { salesAmount: '1.00' } }),
+    ).rejects.toThrow();
   });
 
   it('cannot update another business’s row by id', async () => {

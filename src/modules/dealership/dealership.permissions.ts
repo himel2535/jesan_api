@@ -26,6 +26,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'Expense',
   'CommissionReceipt',
   'BusinessLedgerEntry',
+  'OpeningBalance',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
@@ -100,6 +101,11 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     // Kept for Step 7 (profit and commission reports); not used yet.
     { key: 'summary.finance.view' },
     { key: 'reports.finance.view' },
+    // Opening balances (months traded before go-live). Typing and correcting
+    // them is a money correction, so both are owner level by default; the
+    // commission figure inside stays behind commission.view.
+    { key: 'opening.balance.view' },
+    { key: 'opening.balance.manage' },
     { key: 'commission.view', ownerOnly: true },
     { key: 'commission.manage', ownerOnly: true },
     { key: 'profit.view', ownerOnly: true },
