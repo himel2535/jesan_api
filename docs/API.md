@@ -1023,7 +1023,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### `GET purchases/summary?from=&to=`
 
-অনুমতি: `purchase.view`। সক্রিয় (`active`) কেনার উপর একটা সরল যোগফল — কোনো `groupBy` বা পাতাভাগ নেই, `reports/*`-এর বদলে এখানে রাখা হয়েছে কারণ `reports/*`-এর কোনো endpoint-এ কেনা-দাম থাকে না (অংশ ৯-এর রিপোর্ট প্রসঙ্গ দেখো), কিন্তু এখানে `totalAmount` আসলে কেনা-দামের যোগফল। `from`/`to` না দিলে চলতি মাস (অন্য ranged endpoint-এর মতোই); রেঞ্জের প্রস্থে কোনো সীমা নেই। `totalAmount` শুধু `product.cost.view` থাকলে; না থাকলে ঘরটাই উত্তরে নেই।
+অনুমতি: `purchase.view`। সক্রিয় (`active`) কেনার উপর একটা সরল যোগফল — কোনো `groupBy` বা পাতাভাগ নেই, `reports/*`-এর বদলে এখানে রাখা হয়েছে কারণ `reports/*`-এর কোনো endpoint-এ কেনা-দাম থাকে না (অংশ ৯-এর রিপোর্ট প্রসঙ্গ দেখো), কিন্তু এখানে `totalAmount` আসলে কেনা-দামের যোগফল। `from`/`to` না দিলে চলতি মাস (অন্য ranged endpoint-এর মতোই); রেঞ্জের প্রস্থে কোনো সীমা নেই। `totalAmount` শুধু `product.cost.view` থাকলে; না থাকলে ঘরটাই উত্তরে নেই। `[from, to]`-এর ভেতরে পড়া opening-balances মাসগুলোর `purchaseAmount`/`purchaseQuantity` এই দুই ঘরে যুক্ত হয় (`count`-এ নয়, কারণ ওই মাসের কোনো আলাদা কেনার সারি নেই)।
 
 ```json
 {
@@ -1279,7 +1279,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 ```json
 { "year": 2026, "totalReceived": "210000.00", "entryCount": 8 }
 ```
-`receivedDate`-এর বছর ধরে।
+`receivedDate`-এর বছর ধরে। `year`-এর opening-balances মাসগুলোর `commissionAmount` `totalReceived`-এ যুক্ত হয় (`entryCount`-এ নয়, কারণ ওই মাসের কোনো আলাদা entry নেই)।
 
 ### ত্রুটি (কমিশন)
 
@@ -1909,10 +1909,13 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - `days` শুধু কিছু ঘটেছে এমন দিনগুলো, পুরনো থেকে নতুন; পাতাভাগ দিনের উপর (১০টা)।
 - `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা।
 - বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না।
+- **opening-balances-এর মাসগুলো**: `from`-এর আগের মাসগুলোর `salesAmount`+`commissionAmount`−`purchaseAmount`−`expenseAmount` lump হয়ে `openingBalance`-এ বসে; `[from, to]`-এর ভেতরের মাসগুলোর একই যোগফল `totals.in`/`totals.out`/`net` আর `closingBalance`-এ যুক্ত হয়, কিন্তু `days[]`/`byMethod`-এর কোনো সারিতে নয় (মাসভিত্তিক তথ্য, কোনো নির্দিষ্ট দিন বা পদ্ধতি নেই, তাই `days`/`byMethod`-এর যোগফল পুরো `totals`-এর সাথে ঠিক না মিলতে পারে)। `cashIn`/`cashOut` অপরিবর্তিত (নগদ/ব্যাংক কোনটা, তা জানা নেই)।
 
 ### রিপোর্ট
 
 সব শুধু-পড়া, `report.view`। তারিখ-সীমা না দিলে চলতি মাস; রেঞ্জের প্রস্থে কোনো সীমা নেই, lifetime (all-time) total চাইলে একটা পুরনো `from` দিয়ে পুরো ইতিহাস আনা যায়। কোনো রিপোর্টে কেনা-দাম, লাভ বা কমিশন নেই — কেনার মোট টাকার যোগফল লাগলে `GET purchases/summary?from=&to=` (অংশ ৫, `purchase.view` + `product.cost.view`), `reports/*`-এ নয়।
+
+`[from, to]`-এর ভেতরে পড়া opening-balances মাসগুলোর সংখ্যা `reports/sales` (`totalQuantity`/`totalAmount`, কোনো `items` সারিতে নয়, কারণ তারিখ/গ্রাহক/পণ্য/বিভাগ নেই), `reports/expenses` (`groupBy=category` হলে শুধু `totalAmount`-এ; `groupBy=month` হলে ওই মাসের নিজের `items` সারিতেও, কারণ সারির `key` একই `YYYYMM`), আর `reports/dues`-এর lifetime `totalDue`-তে (date filter ছাড়া) যুক্ত হয়। `reports/collections`-এ যুক্ত হয় না (opening-balances-এ কোনো আদায়ের ফিগার নেই, `salesAmount` বিক্রি মাত্র, নগদ আদায় নয়)।
 
 | Route | `groupBy` | উত্তরের মূল ঘর |
 |---|---|---|
@@ -1964,7 +1967,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### সারাংশ
 
-**`GET accounts/summary?from=&to=`** (`ledger.view`): না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net`/`byType` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে; `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে)।
+**`GET accounts/summary?from=&to=`** (`ledger.view`): না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `salesAmount`+`commissionAmount` (`totalIn`-এ) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ) — `byType` এই যোগফল দেখায় না, শুধু আসল ledger এন্ট্রি টাইপ-ভিত্তিক। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ opening-balance মাসগুলোর `dueAmount`-এর lifetime যোগফলও যুক্ত)।
 
 ```json
 {
@@ -2066,7 +2069,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 নগদ, ব্যাংক ও পদ্ধতিহীন সারির আলাদা অবস্থান। `from`/`to` না দিলে চলতি মাস।
 
 - **নগদ** = ব্যবসার `cashMethodKeys` (ডিফল্ট `cash`)। **ব্যাংক** = বাকি সব পদ্ধতি (bkash, nagad, bank, cheque…)।
-- **পদ্ধতিহীন** (`method` নেই, যেমন কমিশন রসিদ) আলাদা; নগদ বা ব্যাংকে যোগ হয় না।
+- **পদ্ধতিহীন** (`method` নেই, যেমন কমিশন রসিদ) আলাদা; নগদ বা ব্যাংকে যোগ হয় না। opening-balances-এর মাসগুলোর (`salesAmount`+`commissionAmount` ইন, `purchaseAmount`+`expenseAmount` আউট) কোনো পদ্ধতি জানা নেই, তাই এগুলোও এখানেই যোগ হয় (`from`-এর আগের মাস `opening`-এ, `[from, to]`-এর ভেতরের মাস `in`/`out`-এ)।
 - `opening` = `from`-এর আগের সব active সারির নিট (in − out); `closing` = `opening + in − out`।
 - `collectionsIn` = শুধু আদায় (`collection`) থেকে আসা টাকা; `in` = সব টাকা ঢোকা (আদায়, কমিশন রসিদ, হাতে দেওয়া entry)।
 - `availableCashAndBank` = `cash.closing + bank.closing`; পদ্ধতিহীন এতে নেই।
@@ -2101,6 +2104,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 একটা বছরের ১২ মাস: আদায়, বিক্রয় (সক্রিয় ডেলিভারির মূল্য), বিক্রয়ের বস্তা, কেনার বস্তা। ভবিষ্যৎ মাসও ০ হিসেবে আসে (কোনো আলাদা ধরন নেই)। `year` না দিলে চলতি বছর (ব্যবসার সময়-অঞ্চল); ২০০০–২১০০ বাইরে 400।
 
 - `purchaseAmount` (কেনার মোট টাকা) শুধু `product.cost.view` থাকলে উত্তরে আসে; না থাকলে ঘরটাই থাকে না।
+- `year`-এর যে মাসগুলোর opening-balances সারি আছে, তার `salesAmount`/`salesQuantity`/`purchaseAmount`/`purchaseQuantity` সেই মাসের ঘরে যুক্ত হয় (period সরাসরি ক্যালেন্ডার `YYYYMM`, অর্থবছর নয়)। `collection`-এ কিছু যুক্ত হয় না (opening-balances-এ আদায়ের ফিগার নেই)।
 
 ```json
 {
@@ -2114,7 +2118,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### `GET dashboard/commission-series?year=` (`commission.view`, owner-only)
 
-কমিশনে পাওয়া টাকার মাসওয়ারি হিসাব (`received` = entry-র `amount`, `receivedDate`-এর মাসে ধরা)। `yearReceived` = বছরের মোট, `lifetimeReceived` = সব সময়ের মোট।
+কমিশনে পাওয়া টাকার মাসওয়ারি হিসাব (`received` = entry-র `amount`, `receivedDate`-এর মাসে ধরা)। `yearReceived` = বছরের মোট, `lifetimeReceived` = সব সময়ের মোট। `year`-এর opening-balances মাসগুলোর `commissionAmount` সেই মাসের ঘরে ও `yearReceived`-এ যুক্ত হয়; প্রতিটা মাসের (সব বছরের) `commissionAmount`-এর lifetime যোগফল `lifetimeReceived`-এও যুক্ত হয়।
 
 ```json
 {
@@ -2138,6 +2142,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - **কেনার পুরো টাকা লাভ থেকে বাদ যায় না**: গুদামে পড়ে থাকা বস্তা খরচ নয়, সম্পদ। শুধু যা ডেলিভারি হয়েছে তা-ই বাদ যায়, প্রতিটা বস্তা যে কেনার ব্যাচ থেকে এসেছে সেই ব্যাচের দামে (FIFO)। প্রতিটা ডেলিভারি লাইনে জমা থাকা সেই খরচ (`delivery_items.cost_amount`), সঙ্গে এই সময়ে বসা কোনো সংশোধন (`inventory_cost_corrections`)।
 - **আদায় ও বাকি লাভের হিসাবে নেই**: টাকা ঢোকা মানে আয় নয়, আর পাওনা মানে খরচ নয়। দুটোই শুধু দেখানোর জন্য; আদায় ডেলিভারির খরচ বদলায় না।
 - **কমিশন আলাদা আয়**: বিক্রয়ে মেশে না, শুধু পাওয়া কমিশন (`commission_receipt`) একবার যোগ হয়।
+- **opening-balances-এর মাসগুলো** (`[from, to]`-এর ভেতরে পড়লে): `salesAmount`→`sales`, `purchaseAmount`→`totalPurchase`, `expenseAmount`→`expenses`, `commissionAmount`→`commissionReceived`। এই মাসগুলোর কোনো ডেলিভারি-লাইন বা FIFO খরচ নেই, তাই তাদের অংশের লাভ আনুমানিক: `sales − purchase` (ওই মাসের নিজের কেনার টাকাকে cost ধরে), আসল `cogs` দিয়ে না। `costComplete` শুধু আসল ডেলিভারি-লাইনের সম্পূর্णতা দেখায়, এই আনুমানিক অংশ নয়। `customerDue`-এ opening-balances-এর সব মাসের `dueAmount`-এর lifetime যোগফল যুক্ত (date filter ছাড়া, কারণ এটা এখনকার স্ন্যাপশট)। `collection`-এ কিছু যুক্ত হয় না।
 
 `cogs`, `grossProfit`, `netProfit`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
 
@@ -2198,7 +2203,9 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ## ১৪-খ. শুরুর হিসাব (Opening balances)
 
-পথের উপসর্গ `/b/:businessSlug/opening-balances`। ব্যবসা প্ল্যাটফর্মে আসার আগে যে মাসগুলো চলেছে, তার হিসাব। কিছুই গণনা হয় না: মালিক প্রতি মাসের সংখ্যা নিজে লেখেন, এক মাসে একটাই সারি। **এই ধাপে কোনো রিপোর্ট এই সংখ্যা ব্যবহার করে না** — শুধু রাখা ও সংশোধনের ব্যবস্থা।
+পথের উপসর্গ `/b/:businessSlug/opening-balances`। ব্যবসা প্ল্যাটফর্মে আসার আগে যে মাসগুলো চলেছে, তার হিসাব। কিছুই গণনা হয় না: মালিক প্রতি মাসের সংখ্যা নিজে লেখেন, এক মাসে একটাই সারি।
+
+এই সংখ্যাগুলো Accounts সারাংশ, Cashbook, Dashboard (cashbook/KPI/মাসিক সারি/কমিশন সারি/Financial Summary), আর Sales/Expenses/Dues/Purchase summary/Commission summary রিপোর্টের `from`–`to` range-এ পড়া প্রতিটা মাসের totals-এ যুক্ত হয় (সারণি/গ্রাফের row-এ নয়, শুধু লগ-লেভেল totals-এ, কারণ এই মাসের কোনো তারিখ/গ্রাহক/পণ্য নেই) — নিয়ম: `salesAmount`+`commissionAmount` = নগদ "in", `purchaseAmount`+`expenseAmount` = নগদ "out", `dueAmount` সবসময় lifetime (date filter ছাড়া) customer due-র সাথে যুক্ত। পুরনো মাসের net profit/gross profit আসল FIFO COGS দিয়ে হয় না (ডেলিভারি-লাইন নেই); আনুমানিক হিসাবে `purchaseAmount`-কে ওই মাসের cost ধরা হয় (`sales − purchase`)।
 
 অর্থবছর জুলাই–জুন: `fiscalYear: 2024` মানে জুলাই ২০২৪ – জুন ২০২৫। `month` ৭–১২ ওই অর্থবছরের (জুলাই ২০২৪ → `month: 7`), আর ১–৬ পরের ক্যালেন্ডার বছরের (জানুয়ারি ২০২৫ → `month: 1`)। ডাটাবেসে শুধু মাস (`YYYYMM`) থাকে; `fiscalYear` ও `month` API-তেই গণনা হয়।
 
@@ -2213,11 +2220,12 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "salesAmount": "140000.00",
   "salesQuantity": "480",
   "commissionAmount": "3500.00",
-  "expenseAmount": "9000.00"
+  "expenseAmount": "9000.00",
+  "dueAmount": "22000.00"
 }
 ```
 
-- `fiscalYear` ২০০০–২১০০, `month` ১–১২; ছয়টা সংখ্যার ঘর ঐচ্ছিক, না দিলে `"0"`।
+- `fiscalYear` ২০০০–২১০০, `month` ১–১২; সাতটা সংখ্যার ঘর ঐচ্ছিক, না দিলে `"0"`।
 - টাকা স্ট্রিং, দুই দশমিক (`"125000.00"`); পরিমাণ স্ট্রিং, তিন দশমিক পর্যন্ত (`"500"`, `"500.250"`)। ঋণাত্মক নয়।
 - একই ব্যবসায় একই অর্থবছর+মাস আবার দিলে 409 `OPENING_BALANCE_DUPLICATE`। সংঘর্ষ দুই ঘর মিলে, তাই `field` নেই এবং আগের সারির কথা কিছু বলা হয় না।
 - উত্তরে `version: 1`।
@@ -2232,6 +2240,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     "purchaseAmount": "125000.00", "purchaseQuantity": "500",
     "salesAmount": "140000.00", "salesQuantity": "480",
     "commissionAmount": "3500.00", "expenseAmount": "9000.00",
+    "dueAmount": "22000.00",
     "version": 1,
     "createdAt": "2026-11-30T10:00:00.000Z", "updatedAt": "2026-11-30T10:00:00.000Z"
   }],
@@ -2239,9 +2248,9 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 }
 ```
 
-- `purchaseAmount` শুধু `product.cost.view` থাকলে আসে, `commissionAmount` শুধু `commission.view` (owner-only) থাকলে। না থাকলে ঘরটা **থাকেই না** (`null` নয়) — সার্ভারেই বাদ পড়ে।
+- `purchaseAmount` শুধু `product.cost.view` থাকলে আসে, `commissionAmount` শুধু `commission.view` (owner-only) থাকলে, `dueAmount` শুধু `customer.due.view` থাকলে। না থাকলে ঘরটা **থাকেই না** (`null` নয়) — সার্ভারেই বাদ পড়ে।
 
-**`PATCH opening-balances/:id`** (`opening.balance.manage` + `reason`): শুধু ছয়টা সংখ্যার ঘর বদলানো যায়।
+**`PATCH opening-balances/:id`** (`opening.balance.manage` + `reason`): শুধু সাতটা সংখ্যার ঘর বদলানো যায়।
 
 ```json
 { "salesAmount": "150000.00", "reason": "খাতার হিসাবে ১৫০০০০ ছিল" }

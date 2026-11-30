@@ -75,7 +75,7 @@ function run(label, command, args) {
 if (!process.env.DATABASE_URL && !process.env.DIRECT_URL) {
   console.error(
     `[${timestamp()}] setup: neither DATABASE_URL nor DIRECT_URL is set; refusing to start. ` +
-      'Set DATABASE_URL (and, for a pooled connection, DIRECT_URL) in the Render service\'s environment variables.',
+      "Set DATABASE_URL (and, for a pooled connection, DIRECT_URL) in the Render service's environment variables.",
   );
   process.exit(1);
 }

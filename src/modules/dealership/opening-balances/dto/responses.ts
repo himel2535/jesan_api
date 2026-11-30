@@ -3,9 +3,10 @@ import { VisibleWith } from '../../../../core/permissions/serialize/visible-with
 
 /**
  * Money-sensitive figures are dropped on the server, not in the browser: the
- * purchase figure follows the same rule as everywhere else (`product.cost.view`)
- * and the commission figure is owner-only (`commission.view`). A caller without
- * the permission gets no such key at all.
+ * purchase figure follows the same rule as everywhere else (`product.cost.view`),
+ * the commission figure is owner-only (`commission.view`), and the due figure
+ * follows customer due visibility (`customer.due.view`). A caller without the
+ * permission gets no such key at all.
  */
 export class OpeningBalanceResponse {
   @Expose() id!: string;
@@ -17,6 +18,7 @@ export class OpeningBalanceResponse {
   @Expose() salesQuantity!: string;
   @VisibleWith('commission.view') commissionAmount!: string;
   @Expose() expenseAmount!: string;
+  @VisibleWith('customer.due.view') dueAmount!: string;
   @Expose() version!: number;
   @Expose() createdAt!: string;
   @Expose() updatedAt!: string;

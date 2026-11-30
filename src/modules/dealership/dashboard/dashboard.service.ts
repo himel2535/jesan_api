@@ -6,6 +6,7 @@ import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange, type DateRange } from '../business-dates';
 import { DealershipContext } from '../master-data/master-data.context';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import {
   DashboardCashbookQueryDto,
   DashboardKpisQueryDto,
@@ -35,6 +36,7 @@ export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   /** Cash, bank and unassigned positions from the ledger, with opening and closing balances. */
@@ -44,7 +46,7 @@ export class DashboardService {
     const db = this.prisma.forBusiness(access.businessId);
     const cashMethods = new Set(config.cashMethodKeys);
 
-    const [openingGroups, periodGroups] = await Promise.all([
+    const [openingGroups, periodGroups, openingBeforeFlows, openingRangeFlows] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['type', 'method', 'direction'],
         where: { status: 'active', entryDate: { lt: toDbDate(from) } },
@@ -58,6 +60,8 @@ export class DashboardService {
         },
         _sum: { amount: true },
       }),
+      this.openingBalances.flowTotalsBefore(access.businessId, from),
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
 
     const buckets = foldLedgerBuckets(
@@ -65,6 +69,20 @@ export class DashboardService {
       toLedgerRows(openingGroups),
       cashMethods,
     );
+    // Owner-typed pre-platform months have no method, so like a commission
+    // receipt with no method, they land in `unassigned`: sales and commission
+    // as money in, purchase and expense as money out.
+    buckets.unassigned.opening = buckets.unassigned.opening
+      .add(openingBeforeFlows.sales)
+      .add(openingBeforeFlows.commission)
+      .sub(openingBeforeFlows.purchase)
+      .sub(openingBeforeFlows.expense);
+    buckets.unassigned.in = buckets.unassigned.in
+      .add(openingRangeFlows.sales)
+      .add(openingRangeFlows.commission);
+    buckets.unassigned.out = buckets.unassigned.out
+      .add(openingRangeFlows.purchase)
+      .add(openingRangeFlows.expense);
 
     const cash = view(buckets.cash);
     const bank = view(buckets.bank);
@@ -104,7 +122,7 @@ export class DashboardService {
       lte: toDbDate(`${String(year)}-12-31`),
     };
 
-    const [collections, deliveries, purchases] = await Promise.all([
+    const [collections, deliveries, purchases, openingRows] = await Promise.all([
       db.collection.groupBy({
         by: ['collectionDate'],
         where: { status: 'active', collectionDate: range },
@@ -119,6 +137,18 @@ export class DashboardService {
         by: ['purchaseDate'],
         where: { status: 'active', purchaseDate: range },
         _sum: { totalAmount: true, totalQuantity: true },
+      }),
+      // The period is a calendar YYYYMM, so the months of this calendar year are a
+      // plain range (the fiscal year lives only in the opening-balances API).
+      db.openingBalance.findMany({
+        where: { period: { gte: year * 100 + 1, lte: year * 100 + 12 } },
+        select: {
+          period: true,
+          salesAmount: true,
+          salesQuantity: true,
+          purchaseAmount: true,
+          purchaseQuantity: true,
+        },
       }),
     ]);
 
@@ -159,6 +189,14 @@ export class DashboardService {
       month.purchaseAmount = month.purchaseAmount.add(row._sum.totalAmount ?? ZERO);
       month.purchaseQuantity = month.purchaseQuantity.add(row._sum.totalQuantity ?? ZERO);
     }
+    for (const row of openingRows) {
+      const month = rows.get(monthKey(year, row.period % 100));
+      if (!month) continue;
+      month.sales = month.sales.add(row.salesAmount);
+      month.salesQuantity = month.salesQuantity.add(row.salesQuantity);
+      month.purchaseAmount = month.purchaseAmount.add(row.purchaseAmount);
+      month.purchaseQuantity = month.purchaseQuantity.add(row.purchaseQuantity);
+    }
 
     return {
       year,
@@ -185,8 +223,15 @@ export class DashboardService {
    * edited later. Bags with no known cost are counted and flagged, never priced at
    * zero: `costComplete` is false while any were delivered in the window.
    *
-   * Collection and customer due are reported but never fed into profit: money
-   * coming in is not revenue, and a receivable is not an expense.
+   * Collection is reported but never fed into profit: money coming in is not
+   * revenue. Customer due adds the owner-typed lifetime opening due on top of
+   * the live snapshot (both are a point-in-time total, never windowed).
+   *
+   * A window that reaches back before the platform also folds in the owner-typed
+   * opening-balance months inside it: their sales, purchase, expense and commission
+   * join the live totals, and (having no delivery lines or FIFO cost) their slice of
+   * gross/net profit is approximated as sales minus that month's own purchase figure,
+   * not true cost of goods sold. `costComplete` only tracks the live delivery lines.
    */
   async financeSummary(access: BusinessAccess, query: DashboardCashbookQueryDto) {
     const config = await this.context.config(access.businessId);
@@ -209,6 +254,8 @@ export class DashboardService {
       stockQuantityClosing,
       valueOpening,
       valueClosing,
+      openingFlows,
+      openingDue,
     ] = await Promise.all([
       db.delivery.aggregate({
         where: { status: 'active', deliveryDate: range },
@@ -259,18 +306,25 @@ export class DashboardService {
       }),
       this.stockValueAt(db, dayBefore),
       this.stockValueAt(db, toDbDate(to)),
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+      this.openingBalances.lifetimeDue(access.businessId),
     ]);
 
     const amountOf = (type: string, direction: 'in' | 'out') =>
       ledger.find((row) => row.type === type && row.direction === direction)?._sum.amount ?? ZERO;
 
-    const sales = deliveries._sum.totalAmount ?? ZERO;
-    const expenses = amountOf('expense', 'out');
-    const commissionReceived = amountOf('commission_receipt', 'in');
+    const sales = (deliveries._sum.totalAmount ?? ZERO).add(openingFlows.sales);
+    const expenses = amountOf('expense', 'out').add(openingFlows.expense);
+    const commissionReceived = amountOf('commission_receipt', 'in').add(openingFlows.commission);
     const collection = amountOf('collection', 'in');
+    const totalPurchase = (purchases._sum.totalAmount ?? ZERO).add(openingFlows.purchase);
     const cogs = snapshots
       .reduce((sum, line) => sum.add(line.costAmount ?? ZERO), ZERO)
       .add(corrections._sum.cogsDelta ?? ZERO);
+    // Pre-platform months have no delivery-line cost snapshots, so their slice of
+    // gross/net profit is approximated using that month's own purchase figure as
+    // its cost, instead of true FIFO cost of goods sold.
+    const openingGross = openingFlows.sales.sub(openingFlows.purchase);
     const uncostedDelivered = snapshots.reduce((sum, line) => sum.add(line.uncostedQuantity), ZERO);
     // Bags on hand with no known cost: everything not held in a costed batch (found bags, and
     // stock from before batches existed).
@@ -285,16 +339,23 @@ export class DashboardService {
       to,
       sales: moneyString(sales),
       collection: moneyString(collection),
-      customerDue: moneyString(due._sum.currentBalance ?? ZERO),
+      customerDue: moneyString((due._sum.currentBalance ?? ZERO).add(openingDue)),
       expenses: moneyString(expenses),
       commissionReceived: moneyString(commissionReceived),
-      totalPurchase: moneyString(purchases._sum.totalAmount ?? ZERO),
+      totalPurchase: moneyString(totalPurchase),
       currentStockQuantity: (stock._sum.currentStock ?? ZERO).toFixed(3),
       currentStockValue: moneyString((stock._sum.costedValue ?? ZERO).toDecimalPlaces(2)),
       cogs: moneyString(cogs.toDecimalPlaces(2)),
-      grossProfit: moneyString(sales.sub(cogs).toDecimalPlaces(2)),
+      grossProfit: moneyString(
+        (deliveries._sum.totalAmount ?? ZERO).sub(cogs).add(openingGross).toDecimalPlaces(2),
+      ),
       netProfit: moneyString(
-        sales.sub(cogs).sub(expenses).add(commissionReceived).toDecimalPlaces(2),
+        (deliveries._sum.totalAmount ?? ZERO)
+          .sub(cogs)
+          .add(openingGross)
+          .sub(expenses)
+          .add(commissionReceived)
+          .toDecimalPlaces(2),
       ),
       // Non-zero means cost of goods sold is understated by an unknown amount,
       // so the dashboard warns rather than presenting the profit as complete.
@@ -359,13 +420,20 @@ export class DashboardService {
       lte: toDbDate(`${String(year)}-12-31`),
     };
 
-    const [receipts, lifetimeReceipts] = await Promise.all([
+    const [receipts, lifetimeReceipts, openingRows, lifetimeOpening] = await Promise.all([
       db.commissionReceipt.groupBy({
         by: ['receivedDate'],
         where: { receivedDate: range },
         _sum: { amount: true },
       }),
       db.commissionReceipt.aggregate({ _sum: { amount: true } }),
+      // The period is a calendar YYYYMM, so the months of this calendar year are a
+      // plain range (the fiscal year lives only in the opening-balances API).
+      db.openingBalance.findMany({
+        where: { period: { gte: year * 100 + 1, lte: year * 100 + 12 } },
+        select: { period: true, commissionAmount: true },
+      }),
+      db.openingBalance.aggregate({ _sum: { commissionAmount: true } }),
     ]);
 
     const receivedByMonth = new Map<string, Prisma.Decimal>();
@@ -376,6 +444,10 @@ export class DashboardService {
       const key = monthKeyOf(fromDbDate(row.receivedDate));
       receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row._sum.amount ?? ZERO));
     }
+    for (const row of openingRows) {
+      const key = monthKey(year, row.period % 100);
+      receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row.commissionAmount));
+    }
 
     return {
       year,
@@ -384,7 +456,9 @@ export class DashboardService {
         received: moneyString(receivedByMonth.get(month) ?? ZERO),
       })),
       yearReceived: moneyString(sumDecimals([...receivedByMonth.values()])),
-      lifetimeReceived: moneyString(lifetimeReceipts._sum.amount ?? ZERO),
+      lifetimeReceived: moneyString(
+        (lifetimeReceipts._sum.amount ?? ZERO).add(lifetimeOpening._sum.commissionAmount ?? ZERO),
+      ),
     };
   }
 }

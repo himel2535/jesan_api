@@ -25,6 +25,7 @@ import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { resolveDateRange } from '../business-dates';
 import {
   CreatePurchaseDto,
@@ -150,6 +151,7 @@ export class PurchasesService {
     private readonly businessLedger: BusinessLedgerService,
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   async create(
@@ -405,17 +407,26 @@ export class PurchasesService {
     const config = await this.context.config(access.businessId);
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
-    const totals = await db.purchase.aggregate({
-      where: { status: 'active', purchaseDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-      _count: true,
-      _sum: { totalQuantity: true, totalAmount: true },
-    });
+    const [totals, openingFlows] = await Promise.all([
+      db.purchase.aggregate({
+        where: { status: 'active', purchaseDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+        _count: true,
+        _sum: { totalQuantity: true, totalAmount: true },
+      }),
+      // Owner-typed pre-platform months have no individual purchase rows, so
+      // they only ever join this lump total, never the count.
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+    ]);
     return {
       from,
       to,
       count: totals._count,
-      totalQuantity: quantityString(totals._sum.totalQuantity ?? new Prisma.Decimal(0)),
-      totalAmount: moneyString(totals._sum.totalAmount ?? new Prisma.Decimal(0)),
+      totalQuantity: quantityString(
+        (totals._sum.totalQuantity ?? new Prisma.Decimal(0)).add(openingFlows.purchaseQuantity),
+      ),
+      totalAmount: moneyString(
+        (totals._sum.totalAmount ?? new Prisma.Decimal(0)).add(openingFlows.purchase),
+      ),
     };
   }
 

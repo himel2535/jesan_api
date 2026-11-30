@@ -7,6 +7,7 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange } from '../business-dates';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { CashBookQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
@@ -28,6 +29,7 @@ export class CashBookService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   async read(access: BusinessAccess, query: CashBookQueryDto) {
@@ -36,48 +38,71 @@ export class CashBookService {
     const db = this.prisma.forBusiness(access.businessId);
     const cashMethods = new Set(config.cashMethodKeys);
 
-    const [collectionsBefore, expensesBefore, purchasesBefore, collections, expenses, purchases] =
-      await Promise.all([
-        db.collection.aggregate({
-          where: { status: 'active', collectionDate: { lt: toDbDate(from) } },
-          _sum: { amount: true },
-        }),
-        db.expense.aggregate({
-          where: { status: 'active', expenseDate: { lt: toDbDate(from) } },
-          _sum: { amount: true },
-        }),
-        db.purchase.aggregate({
-          where: {
-            status: 'active',
-            purchaseDate: { lt: toDbDate(from) },
-            paymentMethod: { in: config.cashMethodKeys },
-          },
-          _sum: { totalAmount: true },
-        }),
-        db.collection.groupBy({
-          by: ['collectionDate', 'method'],
-          where: { status: 'active', collectionDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-          _sum: { amount: true },
-        }),
-        db.expense.groupBy({
-          by: ['expenseDate', 'method'],
-          where: { status: 'active', expenseDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-          _sum: { amount: true },
-        }),
-        db.purchase.groupBy({
-          by: ['purchaseDate', 'paymentMethod'],
-          where: {
-            status: 'active',
-            purchaseDate: { gte: toDbDate(from), lte: toDbDate(to) },
-            paymentMethod: { in: config.cashMethodKeys },
-          },
-          _sum: { totalAmount: true },
-        }),
-      ]);
+    const [
+      collectionsBefore,
+      expensesBefore,
+      purchasesBefore,
+      collections,
+      expenses,
+      purchases,
+      openingBeforeFlows,
+      openingRangeFlows,
+    ] = await Promise.all([
+      db.collection.aggregate({
+        where: { status: 'active', collectionDate: { lt: toDbDate(from) } },
+        _sum: { amount: true },
+      }),
+      db.expense.aggregate({
+        where: { status: 'active', expenseDate: { lt: toDbDate(from) } },
+        _sum: { amount: true },
+      }),
+      db.purchase.aggregate({
+        where: {
+          status: 'active',
+          purchaseDate: { lt: toDbDate(from) },
+          paymentMethod: { in: config.cashMethodKeys },
+        },
+        _sum: { totalAmount: true },
+      }),
+      db.collection.groupBy({
+        by: ['collectionDate', 'method'],
+        where: { status: 'active', collectionDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+        _sum: { amount: true },
+      }),
+      db.expense.groupBy({
+        by: ['expenseDate', 'method'],
+        where: { status: 'active', expenseDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+        _sum: { amount: true },
+      }),
+      db.purchase.groupBy({
+        by: ['purchaseDate', 'paymentMethod'],
+        where: {
+          status: 'active',
+          purchaseDate: { gte: toDbDate(from), lte: toDbDate(to) },
+          paymentMethod: { in: config.cashMethodKeys },
+        },
+        _sum: { totalAmount: true },
+      }),
+      // Owner-typed pre-platform months fold in as a lump: before `from` into the
+      // opening figure, and inside `[from, to]` into the range totals below. Their
+      // sales and commission count as money in, purchase and expense as money out
+      // (the same mapping as the Accounts summary), but never per day: the table
+      // only knows which month, not which day.
+      this.openingBalances.flowTotalsBefore(access.businessId, from),
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+    ]);
+
+    const openingBeforeNet = openingBeforeFlows.sales
+      .add(openingBeforeFlows.commission)
+      .sub(openingBeforeFlows.purchase)
+      .sub(openingBeforeFlows.expense);
+    const openingRangeIn = openingRangeFlows.sales.add(openingRangeFlows.commission);
+    const openingRangeOut = openingRangeFlows.purchase.add(openingRangeFlows.expense);
 
     const openingBalance = (collectionsBefore._sum.amount ?? ZERO)
       .sub(expensesBefore._sum.amount ?? ZERO)
-      .sub(purchasesBefore._sum.totalAmount ?? ZERO);
+      .sub(purchasesBefore._sum.totalAmount ?? ZERO)
+      .add(openingBeforeNet);
 
     const collectionSums: MethodSum[] = collections.map((row) => ({
       date: fromDbDate(row.collectionDate),
@@ -171,10 +196,14 @@ export class CashBookService {
       };
     });
 
-    const totalIn = collectionsSum(collectionSums);
+    const totalCollections = collectionsSum(collectionSums);
     const totalExpenses = collectionsSum(expenseSums);
     const totalPurchases = collectionsSum(purchaseSums);
-    const totalOut = totalExpenses.add(totalPurchases);
+    // The lump pre-platform sales+commission/purchase+expense for months inside this
+    // range join the totals and the closing balance, but (having no day) never a day row.
+    const totalIn = totalCollections.add(openingRangeIn);
+    const totalOut = totalExpenses.add(totalPurchases).add(openingRangeOut);
+    const closingBalance = running.add(openingRangeIn).sub(openingRangeOut);
     const cashIn = sumWhere(collectionSums, (row) => cashMethods.has(row.method));
     const cashExpenseOut = sumWhere(expenseSums, (row) => cashMethods.has(row.method));
     const cashOut = cashExpenseOut.add(totalPurchases); // purchases were already filtered to cash methods
@@ -183,9 +212,9 @@ export class CashBookService {
       from,
       to,
       openingBalance: moneyString(openingBalance),
-      closingBalance: moneyString(running),
+      closingBalance: moneyString(closingBalance),
       totals: {
-        collections: moneyString(totalIn),
+        collections: moneyString(totalCollections),
         expenses: moneyString(totalExpenses),
         purchases: moneyString(totalPurchases),
         in: moneyString(totalIn),

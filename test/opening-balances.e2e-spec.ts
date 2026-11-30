@@ -17,6 +17,7 @@ interface BalanceBody {
   salesQuantity: string;
   commissionAmount?: string;
   expenseAmount: string;
+  dueAmount?: string;
   version: number;
 }
 interface ListBody {
@@ -69,6 +70,7 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       salesQuantity: '480',
       commissionAmount: '3500.00',
       expenseAmount: '9000.00',
+      dueAmount: '22000.00',
       ...body,
     });
 
@@ -84,9 +86,9 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
     await member('viewer', 'manager', shop.id);
     await member('manageOnly', 'salesman', shop.id);
     await member('outsider', 'accountant', shop.id);
-    // A reader who may see purchase cost but is not the platform owner, so the
-    // commission figure must stay hidden from them.
-    await roleHolds('manager', ['opening.balance.view', 'product.cost.view']);
+    // A reader who may see purchase cost and customer due but is not the platform
+    // owner, so the commission figure must stay hidden from them.
+    await roleHolds('manager', ['opening.balance.view', 'product.cost.view', 'customer.due.view']);
     await roleHolds('salesman', ['opening.balance.manage']);
     await roleHolds('accountant', ['report.view']);
   });
@@ -108,6 +110,7 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
         salesQuantity: '480',
         commissionAmount: '3500.00',
         expenseAmount: '9000.00',
+        dueAmount: '22000.00',
         version: 1,
       });
       // The row keeps a YYYYMM period; July of fiscal 2024 is July 2024.
@@ -144,6 +147,7 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
         salesQuantity: '0',
         commissionAmount: '0.00',
         expenseAmount: '0.00',
+        dueAmount: '0.00',
       });
     });
 
@@ -165,6 +169,8 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       await create({ month: 10, salesQuantity: '-5' }).expect(400);
       // Money takes two decimals, quantity three.
       await create({ month: 10, salesAmount: '1.234' }).expect(400);
+      // Due is a figure of what was owed: never negative either.
+      await create({ month: 10, dueAmount: '-500' }).expect(400);
     });
   });
 
@@ -178,7 +184,9 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       const all = (await get(t.server, path('opening-balances'), who('owner')).expect(200))
         .body as ListBody;
       const periods = all.items.map((item) =>
-        item.month >= 7 ? item.fiscalYear * 100 + item.month : (item.fiscalYear + 1) * 100 + item.month,
+        item.month >= 7
+          ? item.fiscalYear * 100 + item.month
+          : (item.fiscalYear + 1) * 100 + item.month,
       );
       expect(periods).toEqual([...periods].sort((a, b) => b - a));
       expect(all.pageSize).toBe(10);
@@ -259,6 +267,8 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       expect('commissionAmount' in seen).toBe(false);
       expect(seen.purchaseAmount).toBe('125000.00');
       expect(seen.salesAmount).toBe('140000.00');
+      // The manager role also holds customer.due.view, so due is visible here.
+      expect(seen.dueAmount).toBe('22000.00');
 
       const limited = (
         await get(t.server, path('opening-balances?fiscalYear=2019'), who('manageOnly')).expect(200)
@@ -266,6 +276,8 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       const partial = limited.items[0] as BalanceBody;
       expect('commissionAmount' in partial).toBe(false);
       expect('purchaseAmount' in partial).toBe(false);
+      // The salesman role has no customer.due.view, so due stays hidden too.
+      expect('dueAmount' in partial).toBe(false);
       expect(partial.salesQuantity).toBe('480');
 
       const owner = (
@@ -273,6 +285,7 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       ).body as ListBody;
       expect(owner.items[0]?.commissionAmount).toBe('3500.00');
       expect(owner.items[0]?.purchaseAmount).toBe('125000.00');
+      expect(owner.items[0]?.dueAmount).toBe('22000.00');
     });
   });
 

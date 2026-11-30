@@ -9,6 +9,7 @@ import { badRequest } from '../../../core/errors';
 import { checkBusinessDate, resolveDateRange } from '../business-dates';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { BusinessLedgerService, LedgerEntryType } from './business-ledger.service';
 import { CreateLedgerEntryDto, CreateSupplierPaymentDto, LedgerListQueryDto } from './dto/requests';
 
@@ -84,6 +85,7 @@ export class AccountsService {
     private readonly context: DealershipContext,
     private readonly ledger: BusinessLedgerService,
     private readonly audit: AuditService,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   async summary(access: BusinessAccess, query: { from?: string; to?: string }) {
@@ -93,31 +95,39 @@ export class AccountsService {
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
     const activeInRange = { status: 'active', entryDate: range } as const;
 
-    const [inRows, outRows, dueTotals, advanceTotals] = await Promise.all([
-      db.businessLedgerEntry.groupBy({
-        by: ['type'],
-        where: { ...activeInRange, direction: 'in' },
-        _sum: { amount: true },
-      }),
-      db.businessLedgerEntry.groupBy({
-        by: ['type'],
-        where: { ...activeInRange, direction: 'out' },
-        _sum: { amount: true },
-      }),
-      db.customer.aggregate({
-        where: { isActive: true, currentBalance: { gt: 0 } },
-        _sum: { currentBalance: true },
-      }),
-      db.customer.aggregate({
-        where: { isActive: true, currentBalance: { lt: 0 } },
-        _sum: { currentBalance: true },
-      }),
-    ]);
+    const [inRows, outRows, dueTotals, advanceTotals, openingFlows, openingDue] = await Promise.all(
+      [
+        db.businessLedgerEntry.groupBy({
+          by: ['type'],
+          where: { ...activeInRange, direction: 'in' },
+          _sum: { amount: true },
+        }),
+        db.businessLedgerEntry.groupBy({
+          by: ['type'],
+          where: { ...activeInRange, direction: 'out' },
+          _sum: { amount: true },
+        }),
+        db.customer.aggregate({
+          where: { isActive: true, currentBalance: { gt: 0 } },
+          _sum: { currentBalance: true },
+        }),
+        db.customer.aggregate({
+          where: { isActive: true, currentBalance: { lt: 0 } },
+          _sum: { currentBalance: true },
+        }),
+        this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+        this.openingBalances.lifetimeDue(access.businessId),
+      ],
+    );
 
     const inByType = new Map(inRows.map((row) => [row.type, row._sum.amount ?? ZERO]));
     const outByType = new Map(outRows.map((row) => [row.type, row._sum.amount ?? ZERO]));
-    const totalIn = [...inByType.values()].reduce((sum, value) => sum.add(value), ZERO);
-    const totalOut = [...outByType.values()].reduce((sum, value) => sum.add(value), ZERO);
+    // The owner's pre-platform months have no ledger rows, so their sales and
+    // commission join `in`, and their purchase and expense join `out`, on top.
+    const openingIn = openingFlows.sales.add(openingFlows.commission);
+    const openingOut = openingFlows.purchase.add(openingFlows.expense);
+    const totalIn = [...inByType.values()].reduce((sum, value) => sum.add(value), openingIn);
+    const totalOut = [...outByType.values()].reduce((sum, value) => sum.add(value), openingOut);
 
     return {
       from,
@@ -125,7 +135,7 @@ export class AccountsService {
       totalIn: moneyString(totalIn),
       totalOut: moneyString(totalOut),
       net: moneyString(totalIn.sub(totalOut)),
-      totalDue: moneyString(dueTotals._sum.currentBalance ?? ZERO),
+      totalDue: moneyString((dueTotals._sum.currentBalance ?? ZERO).add(openingDue)),
       totalAdvance: moneyString((advanceTotals._sum.currentBalance ?? ZERO).abs()),
       byType: LEDGER_TYPES.map((type) => ({
         type,
