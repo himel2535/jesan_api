@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
-import { fromDbDate, periodOf, toDbDate, todayIn } from '../../../core/common/business-time';
+import {
+  firstPeriodOnOrAfter,
+  fromDbDate,
+  periodOf,
+  toDbDate,
+  todayIn,
+} from '../../../core/common/business-time';
 import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
@@ -273,7 +279,13 @@ export class ReportsService {
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
     const where = { status: 'active', collectionDate: range } as const;
 
-    const totalAmount = await db.collection.aggregate({ where, _sum: { amount: true } });
+    const [liveTotal, openingFlows] = await Promise.all([
+      db.collection.aggregate({ where, _sum: { amount: true } }),
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+    ]);
+    // Owner-typed pre-platform months (whose 1st is in the range) join the grand total only: they
+    // have no day or method, so no `items` row carries them.
+    const totalAmount = (liveTotal._sum.amount ?? ZERO).add(openingFlows.collection);
 
     if (query.groupBy === 'method') {
       const [rows, total] = await Promise.all([
@@ -297,7 +309,7 @@ export class ReportsService {
           count: row._count,
           amount: moneyString(row._sum.amount ?? ZERO),
         })),
-        totalAmount: moneyString(totalAmount._sum.amount ?? ZERO),
+        totalAmount: moneyString(totalAmount),
         page: query.page,
         pageSize: PAGE_SIZE,
         total: total.length,
@@ -325,7 +337,7 @@ export class ReportsService {
         count: row._count,
         amount: moneyString(row._sum.amount ?? ZERO),
       })),
-      totalAmount: moneyString(totalAmount._sum.amount ?? ZERO),
+      totalAmount: moneyString(totalAmount),
       page: query.page,
       pageSize: PAGE_SIZE,
       total: total.length,
@@ -355,10 +367,6 @@ export class ReportsService {
       db.customer.count({ where }),
       db.customer.aggregate({ where, _sum: { currentBalance: true } }),
     ]);
-    // The owner-typed lifetime opening due joins the live net due, the same
-    // point-in-time total it already is (never windowed by `from`/`to`).
-    const openingDue = await this.openingBalances.lifetimeDue(access.businessId);
-
     const buckets = await Promise.all(
       rows.map((row) => this.agingOf(db, row.id, row.openingBalance, today)),
     );
@@ -380,7 +388,9 @@ export class ReportsService {
         },
       };
     });
-    const netDue = (totals._sum.currentBalance ?? ZERO).add(openingDue);
+    // A point-in-time total over the customers (each started from their own opening balance).
+    // The owner-typed month-end dues are snapshots of the same debt, never added on top.
+    const netDue = totals._sum.currentBalance ?? ZERO;
     return {
       items,
       totalDue: moneyString(netDue.greaterThan(0) ? netDue : ZERO),
@@ -502,7 +512,7 @@ export class ReportsService {
     // Owner-typed pre-platform months have no category, so by category they
     // can only join the total; by month their own period is the exact group.
     const openingRows = await db.openingBalance.findMany({
-      where: { period: { gte: periodOf(from), lte: periodOf(to) } },
+      where: { period: { gte: firstPeriodOnOrAfter(from), lte: periodOf(to) } },
       select: { period: true, expenseAmount: true },
     });
     const openingTotal = sumOf(openingRows.map((row) => row.expenseAmount));

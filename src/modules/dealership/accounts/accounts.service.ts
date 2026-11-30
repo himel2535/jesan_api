@@ -95,36 +95,34 @@ export class AccountsService {
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
     const activeInRange = { status: 'active', entryDate: range } as const;
 
-    const [inRows, outRows, dueTotals, advanceTotals, openingFlows, openingDue] = await Promise.all(
-      [
-        db.businessLedgerEntry.groupBy({
-          by: ['type'],
-          where: { ...activeInRange, direction: 'in' },
-          _sum: { amount: true },
-        }),
-        db.businessLedgerEntry.groupBy({
-          by: ['type'],
-          where: { ...activeInRange, direction: 'out' },
-          _sum: { amount: true },
-        }),
-        db.customer.aggregate({
-          where: { isActive: true, currentBalance: { gt: 0 } },
-          _sum: { currentBalance: true },
-        }),
-        db.customer.aggregate({
-          where: { isActive: true, currentBalance: { lt: 0 } },
-          _sum: { currentBalance: true },
-        }),
-        this.openingBalances.flowTotalsInRange(access.businessId, from, to),
-        this.openingBalances.lifetimeDue(access.businessId),
-      ],
-    );
+    const [inRows, outRows, dueTotals, advanceTotals, openingFlows] = await Promise.all([
+      db.businessLedgerEntry.groupBy({
+        by: ['type'],
+        where: { ...activeInRange, direction: 'in' },
+        _sum: { amount: true },
+      }),
+      db.businessLedgerEntry.groupBy({
+        by: ['type'],
+        where: { ...activeInRange, direction: 'out' },
+        _sum: { amount: true },
+      }),
+      db.customer.aggregate({
+        where: { isActive: true, currentBalance: { gt: 0 } },
+        _sum: { currentBalance: true },
+      }),
+      db.customer.aggregate({
+        where: { isActive: true, currentBalance: { lt: 0 } },
+        _sum: { currentBalance: true },
+      }),
+      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+    ]);
 
     const inByType = new Map(inRows.map((row) => [row.type, row._sum.amount ?? ZERO]));
     const outByType = new Map(outRows.map((row) => [row.type, row._sum.amount ?? ZERO]));
-    // The owner's pre-platform months have no ledger rows, so their sales and
-    // commission join `in`, and their purchase and expense join `out`, on top.
-    const openingIn = openingFlows.sales.add(openingFlows.commission);
+    // The owner's pre-platform months have no ledger rows, so the cash collected and the
+    // commission received join `in`, and their purchase and expense join `out`, on top. Their
+    // sales are not money in (live sales are not either: only collections are).
+    const openingIn = openingFlows.collection.add(openingFlows.commission);
     const openingOut = openingFlows.purchase.add(openingFlows.expense);
     const totalIn = [...inByType.values()].reduce((sum, value) => sum.add(value), openingIn);
     const totalOut = [...outByType.values()].reduce((sum, value) => sum.add(value), openingOut);
@@ -135,7 +133,7 @@ export class AccountsService {
       totalIn: moneyString(totalIn),
       totalOut: moneyString(totalOut),
       net: moneyString(totalIn.sub(totalOut)),
-      totalDue: moneyString((dueTotals._sum.currentBalance ?? ZERO).add(openingDue)),
+      totalDue: moneyString(dueTotals._sum.currentBalance ?? ZERO),
       totalAdvance: moneyString((advanceTotals._sum.currentBalance ?? ZERO).abs()),
       byType: LEDGER_TYPES.map((type) => ({
         type,

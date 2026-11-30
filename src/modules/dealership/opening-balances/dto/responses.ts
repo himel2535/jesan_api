@@ -19,6 +19,7 @@ export class OpeningBalanceResponse {
   @VisibleWith('commission.view') commissionAmount!: string;
   @Expose() expenseAmount!: string;
   @VisibleWith('customer.due.view') dueAmount!: string;
+  @Expose() collectionAmount!: string;
   @Expose() version!: number;
   @Expose() createdAt!: string;
   @Expose() updatedAt!: string;

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Matches, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
 
 const DATE_MESSAGE = 'must be a date like "2026-11-19"';
@@ -60,4 +60,14 @@ export class DailySummaryQueryDto {
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `date ${DATE_MESSAGE}` })
   date?: string;
+}
+
+export class FiscalYearQueryDto {
+  /** 2026 means July 2026 - June 2027. Defaults to the current fiscal year in the business's time zone. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  fiscalYear?: number;
 }

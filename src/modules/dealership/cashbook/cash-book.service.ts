@@ -85,18 +85,18 @@ export class CashBookService {
       }),
       // Owner-typed pre-platform months fold in as a lump: before `from` into the
       // opening figure, and inside `[from, to]` into the range totals below. Their
-      // sales and commission count as money in, purchase and expense as money out
+      // collection and commission count as money in, purchase and expense as money out
       // (the same mapping as the Accounts summary), but never per day: the table
-      // only knows which month, not which day.
+      // only knows which month, not which day. Their sales are not money in.
       this.openingBalances.flowTotalsBefore(access.businessId, from),
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
 
-    const openingBeforeNet = openingBeforeFlows.sales
+    const openingBeforeNet = openingBeforeFlows.collection
       .add(openingBeforeFlows.commission)
       .sub(openingBeforeFlows.purchase)
       .sub(openingBeforeFlows.expense);
-    const openingRangeIn = openingRangeFlows.sales.add(openingRangeFlows.commission);
+    const openingRangeIn = openingRangeFlows.collection.add(openingRangeFlows.commission);
     const openingRangeOut = openingRangeFlows.purchase.add(openingRangeFlows.expense);
 
     const openingBalance = (collectionsBefore._sum.amount ?? ZERO)
@@ -199,7 +199,7 @@ export class CashBookService {
     const totalCollections = collectionsSum(collectionSums);
     const totalExpenses = collectionsSum(expenseSums);
     const totalPurchases = collectionsSum(purchaseSums);
-    // The lump pre-platform sales+commission/purchase+expense for months inside this
+    // The lump pre-platform collection+commission/purchase+expense for months inside this
     // range join the totals and the closing balance, but (having no day) never a day row.
     const totalIn = totalCollections.add(openingRangeIn);
     const totalOut = totalExpenses.add(totalPurchases).add(openingRangeOut);

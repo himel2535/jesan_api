@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
-import { periodOf } from '../../../core/common/business-time';
+import { firstPeriodOnOrAfter, periodOf } from '../../../core/common/business-time';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { moneyString, toDecimal } from '../../../core/common/money';
 import { AuditService } from '../../../core/audit/audit.service';
@@ -25,9 +25,10 @@ export interface OpeningFlowTotals {
   purchaseQuantity: Prisma.Decimal;
   commission: Prisma.Decimal;
   expense: Prisma.Decimal;
+  collection: Prisma.Decimal;
 }
 
-/** The seven figures the owner types; the month itself is never editable. */
+/** The eight figures the owner types; the month itself is never editable. */
 const FIGURES = [
   'purchaseAmount',
   'purchaseQuantity',
@@ -36,11 +37,12 @@ const FIGURES = [
   'commissionAmount',
   'expenseAmount',
   'dueAmount',
+  'collectionAmount',
 ] as const;
 
 type Figure = (typeof FIGURES)[number];
 
-interface Row {
+export interface Row {
   id: string;
   period: number;
   purchaseAmount: Prisma.Decimal;
@@ -50,6 +52,7 @@ interface Row {
   commissionAmount: Prisma.Decimal;
   expenseAmount: Prisma.Decimal;
   dueAmount: Prisma.Decimal;
+  collectionAmount: Prisma.Decimal;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -65,6 +68,7 @@ function figuresOf(row: Row): Record<Figure, string> {
     commissionAmount: moneyString(row.commissionAmount),
     expenseAmount: moneyString(row.expenseAmount),
     dueAmount: moneyString(row.dueAmount),
+    collectionAmount: moneyString(row.collectionAmount),
   };
 }
 
@@ -150,6 +154,7 @@ export class OpeningBalancesService {
       commissionAmount: toDecimal(dto.commissionAmount ?? '0'),
       expenseAmount: toDecimal(dto.expenseAmount ?? '0'),
       dueAmount: toDecimal(dto.dueAmount ?? '0'),
+      collectionAmount: toDecimal(dto.collectionAmount ?? '0'),
     };
 
     let row: Row;
@@ -245,24 +250,39 @@ export class OpeningBalancesService {
   }
 
   /**
-   * Sum of the four flow figures (sales, purchase, commission, expense) over
-   * every pre-platform month whose period falls on or before `date`. Used to
-   * fold the owner-typed history into a lump sum alongside live totals, the
-   * same way the cash book treats everything before its own `from` as one
-   * opening figure.
+   * Sum of the flow figures (sales, purchase, commission, expense, collection)
+   * over every pre-platform month that began before `date`. A month counts
+   * only when its 1st falls inside a window (see `monthRule`), so this and
+   * `flowTotalsInRange` split the months cleanly: every month lands in
+   * exactly one of "before `from`" and "within `[from, to]`".
    */
   async flowTotalsBefore(businessId: string, date: string): Promise<OpeningFlowTotals> {
-    return this.flowTotalsWhere(businessId, { period: { lt: periodOf(date) } });
+    return this.flowTotalsWhere(businessId, { period: { lt: firstPeriodOnOrAfter(date) } });
   }
 
-  /** Sum of the four flow figures over every month whose period falls within `[from, to]`. */
+  /** Sum of the flow figures over every month whose 1st falls within `[from, to]`. */
   async flowTotalsInRange(
     businessId: string,
     from: string,
     to: string,
   ): Promise<OpeningFlowTotals> {
     return this.flowTotalsWhere(businessId, {
-      period: { gte: periodOf(from), lte: periodOf(to) },
+      period: { gte: firstPeriodOnOrAfter(from), lte: periodOf(to) },
+    });
+  }
+
+  /** The typed rows of a `YYYYMM` period range, oldest first (the fiscal-year report). */
+  async rowsBetween(businessId: string, fromPeriod: number, toPeriod: number): Promise<Row[]> {
+    return this.prisma.forBusiness(businessId).openingBalance.findMany({
+      where: { period: { gte: fromPeriod, lte: toPeriod } },
+      orderBy: [{ period: 'asc' }],
+    });
+  }
+
+  /** The most recent typed month, or null when nothing was typed. */
+  async latestRow(businessId: string): Promise<Row | null> {
+    return this.prisma.forBusiness(businessId).openingBalance.findFirst({
+      orderBy: [{ period: 'desc' }],
     });
   }
 
@@ -279,6 +299,7 @@ export class OpeningBalancesService {
         purchaseQuantity: true,
         commissionAmount: true,
         expenseAmount: true,
+        collectionAmount: true,
       },
     });
     return {
@@ -288,18 +309,7 @@ export class OpeningBalancesService {
       purchaseQuantity: result._sum.purchaseQuantity ?? ZERO,
       commission: result._sum.commissionAmount ?? ZERO,
       expense: result._sum.expenseAmount ?? ZERO,
+      collection: result._sum.collectionAmount ?? ZERO,
     };
-  }
-
-  /**
-   * Lifetime sum of what customers owed at the end of every typed month. Never
-   * date-filtered, the same way the live customer-due totals it joins are
-   * always a current snapshot, not a window.
-   */
-  async lifetimeDue(businessId: string): Promise<Prisma.Decimal> {
-    const result = await this.prisma
-      .forBusiness(businessId)
-      .openingBalance.aggregate({ _sum: { dueAmount: true } });
-    return result._sum.dueAmount ?? ZERO;
   }
 }

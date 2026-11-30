@@ -41,6 +41,7 @@ import {
 } from './expenses/expenses.controllers';
 import { ExpensesService } from './expenses/expenses.service';
 import { ReportsController } from './reports/reports.controller';
+import { FiscalYearReportService } from './reports/fiscal-year.service';
 import { ReportsService } from './reports/reports.service';
 import {
   CommissionEntriesController,
@@ -131,6 +132,7 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     ExpenseChangeHandler,
     CashBookService,
     ReportsService,
+    FiscalYearReportService,
     CommissionService,
     BusinessLedgerService,
     AccountsService,
