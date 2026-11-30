@@ -8,6 +8,7 @@ import { badRequest, notFoundError } from '../../../core/errors';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { CreateEntryDto, PatchEntryDto } from './dto/requests';
 
 const entryNotFound = () => notFoundError('COMMISSION_ENTRY_NOT_FOUND', 'Entry not found');
@@ -41,6 +42,7 @@ export class CommissionService {
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
     private readonly ledger: BusinessLedgerService,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   async listEntries(access: BusinessAccess, page: number) {
@@ -136,19 +138,30 @@ export class CommissionService {
 
   async summary(access: BusinessAccess, year: number) {
     const db = this.prisma.forBusiness(access.businessId);
-    const result = await db.commissionReceipt.aggregate({
-      where: {
-        receivedDate: {
-          gte: toDbDate(`${String(year)}-01-01`),
-          lte: toDbDate(`${String(year)}-12-31`),
+    const [result, openingFlows] = await Promise.all([
+      db.commissionReceipt.aggregate({
+        where: {
+          receivedDate: {
+            gte: toDbDate(`${String(year)}-01-01`),
+            lte: toDbDate(`${String(year)}-12-31`),
+          },
         },
-      },
-      _sum: { amount: true },
-      _count: { _all: true },
-    });
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      // Owner-typed pre-platform months have no individual receipt, so they
+      // only ever join this lump total, never the entry count.
+      this.openingBalances.flowTotalsInRange(
+        access.businessId,
+        `${String(year)}-01-01`,
+        `${String(year)}-12-31`,
+      ),
+    ]);
     return {
       year,
-      totalReceived: moneyString(result._sum.amount ?? new Prisma.Decimal(0)),
+      totalReceived: moneyString(
+        (result._sum.amount ?? new Prisma.Decimal(0)).add(openingFlows.commission),
+      ),
       entryCount: result._count._all,
     };
   }

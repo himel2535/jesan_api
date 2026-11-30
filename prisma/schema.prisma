@@ -831,6 +831,8 @@ model OpeningBalance {
   salesQuantity    Decimal  @default(0) @map("sales_quantity") @db.Decimal(14, 3)
   commissionAmount Decimal  @default(0) @map("commission_amount") @db.Decimal(14, 2)
   expenseAmount    Decimal  @default(0) @map("expense_amount") @db.Decimal(14, 2)
+  /// What customers owed this business at the end of this month, before the platform.
+  dueAmount        Decimal  @default(0) @map("due_amount") @db.Decimal(14, 2)
   version          Int      @default(1)
   createdBy        String   @map("created_by") @db.Uuid
   updatedBy        String?  @map("updated_by") @db.Uuid

@@ -8,6 +8,7 @@ import { daysBetween, resolveDateRange } from '../business-dates';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CashBookService } from '../cashbook/cash-book.service';
+import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import {
   CollectionsReportQueryDto,
   DailySummaryQueryDto,
@@ -36,6 +37,7 @@ export class ReportsService {
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
     private readonly cashBook: CashBookService,
+    private readonly openingBalances: OpeningBalancesService,
   ) {}
 
   async sales(access: BusinessAccess, query: SalesReportQueryDto) {
@@ -43,6 +45,13 @@ export class ReportsService {
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    // Owner-typed pre-platform months have no date, customer, product or
+    // category, so they can only ever join the report's totals, never a row.
+    const openingFlows = await this.openingBalances.flowTotalsInRange(access.businessId, from, to);
+    const withOpening = (totals: { quantity: Prisma.Decimal; amount: Prisma.Decimal }) => ({
+      quantity: totals.quantity.add(openingFlows.salesQuantity),
+      amount: totals.amount.add(openingFlows.sales),
+    });
 
     if (query.groupBy === 'date') {
       const [rows, total] = await Promise.all([
@@ -71,7 +80,7 @@ export class ReportsService {
           quantity: row._sum.totalQuantity ?? ZERO,
           amount: row._sum.totalAmount ?? ZERO,
         })),
-        await this.totalsOfDeliveries(db, range),
+        withOpening(await this.totalsOfDeliveries(db, range)),
         'date',
       );
     }
@@ -127,7 +136,15 @@ export class ReportsService {
           }),
           { quantity: ZERO, amount: ZERO },
         );
-        return this.salesResult(from, to, query.page, sorted.length, page, totals, 'customer');
+        return this.salesResult(
+          from,
+          to,
+          query.page,
+          sorted.length,
+          page,
+          withOpening(totals),
+          'customer',
+        );
       }
 
       const [rows, total] = await Promise.all([
@@ -160,7 +177,7 @@ export class ReportsService {
           quantity: row._sum.totalQuantity ?? ZERO,
           amount: row._sum.totalAmount ?? ZERO,
         })),
-        await this.totalsOfDeliveries(db, range),
+        withOpening(await this.totalsOfDeliveries(db, range)),
         'customer',
       );
     }
@@ -202,7 +219,10 @@ export class ReportsService {
         query.page,
         sorted.length,
         page,
-        { quantity: itemTotals._sum.quantity ?? ZERO, amount: itemTotals._sum.lineTotal ?? ZERO },
+        withOpening({
+          quantity: itemTotals._sum.quantity ?? ZERO,
+          amount: itemTotals._sum.lineTotal ?? ZERO,
+        }),
         'product',
       );
     }
@@ -238,7 +258,10 @@ export class ReportsService {
       query.page,
       sorted.length,
       page,
-      { quantity: itemTotals._sum.quantity ?? ZERO, amount: itemTotals._sum.lineTotal ?? ZERO },
+      withOpening({
+        quantity: itemTotals._sum.quantity ?? ZERO,
+        amount: itemTotals._sum.lineTotal ?? ZERO,
+      }),
       'category',
     );
   }
@@ -332,6 +355,9 @@ export class ReportsService {
       db.customer.count({ where }),
       db.customer.aggregate({ where, _sum: { currentBalance: true } }),
     ]);
+    // The owner-typed lifetime opening due joins the live net due, the same
+    // point-in-time total it already is (never windowed by `from`/`to`).
+    const openingDue = await this.openingBalances.lifetimeDue(access.businessId);
 
     const buckets = await Promise.all(
       rows.map((row) => this.agingOf(db, row.id, row.openingBalance, today)),
@@ -354,7 +380,7 @@ export class ReportsService {
         },
       };
     });
-    const netDue = totals._sum.currentBalance ?? ZERO;
+    const netDue = (totals._sum.currentBalance ?? ZERO).add(openingDue);
     return {
       items,
       totalDue: moneyString(netDue.greaterThan(0) ? netDue : ZERO),
@@ -473,6 +499,13 @@ export class ReportsService {
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    // Owner-typed pre-platform months have no category, so by category they
+    // can only join the total; by month their own period is the exact group.
+    const openingRows = await db.openingBalance.findMany({
+      where: { period: { gte: periodOf(from), lte: periodOf(to) } },
+      select: { period: true, expenseAmount: true },
+    });
+    const openingTotal = sumOf(openingRows.map((row) => row.expenseAmount));
 
     if (query.groupBy === 'category') {
       const rows = await db.expense.groupBy({
@@ -499,7 +532,7 @@ export class ReportsService {
         to,
         groupBy: query.groupBy,
         items,
-        totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount))),
+        totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount)).add(openingTotal)),
       };
     }
 
@@ -520,6 +553,11 @@ export class ReportsService {
       bucket.count += row._count;
       byMonth.set(period, bucket);
     }
+    for (const row of openingRows) {
+      const bucket = byMonth.get(row.period) ?? { amount: ZERO, count: 0 };
+      bucket.amount = bucket.amount.add(row.expenseAmount);
+      byMonth.set(row.period, bucket);
+    }
     const items = [...byMonth.entries()]
       .sort(([a], [b]) => b - a)
       .map(([period, sums]) => ({
@@ -533,7 +571,7 @@ export class ReportsService {
       to,
       groupBy: query.groupBy,
       items,
-      totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount))),
+      totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount)).add(openingTotal)),
     };
   }
 
