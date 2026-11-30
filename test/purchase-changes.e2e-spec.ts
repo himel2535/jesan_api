@@ -195,10 +195,12 @@ describe.skipIf(!hasDatabase)('voiding and correcting purchases', () => {
   describe('void', () => {
     it('reverses stock on the void date, takes the bags off the purchase month, recomputes the last price', async () => {
       const opc = await newProduct();
+      // Anchored to LAST_MONTH_END (not TODAY), so this stays the oldest purchase
+      // whatever day of the month the suite happens to run on.
       await buy([{ productId: opc, quantity: '100', unitPrice: '560' }], {
-        purchaseDate: addDays(TODAY, -3),
+        purchaseDate: addDays(LAST_MONTH_END, -3),
       });
-      // The newest purchase is dated last month (owner may backdate).
+      // The newest purchase is dated today; the owner may also backdate one to last month.
       const purchase = await buy([{ productId: opc, quantity: '50', unitPrice: '575' }], {
         purchaseDate: TODAY,
       });
@@ -218,7 +220,8 @@ describe.skipIf(!hasDatabase)('voiding and correcting purchases', () => {
         },
       ).expect(200);
       expect(voided.body).toMatchObject({ status: 'void', voidReason: 'Entered twice by mistake' });
-      expect(await product(opc)).toEqual({ stock: '120', lastPrice: '560.00' });
+      // Falls back to the next most recent remaining purchase: `old` (LAST_MONTH_END).
+      expect(await product(opc)).toEqual({ stock: '120', lastPrice: '540.00' });
       const reversal = (await movements(purchase.id)).at(-1);
       expect(reversal).toMatchObject({ kind: 'purchase_void', reason: 'Entered twice by mistake' });
       expect(reversal?.quantity.toString()).toBe('-50');
