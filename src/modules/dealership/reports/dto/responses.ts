@@ -7,13 +7,25 @@ class PageInfo {
   @Expose() total!: number;
 }
 
+/** A customer or supplier named on a transaction line. */
+class PartyRef {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string | null;
+}
+
 // --- Sales report --------------------------------------------------------
 
+/** `code`, `date` and `customer` are only on `groupBy=transaction` (one line per delivery). */
 class SalesReportRow {
   @Expose() key!: string;
   @Expose() label!: string;
   @Expose() quantity!: string;
   @Expose() amount!: string;
+  @Expose() code?: string;
+  @Expose() date?: string;
+  @Expose() @Type(() => PartyRef) customer?: PartyRef | null;
 }
 
 export class SalesReportResponse extends PageInfo {
@@ -27,10 +39,15 @@ export class SalesReportResponse extends PageInfo {
 
 // --- Collections report --------------------------------------------------
 
+/** `code`, `date`, `customer` and `method` are only on `groupBy=transaction`. */
 class CollectionsReportRow {
   @Expose() key!: string;
   @Expose() count!: number;
   @Expose() amount!: string;
+  @Expose() code?: string;
+  @Expose() date?: string;
+  @Expose() @Type(() => PartyRef) customer?: PartyRef | null;
+  @Expose() method?: string;
 }
 
 export class CollectionsReportResponse extends PageInfo {
@@ -107,19 +124,200 @@ export class StockMovementsReportResponse extends PageInfo {
 
 // --- Expenses report --------------------------------------------------------
 
+/** `code`, `date`, `method` and `note` are only on `groupBy=transaction`. */
 class ExpensesReportRow {
   @Expose() key!: string;
   @Expose() label!: string;
   @Expose() count!: number;
   @Expose() amount!: string;
+  @Expose() code?: string;
+  @Expose() date?: string;
+  @Expose() method?: string;
+  @Expose() note?: string | null;
 }
 
+/** Paged (`page`, `pageSize`, `total`) only for `groupBy=transaction`. */
 export class ExpensesReportResponse {
   @Expose() from!: string;
   @Expose() to!: string;
   @Expose() groupBy!: string;
   @Expose() @Type(() => ExpensesReportRow) items!: ExpensesReportRow[];
   @Expose() totalAmount!: string;
+  @Expose() page?: number;
+  @Expose() pageSize?: number;
+  @Expose() total?: number;
+}
+
+// --- Purchases report ---------------------------------------------------------
+
+/**
+ * Bags bought are open to `purchase.view` (the route needs it); what they cost needs
+ * `product.cost.view` and is dropped on the server otherwise. `code`, `date` and `supplier` are only
+ * on `groupBy=transaction`.
+ */
+class PurchasesReportRow {
+  @Expose() key!: string;
+  @Expose() label!: string;
+  @Expose() count!: number;
+  @Expose() quantity!: string;
+  @VisibleWith('product.cost.view') amount!: string;
+  @Expose() code?: string;
+  @Expose() date?: string;
+  @Expose() @Type(() => PartyRef) supplier?: PartyRef | null;
+}
+
+export class PurchasesReportResponse extends PageInfo {
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @Expose() groupBy!: string;
+  @Expose() @Type(() => PurchasesReportRow) items!: PurchasesReportRow[];
+  @Expose() totalCount!: number;
+  @Expose() totalQuantity!: string;
+  @VisibleWith('product.cost.view') totalAmount!: string;
+}
+
+// --- Commission report --------------------------------------------------------
+
+/** `date` and `note` are only on `groupBy=transaction` (one line per receipt). */
+class CommissionReportRow {
+  @Expose() key!: string;
+  @Expose() count!: number;
+  @Expose() amount!: string;
+  @Expose() date?: string;
+  @Expose() note?: string | null;
+}
+
+export class CommissionReportResponse extends PageInfo {
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @Expose() groupBy!: string;
+  @Expose() @Type(() => CommissionReportRow) items!: CommissionReportRow[];
+  @Expose() totalAmount!: string;
+}
+
+// --- Combined report ------------------------------------------------------------
+
+class CombinedKeyAmount {
+  @Expose() key!: string;
+  @Expose() label?: string;
+  @Expose() count!: number;
+  @Expose() amount!: string;
+}
+
+class CombinedProfit {
+  @Expose() cogs!: string;
+  @Expose() grossProfit!: string;
+  @Expose() netProfit!: string;
+  @Expose() costComplete!: boolean;
+}
+
+class CombinedCash {
+  @Expose() opening!: string;
+  @Expose() in!: string;
+  @Expose() out!: string;
+  @Expose() closing!: string;
+}
+
+export class CombinedTotalsResponse {
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() deliveryCount!: number;
+  @Expose() collectionAmount!: string;
+  @Expose() collectionCount!: number;
+  @Expose() @Type(() => CombinedKeyAmount) collectionByMethod!: CombinedKeyAmount[];
+  @Expose() expenseAmount!: string;
+  @Expose() expenseCount!: number;
+  @Expose() @Type(() => CombinedKeyAmount) expenseByCategory!: CombinedKeyAmount[];
+  @VisibleWith('purchase.view') purchaseCount!: number;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+  @VisibleWith('commission.view') commissionCount!: number;
+  @VisibleWith('customer.due.view') dueAtEnd!: string;
+  @VisibleWith('profit.view') @Type(() => CombinedProfit) profit!: CombinedProfit;
+  @VisibleWith('cashbook.view') @Type(() => CombinedCash) cash!: CombinedCash;
+}
+
+/** One day (`YYYY-MM-DD`) or one month (`YYYY-MM`). */
+export class CombinedRowResponse {
+  @Expose() key!: string;
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() collectionAmount!: string;
+  @Expose() expenseAmount!: string;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+}
+
+class CombinedDeliveryLine {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() @Type(() => PartyRef) customer!: PartyRef | null;
+  @Expose() quantity!: string;
+  @Expose() amount!: string;
+}
+
+class CombinedCollectionLine {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() @Type(() => PartyRef) customer!: PartyRef | null;
+  @Expose() method!: string;
+  @Expose() amount!: string;
+}
+
+class CombinedExpenseLine {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() category!: string;
+  @Expose() method!: string;
+  @Expose() amount!: string;
+  @Expose() note!: string | null;
+}
+
+class CombinedPurchaseLine {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() @Type(() => PartyRef) supplier!: PartyRef | null;
+  @Expose() quantity!: string;
+  @VisibleWith('product.cost.view') amount!: string;
+}
+
+class CombinedCommissionLine {
+  @Expose() id!: string;
+  @Expose() date!: string;
+  @Expose() amount!: string;
+  @Expose() note!: string | null;
+}
+
+export class CombinedTransactionsResponse {
+  @Expose() @Type(() => CombinedDeliveryLine) deliveries!: CombinedDeliveryLine[];
+  @Expose() @Type(() => CombinedCollectionLine) collections!: CombinedCollectionLine[];
+  @Expose() @Type(() => CombinedExpenseLine) expenses!: CombinedExpenseLine[];
+  @VisibleWith('purchase.view')
+  @Type(() => CombinedPurchaseLine)
+  purchases!: CombinedPurchaseLine[];
+  @VisibleWith('commission.view')
+  @Type(() => CombinedCommissionLine)
+  commissions!: CombinedCommissionLine[];
+}
+
+/**
+ * Everything of one window side by side. `detail` is `transaction` (up to 7 days: every record on
+ * its own line, in `transactions`), `day` (8 to 92 days: one row per day in `rows`) or `month`
+ * (longer: one row per month). Gated keys are dropped on the server.
+ */
+export class CombinedReportResponse {
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @Expose() detail!: string;
+  @Expose() @Type(() => CombinedTotalsResponse) totals!: CombinedTotalsResponse;
+  @Expose() @Type(() => CombinedRowResponse) rows?: CombinedRowResponse[];
+  @Expose() @Type(() => CombinedTransactionsResponse) transactions?: CombinedTransactionsResponse;
 }
 
 // --- Daily summary -----------------------------------------------------------

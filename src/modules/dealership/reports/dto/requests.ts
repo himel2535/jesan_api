@@ -10,6 +10,14 @@ class PageQuery {
   @IsInt()
   @Min(1)
   page: number = 1;
+
+  /**
+   * `true` for a printed report: every row of the window on one page (`page` is ignored), up to
+   * `REPORT_PRINT_LIMIT` rows, above which the answer is 400 `REPORT_TOO_LARGE`.
+   */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  all?: 'true' | 'false';
 }
 
 class RangeQuery extends PageQuery {
@@ -22,7 +30,7 @@ class RangeQuery extends PageQuery {
   to?: string;
 }
 
-export const SALES_GROUP_BY = ['date', 'customer', 'product', 'category'] as const;
+export const SALES_GROUP_BY = ['date', 'customer', 'product', 'category', 'transaction'] as const;
 export const SALES_CUSTOMER_SORT = ['amount', 'quantity'] as const;
 export class SalesReportQueryDto extends RangeQuery {
   @IsOptional()
@@ -35,7 +43,7 @@ export class SalesReportQueryDto extends RangeQuery {
   sort: (typeof SALES_CUSTOMER_SORT)[number] = 'amount';
 }
 
-export const COLLECTIONS_GROUP_BY = ['date', 'method'] as const;
+export const COLLECTIONS_GROUP_BY = ['date', 'method', 'transaction'] as const;
 export class CollectionsReportQueryDto extends RangeQuery {
   @IsOptional()
   @IsIn(COLLECTIONS_GROUP_BY)
@@ -48,11 +56,36 @@ export class StockReportQueryDto extends PageQuery {}
 
 export class StockMovementsReportQueryDto extends RangeQuery {}
 
-export const EXPENSES_GROUP_BY = ['category', 'month'] as const;
+export const EXPENSES_GROUP_BY = ['category', 'month', 'transaction'] as const;
 export class ExpensesReportQueryDto extends RangeQuery {
   @IsOptional()
   @IsIn(EXPENSES_GROUP_BY)
   groupBy: (typeof EXPENSES_GROUP_BY)[number] = 'category';
+}
+
+export const PURCHASES_GROUP_BY = ['date', 'month', 'supplier', 'product', 'transaction'] as const;
+export class PurchasesReportQueryDto extends RangeQuery {
+  @IsOptional()
+  @IsIn(PURCHASES_GROUP_BY)
+  groupBy: (typeof PURCHASES_GROUP_BY)[number] = 'date';
+}
+
+export const COMMISSION_GROUP_BY = ['date', 'month', 'transaction'] as const;
+export class CommissionReportQueryDto extends RangeQuery {
+  @IsOptional()
+  @IsIn(COMMISSION_GROUP_BY)
+  groupBy: (typeof COMMISSION_GROUP_BY)[number] = 'date';
+}
+
+/** Sales, purchase, collection, expense and commission side by side for one window. */
+export class CombinedReportQueryDto {
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
 }
 
 export class DailySummaryQueryDto {

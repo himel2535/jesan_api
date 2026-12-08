@@ -5,37 +5,54 @@ import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import {
   CollectionsReportQueryDto,
+  CombinedReportQueryDto,
+  CommissionReportQueryDto,
   DailySummaryQueryDto,
   DuesReportQueryDto,
   ExpensesReportQueryDto,
   FiscalYearQueryDto,
+  PurchasesReportQueryDto,
   SalesReportQueryDto,
   StockMovementsReportQueryDto,
   StockReportQueryDto,
 } from './dto/requests';
 import {
   CollectionsReportResponse,
+  CombinedReportResponse,
+  CommissionReportResponse,
   DailySummaryResponse,
   DuesReportResponse,
   ExpensesReportResponse,
   FiscalYearReportResponse,
+  PurchasesReportResponse,
   SalesReportResponse,
   StockMovementsReportResponse,
   StockReportResponse,
 } from './dto/responses';
+import { CombinedReportService } from './combined-report.service';
+import { CommissionReportService } from './commission-report.service';
 import { FiscalYearReportService } from './fiscal-year.service';
+import { PurchasesReportService } from './purchases-report.service';
 import { ReportsService } from './reports.service';
 
 /**
- * Every report here is read-only and never carries a purchase price, profit
- * or commission figure (that needs `product.cost.view` / `commission.view`,
- * which none of these ask for).
+ * Every report here is read-only. The sales, collections, dues, stock and
+ * expense reports never carry a purchase price, profit or commission figure.
+ * The purchase, commission, fiscal-year and combined reports do, each behind
+ * its own permission: the route asks for it, and money fields are dropped on
+ * the server (`@VisibleWith`) for callers without it.
+ *
+ * `?all=true` on a paged report is the printed sheet: every row on one page,
+ * up to `REPORT_PRINT_LIMIT` (else 400 `REPORT_TOO_LARGE`).
  */
 @Controller('b/:businessSlug/reports')
 export class ReportsController {
   constructor(
     private readonly reports: ReportsService,
     private readonly fiscalYear: FiscalYearReportService,
+    private readonly purchasesReport: PurchasesReportService,
+    private readonly commissionReport: CommissionReportService,
+    private readonly combinedReport: CombinedReportService,
   ) {}
 
   @Get('sales')
@@ -100,5 +117,29 @@ export class ReportsController {
   @SerializeWith(FiscalYearReportResponse)
   fiscalYearReport(@CurrentAccess() access: BusinessAccess, @Query() query: FiscalYearQueryDto) {
     return this.fiscalYear.read(access, query);
+  }
+
+  /** What was bought. Bags need `purchase.view`; the amounts also `product.cost.view`. */
+  @Get('purchases')
+  @RequirePermission('report.view', 'purchase.view')
+  @SerializeWith(PurchasesReportResponse)
+  purchases(@CurrentAccess() access: BusinessAccess, @Query() query: PurchasesReportQueryDto) {
+    return this.purchasesReport.read(access, query);
+  }
+
+  /** Commission received (owner-only, `commission.view`). */
+  @Get('commission')
+  @RequirePermission('report.view', 'commission.view')
+  @SerializeWith(CommissionReportResponse)
+  commission(@CurrentAccess() access: BusinessAccess, @Query() query: CommissionReportQueryDto) {
+    return this.commissionReport.read(access, query);
+  }
+
+  /** Sales, purchases, collections, expenses and commission of one window side by side. */
+  @Get('combined')
+  @RequirePermission('report.view')
+  @SerializeWith(CombinedReportResponse)
+  combined(@CurrentAccess() access: BusinessAccess, @Query() query: CombinedReportQueryDto) {
+    return this.combinedReport.read(access, query);
   }
 }

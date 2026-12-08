@@ -219,13 +219,16 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | PATCH | `/b/:businessSlug/expenses/:id` | হ্যাঁ | `expense.edit` + `reason` | 200 |
 | POST | `/b/:businessSlug/expenses/:id/void` | হ্যাঁ | `expense.void` | 200 |
 | GET | `/b/:businessSlug/cash-book?from=&to=&page=` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/reports/sales?groupBy=&from=&to=&page=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/collections?groupBy=&from=&to=&page=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/dues?page=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/sales?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/collections?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/dues?page=&all=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/purchases?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` + `purchase.view` (টাকা `product.cost.view`) | 200 |
+| GET | `/b/:businessSlug/reports/commission?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` + `commission.view` (owner-only) | 200 |
+| GET | `/b/:businessSlug/reports/combined?from=&to=` | হ্যাঁ | `report.view` (প্রতিটা অংশ নিজের অনুমতিতে, নিচে) | 200 |
 | GET | `/b/:businessSlug/reports/fiscal-year?fiscalYear=` | হ্যাঁ | `report.view` (কেনার টাকা `product.cost.view`, বস্তা `purchase.view`, কমিশন `commission.view`, বাকি `customer.due.view`) | 200 |
-| GET | `/b/:businessSlug/reports/stock?page=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/stock-movements?from=&to=&page=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/expenses?groupBy=&from=&to=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/stock?page=&all=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/stock-movements?from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
+| GET | `/b/:businessSlug/reports/expenses?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
 | GET | `/b/:businessSlug/reports/daily-summary?date=` | হ্যাঁ | `report.view` (নগদ অংশ `cashbook.view`) | 200 |
 | GET | `/b/:businessSlug/accounts/summary?from=&to=` | হ্যাঁ | `ledger.view` | 200 |
 | GET | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=` | হ্যাঁ | `ledger.view` | 200 |
@@ -1924,17 +1927,78 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 `[from, to]`-এর ভেতরে পড়া opening-balances মাসগুলোর সংখ্যা `reports/sales` (`totalQuantity`/`totalAmount`, কোনো `items` সারিতে নয়, কারণ তারিখ/গ্রাহক/পণ্য/বিভাগ নেই), `reports/expenses` (`groupBy=category` হলে শুধু `totalAmount`-এ; `groupBy=month` হলে ওই মাসের নিজের `items` সারিতেও, কারণ সারির `key` একই `YYYYMM`), আর `reports/collections`-এর `totalAmount`-এ (`collectionAmount`, কোনো `items` সারিতে নয়, কারণ দিন বা পদ্ধতি নেই) যুক্ত হয়। `reports/dues`-এ টাইপ করা `dueAmount` যোগ হয় না (মাস-শেষের স্ন্যাপশট; `totalDue` শুধু গ্রাহকদের এখনকার ব্যালেন্সের যোগফল)।
 
-**একটা ব্যতিক্রম:** `reports/fiscal-year` (নিচে) এই অংশের "কোনো রিপোর্টে কেনা-দাম বা কমিশন নেই" নিয়মের বাইরে — কিন্তু প্রতিটা ঘর তার নিজের অনুমতিতে সার্ভারে লুকানো।
+**ব্যতিক্রম:** `reports/fiscal-year`, `reports/purchases`, `reports/commission` ও `reports/combined` (নিচে) এই অংশের "কোনো রিপোর্টে কেনা-দাম বা কমিশন নেই" নিয়মের বাইরে — কিন্তু প্রতিটা ঘর তার নিজের অনুমতিতে সার্ভারে লুকানো, আর `purchases`/`commission` route নিজেই সেই অনুমতি চায়।
 
 | Route | `groupBy` | উত্তরের মূল ঘর |
 |---|---|---|
-| `GET reports/sales?groupBy=&from=&to=&page=&sort=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` | `items[].{key,label,quantity,amount}`, `totalQuantity`, `totalAmount` |
-| `GET reports/collections?groupBy=&from=&to=&page=` | `date` (ডিফল্ট) \| `method` | `items[].{key,count,amount}`, `totalAmount` |
-| `GET reports/dues?page=` | — | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance` |
-| `GET reports/stock?page=` | — | `items[].{code,currentStock,unitKey}` |
-| `GET reports/stock-movements?from=&to=&page=` | — | `items[].{code,net,byKind[].{kind,quantity}}` |
-| `GET reports/expenses?groupBy=&from=&to=` | `category` (ডিফল্ট) \| `month` | `items[].{key,label,count,amount}`, `totalAmount` |
+| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer`), `totalQuantity`, `totalAmount` |
+| `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount` |
+| `GET reports/dues?page=&all=` | — | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance` |
+| `GET reports/stock?page=&all=` | — | `items[].{code,currentStock,unitKey}` |
+| `GET reports/stock-movements?from=&to=&page=&all=` | — | `items[].{code,net,byKind[].{kind,quantity}}` |
+| `GET reports/expenses?groupBy=&from=&to=&page=&all=` | `category` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ |
+| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?` |
+| `GET reports/commission?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount` |
+| `GET reports/combined?from=&to=` | — | `detail`, `totals`, `rows[]` বা `transactions` (নিচে) |
 | `GET reports/daily-summary?date=` | — | `orders`, `deliveries`, `collections`, `expenses` (সবই `{count,amount}`), `cash` |
+
+**প্রতিটা লেনদেন আলাদা লাইনে (`groupBy=transaction`)**: দৈনিক রিপোর্টের জন্য। প্রতিটা active রেকর্ড এক সারি, পুরনো থেকে নতুন (তারিখ, তারপর নম্বর)। `key` = রেকর্ডের id; বিক্রয়ে `label` = ডেলিভারির নম্বর, খরচে `label` = ধরনের নাম। `customer`/`supplier` = `{id,code,nameEn,nameBn}` (না পেলে `null`)। মোট (`total*`) অন্য `groupBy`-এর সঙ্গে একই, opening-balances মাসসহ।
+
+**প্রিন্ট (`all=true`)**: পাতাভাগ-করা প্রতিটা রিপোর্টে (`sales`, `collections`, `dues`, `stock`, `stock-movements`, `expenses?groupBy=transaction`, `purchases`, `commission`) `all=true` দিলে পুরো সময়ের সব সারি এক পাতায়: `page` উপেক্ষিত, উত্তরে `page: 1`, `pageSize: 2000` (সীমা), `total` = সারির সংখ্যা। ২০০০-এর বেশি সারি হলে কেটে দেওয়া নয়, 400 `REPORT_TOO_LARGE` (`field` নেই; `details: { limit: 2000, total }`) — ছোট সময় বেছে নিতে বলো। `all` শুধু `true` বা `false`; অন্য মানে 400 `VALIDATION_FAILED`।
+
+**কেনার রিপোর্ট** (`purchases`): active কেনা। route চায় `report.view` **ও** `purchase.view` (নইলে 403); বস্তা সবাই পায়, `amount`/`totalAmount` (কেনা-দাম) শুধু `product.cost.view` থাকলে — নইলে ঘরটাই সার্ভারে বাদ। `supplier` ও `product` গ্রুপ বস্তার ক্রমে (বেশি আগে), টাকার ক্রমে কখনো নয়, যাতে ক্রম থেকেও দাম বোঝা না যায়। `date` নতুন আগে; `month`-এ `key` = `YYYYMM`, `label` = `YYYY-MM`, নতুন আগে। `product` আসে কেনার লাইন থেকে (`count` = লাইনের সংখ্যা)। `[from, to]`-এর ভেতরের opening-balances মাস (`purchaseAmount`/`purchaseQuantity`) মোটে যোগ হয়, আর `month`-এ নিজের মাসের সারিতে (`count` বাড়ে না); `totalCount` শুধু সফটওয়্যারের কেনা।
+
+**কমিশন রিপোর্ট** (`commission`, owner-only): পাওয়া কমিশন (`commission-entries`), `report.view` **ও** `commission.view`। `date`-এ `key` = তারিখ, `month`-এ `key` = `YYYY-MM` (নতুন আগে), `transaction`-এ প্রতিটা প্রাপ্তি `{key: id, date, amount, note}`। opening-balances মাসের `commissionAmount` মোটে, আর `month`-এ নিজের মাসের সারিতে।
+
+**সম্মিলিত রিপোর্ট** (`combined`): এক সময়ের বিক্রি, কেনা, আদায়, খরচ ও কমিশন একসাথে — দিন, মাস বা অর্থবছরের শিট। পাতাভাগ নেই; কতটা বিস্তারিত, তা সময়ের দৈর্ঘ্যে:
+
+| দিন (`from`–`to`, দুদিকই ধরে) | `detail` | কী আসে |
+|---|---|---|
+| ১–৭ | `transaction` | `transactions` (প্রতিটা রেকর্ড এক লাইনে); `rows` নেই |
+| ৮–৯২ | `day` | `rows[]`: প্রতিটা দিন একটা (`key` = `YYYY-MM-DD`), খালি দিনসহ, পুরনো আগে |
+| ৯৩+ | `month` | `rows[]`: প্রতিটা মাস একটা (`key` = `YYYY-MM`), খালি মাসসহ; অর্থবছরে ১২টা |
+
+```json
+{
+  "from": "2026-12-08", "to": "2026-12-08", "detail": "transaction",
+  "totals": {
+    "salesAmount": "12000.00", "salesQuantity": "20", "deliveryCount": 1,
+    "collectionAmount": "5000.00", "collectionCount": 1,
+    "collectionByMethod": [{ "key": "cash", "count": 1, "amount": "5000.00" }],
+    "expenseAmount": "800.00", "expenseCount": 1,
+    "expenseByCategory": [{ "key": "<categoryId>", "label": "Salary", "count": 1, "amount": "800.00" }],
+    "purchaseCount": 2, "purchaseQuantity": "300", "purchaseAmount": "151000.00",
+    "commissionAmount": "1000.00", "commissionCount": 1,
+    "dueAtEnd": "7000.00",
+    "profit": { "cogs": "10000.00", "grossProfit": "2000.00", "netProfit": "2200.00", "costComplete": true },
+    "cash": { "opening": "0.00", "in": "6000.00", "out": "151800.00", "closing": "-145800.00" }
+  },
+  "transactions": {
+    "deliveries": [{ "id": "...", "code": "DEL-0001", "date": "2026-12-08", "customer": { "id": "...", "code": "C-00001", "nameEn": "Print Shop", "nameBn": null }, "quantity": "20", "amount": "12000.00" }],
+    "collections": [{ "id": "...", "code": "COL-0001", "date": "2026-12-08", "customer": { "...": "..." }, "method": "cash", "amount": "5000.00" }],
+    "expenses": [{ "id": "...", "code": "EXP-0001", "date": "2026-12-08", "category": "Salary", "method": "cash", "amount": "800.00", "note": null }],
+    "purchases": [{ "id": "...", "code": "PUR-0001", "date": "2026-12-08", "supplier": { "...": "..." }, "quantity": "200", "amount": "100000.00" }],
+    "commissions": [{ "id": "...", "date": "2026-12-08", "amount": "1000.00", "note": "Target bonus" }]
+  }
+}
+```
+
+`rows[]`-এর ঘর: `key`, `salesAmount`, `salesQuantity`, `collectionAmount`, `expenseAmount`, `purchaseQuantity?`, `purchaseAmount?`, `commissionAmount?`।
+
+অনুমতি (না থাকলে ঘর বা তালিকাটাই সার্ভারে বাদ, আর সেই অংশ পড়াই হয় না):
+
+| ঘর | অনুমতি |
+|---|---|
+| `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` | `purchase.view` |
+| `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` | `product.cost.view` |
+| `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` | `commission.view` |
+| `dueAtEnd` | `customer.due.view` |
+| `profit` (`cogs`, `grossProfit`, `netProfit`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব) | `profit.view` |
+| `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব) | `cashbook.view` |
+
+- `dueAtEnd`: `to`-এর দিন শেষে গ্রাহকদের মোট বাকি — এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে (অগ্রিম থাকলে ঋণাত্মক হতে পারে)।
+- `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ কোনো সারি বা লাইনে নয় (দিন বা রেকর্ড নেই)। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
+- `transaction`-এ প্রতিটা তালিকা সর্বোচ্চ ২০০০; কোনোটা বেশি হলে 400 `REPORT_TOO_LARGE` (`details.total` = সবচেয়ে লম্বা তালিকার সংখ্যা, অন্তত ২০০১)।
 
 **বিক্রয় রিপোর্ট** (`sales`): active ডেলিভারির পরিমাণ ও মূল্য, তারিখ/গ্রাহক/পণ্য/ক্যাটাগরি ধরে। `product`/`category`-তে পাতাভাগ মেমরিতে (গ্রুপের সংখ্যা সবসময় পণ্য/ক্যাটাগরির সংখ্যার মধ্যে)।
 
@@ -1964,6 +2028,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | 400 | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`) | টাকা শূন্য বা তার কম, বা রূপ ভুল |
 | 400 | `EXPENSE_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `expenseDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
 | 400 | `FROM_INVALID` / `TO_INVALID` (`from` / `to`) | তারিখ আসল নয়, বা `to` < `from` |
+| 400 | `REPORT_TOO_LARGE` (—, `details: {limit, total}`) | প্রিন্টের (`all=true`) বা সম্মিলিত রিপোর্টের লাইনের তালিকায় ২০০০-এর বেশি সারি |
 | 404 | `EXPENSE_NOT_FOUND`, `EXPENSE_CATEGORY_NOT_FOUND` | নেই বা অন্য ব্যবসার |
 | 409 | `EXPENSE_ALREADY_VOID` | বাতিল খরচে আবার বদল বা বাতিল |
 | 409 | `NAME_EN_DUPLICATE` / `NAME_BN_DUPLICATE` (`nameEn` / `nameBn`) | এই নামের ধরন আগেই আছে |
@@ -2508,6 +2573,7 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE` | 400 | `categoryId` | ধরন নেই, অন্য ব্যবসার, বা নিষ্ক্রিয় |
 | `EXPENSE_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `expenseDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
 | `FROM_INVALID` / `TO_INVALID` | 400 | `from` / `to` | তারিখ আসল নয়, বা `to` < `from` |
+| `REPORT_TOO_LARGE` | 400 | - | প্রিন্টের (`all=true`) রিপোর্টে, বা সম্মিলিত রিপোর্টের কোনো লাইনের তালিকায়, ২০০০-এর বেশি সারি; `details: { limit: 2000, total }` — ছোট সময় বেছে নিতে হবে |
 | `PREV_FROM_REQUIRED` / `PREV_TO_REQUIRED` | 400 | `prevFrom` / `prevTo` | **আর আসে না** (তুলনার সময় তুলে দেওয়া হয়েছে); আগে: একটা দিক পাঠানো, অন্যটা নয় |
 | `PREV_FROM_INVALID` / `PREV_TO_INVALID` | 400 | `prevFrom` / `prevTo` | **আর আসে না**; আগে: তারিখ আসল নয়, বা `prevTo` < `prevFrom` |
 | `EXPENSE_NOT_FOUND` | 404 | - | খরচ নেই বা অন্য ব্যবসার |
@@ -2606,7 +2672,7 @@ Retry-After: 60
 | `expense.void` | dealership | | | | | খরচ বাতিল সরাসরি বা অনুমোদন |
 | `expense.category.manage` | dealership | | ✓ | | | খরচের ধরন তৈরি, বদল, নিষ্ক্রিয়/সক্রিয় |
 | `cashbook.view` | dealership | | ✓ | ✓ | | দৈনিক ক্যাশ বই দেখা |
-| `report.view` | dealership | | ✓ | ✓ | | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ রিপোর্ট দেখা |
+| `report.view` | dealership | | ✓ | ✓ | | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ/সম্মিলিত রিপোর্ট দেখা; কেনার রিপোর্টে সঙ্গে `purchase.view`, কমিশন রিপোর্টে `commission.view` |
 | `summary.finance.view` | dealership | | | | | মোট আয়ের সারাংশ (ভবিষ্যতের ধাপ) |
 | `reports.finance.view` | dealership | | | | | লাভ ও কমিশনের আর্থিক রিপোর্ট (ভবিষ্যতের ধাপ) |
 | `commission.view` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা |
