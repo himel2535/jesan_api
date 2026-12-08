@@ -28,3 +28,22 @@ export function fiscalOf(period: number): { fiscalYear: number; month: number } 
 export function fiscalRange(fiscalYear: number): { from: number; to: number } {
   return { from: periodOfFiscal(fiscalYear, 7), to: periodOfFiscal(fiscalYear, 6) };
 }
+
+/** First and last calendar date of a fiscal year, e.g. 2024 is 2024-07-01 to 2025-06-30. */
+export function fiscalDateRange(fiscalYear: number): { from: string; to: string } {
+  return { from: `${String(fiscalYear)}-07-01`, to: `${String(fiscalYear + 1)}-06-30` };
+}
+
+/** The fiscal year a business date (`YYYY-MM-DD`) falls in: 2025-06-30 is 2024, 2025-07-01 is 2025. */
+export function fiscalYearOfDate(date: string): number {
+  const year = Number(date.slice(0, 4));
+  return Number(date.slice(5, 7)) >= 7 ? year : year - 1;
+}
+
+/** The twelve `YYYY-MM` keys of a fiscal year in order, July first and June last. */
+export function fiscalMonthKeys(fiscalYear: number): string[] {
+  return [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6].map((month) => {
+    const period = periodOfFiscal(fiscalYear, month);
+    return `${String(Math.floor(period / 100))}-${String(month).padStart(2, '0')}`;
+  });
+}

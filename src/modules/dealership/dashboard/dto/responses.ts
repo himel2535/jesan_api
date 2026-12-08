@@ -78,7 +78,10 @@ class MonthlySeriesRow {
 }
 
 export class MonthlySeriesResponse {
-  @Expose() year!: number;
+  /** The calendar year asked for (months January to December); absent with `fiscalYear`. */
+  @Expose() year?: number;
+  /** The fiscal year asked for (months July to June); absent for a calendar year. */
+  @Expose() fiscalYear?: number;
   @Expose() @Type(() => MonthlySeriesRow) months!: MonthlySeriesRow[];
 }
 
@@ -89,9 +92,12 @@ class CommissionSeriesRow {
 }
 
 export class CommissionSeriesResponse {
-  @Expose() year!: number;
+  /** The calendar year asked for (months January to December); absent with `fiscalYear`. */
+  @Expose() year?: number;
+  /** The fiscal year asked for (months July to June); absent for a calendar year. */
+  @Expose() fiscalYear?: number;
   @Expose() @Type(() => CommissionSeriesRow) months!: CommissionSeriesRow[];
-  /** Calendar-year total (receivedDate year) and the all-time total. */
+  /** Total of the twelve months asked for (calendar or fiscal year) and the all-time total. */
   @Expose() yearReceived!: string;
   @Expose() lifetimeReceived!: string;
 }

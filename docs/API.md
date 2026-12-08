@@ -182,7 +182,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/b/:businessSlug/commission-entries` | হ্যাঁ | `commission.manage` (owner-only) | 201 |
 | GET | `/b/:businessSlug/commission-entries/:id` | হ্যাঁ | `commission.view` (owner-only) | 200 |
 | PATCH | `/b/:businessSlug/commission-entries/:id` | হ্যাঁ | `commission.manage` (owner-only) | 200 |
-| GET | `/b/:businessSlug/commission-summary?year=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
+| GET | `/b/:businessSlug/commission-summary?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
 | POST | `/b/:businessSlug/orders` | হ্যাঁ | `sale.create` | 201 (একই `Idempotency-Key`: 200) |
 | GET | `/b/:businessSlug/orders?status=&customerId=&from=&to=&page=` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
 | GET | `/b/:businessSlug/orders/:id` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
@@ -236,8 +236,8 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ | `profit.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/inventory/batches/:id` | হ্যাঁ | `profit.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/dashboard/kpis?from=&to=&prevFrom=&prevTo=` | হ্যাঁ | `report.view` (কেনার বস্তা `purchase.view`) | 200 |
-| GET | `/b/:businessSlug/dashboard/monthly-series?year=` | হ্যাঁ | `report.view` (কেনার টাকায় `product.cost.view`) | 200 |
-| GET | `/b/:businessSlug/dashboard/commission-series?year=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
+| GET | `/b/:businessSlug/dashboard/monthly-series?year=` বা `?fiscalYear=` | হ্যাঁ | `report.view` (কেনার টাকায় `product.cost.view`) | 200 |
+| GET | `/b/:businessSlug/dashboard/commission-series?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/opening-balances?fiscalYear=&page=` | হ্যাঁ | `opening.balance.view` বা `opening.balance.manage` | 200 |
 | POST | `/b/:businessSlug/opening-balances` | হ্যাঁ | `opening.balance.manage` | 201 |
 | PATCH | `/b/:businessSlug/opening-balances/:id` | হ্যাঁ | `opening.balance.manage` + `reason` | 200 |
@@ -1276,11 +1276,16 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 **`PATCH commission-entries/:id`** — `commission.manage`। আংশিক: `amount`, `receivedDate`, `note` যেকোনো। খাতার সারিও একই সঙ্গে ঠিক হয়, তাই নিট মুনাফা মেলে। সাড়া: হালনাগাদ entry।
 
-**`GET commission-summary?year=`** — `commission.view`:
+**`GET commission-summary?year=`** বা **`?fiscalYear=`** — `commission.view`:
 ```json
 { "year": 2026, "totalReceived": "210000.00", "entryCount": 8 }
 ```
-`receivedDate`-এর বছর ধরে। `year`-এর opening-balances মাসগুলোর `commissionAmount` `totalReceived`-এ যুক্ত হয় (`entryCount`-এ নয়, কারণ ওই মাসের কোনো আলাদা entry নেই)।
+```json
+{ "fiscalYear": 2026, "totalReceived": "140000.00", "entryCount": 5 }
+```
+- `year` = ক্যালেন্ডার বছর (জানুয়ারি–ডিসেম্বর), `fiscalYear` = অর্থবছর (জুলাই–জুন; `2026` মানে ১ জুলাই ২০২৬ – ৩০ জুন ২০২৭)। যেকোনো একটা বাধ্যতামূলক; উত্তরে শুধু যেটা চাওয়া হয়েছে সেই ঘর (`year` অথবা `fiscalYear`) থাকে।
+- কোনোটাই না দিলে আগের মতোই 400 `VALIDATION_FAILED` (`errors[]`-এ `year` / `YEAR_INVALID`)। দুটোই দিলে 400 `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`)।
+- `receivedDate` ওই সীমার ভেতরে পড়া entry-গুলো ধরে। সীমার ভেতরের opening-balances মাসগুলোর `commissionAmount` `totalReceived`-এ যুক্ত হয় (`entryCount`-এ নয়, কারণ ওই মাসের কোনো আলাদা entry নেই)।
 
 ### ত্রুটি (কমিশন)
 
@@ -1290,6 +1295,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | 400 | `AMOUNT_TOO_SMALL` (`amount`) | `amount` শূন্য বা তার নিচে |
 | 400 | `COMMISSION_DATE_INVALID` (`receivedDate`) | আসল তারিখ নয় |
 | 400 | `COMMISSION_DATE_IN_FUTURE` (`receivedDate`) | ভবিষ্যতের তারিখ |
+| 400 | `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`) | `commission-summary`-তে `year` আর `fiscalYear` একসাথে পাঠানো |
 | 403 | `ACCESS_DENIED` | owner-only অনুমতি নেই |
 | 404 | `COMMISSION_ENTRY_NOT_FOUND` | নেই বা অন্য ব্যবসার |
 
@@ -2103,12 +2109,14 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ত্রুটি: `from`/`to` ভুল 400 (`FROM_INVALID` / `TO_INVALID`); অনুমতি নেই 403 `ACCESS_DENIED`। (`PREV_*` code আর আসে না; নিচের তালিকায় শুধু ইতিহাস হিসেবে আছে, অন্য অর্থে ব্যবহার হবে না।)
 
-### `GET dashboard/monthly-series?year=` (`report.view`)
+### `GET dashboard/monthly-series?year=` বা `?fiscalYear=` (`report.view`)
 
-একটা বছরের ১২ মাস: আদায়, বিক্রয় (সক্রিয় ডেলিভারির মূল্য), বিক্রয়ের বস্তা, কেনার বস্তা। ভবিষ্যৎ মাসও ০ হিসেবে আসে (কোনো আলাদা ধরন নেই)। `year` না দিলে চলতি বছর (ব্যবসার সময়-অঞ্চল); ২০০০–২১০০ বাইরে 400।
+একটা বছরের ১২ মাস: আদায়, বিক্রয় (সক্রিয় ডেলিভারির মূল্য), বিক্রয়ের বস্তা, কেনার বস্তা। ভবিষ্যৎ মাসও ০ হিসেবে আসে (কোনো আলাদা ধরন নেই)।
 
+- **বছর বাছা:** `year` = ক্যালেন্ডার বছর, মাস জানুয়ারি → ডিসেম্বর ক্রমে। `fiscalYear` = অর্থবছর, মাস **জুলাই → জুন** ক্রমে (`fiscalYear=2026`: `2026-07` … `2027-06`; মাসের key সবসময় ক্যালেন্ডার `YYYY-MM`)। কোনোটাই না দিলে চলতি ক্যালেন্ডার বছর (ব্যবসার সময়-অঞ্চল)। দুটোরই সীমা ২০০০–২১০০, বাইরে 400 `VALIDATION_FAILED`। দুটো একসাথে দিলে 400 `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`)।
+- উত্তরে শুধু যেটা চাওয়া হয়েছে সেই ঘর থাকে: `year` অথবা `fiscalYear`।
 - `purchaseAmount` (কেনার মোট টাকা) শুধু `product.cost.view` থাকলে উত্তরে আসে; না থাকলে ঘরটাই থাকে না।
-- `year`-এর যে মাসগুলোর opening-balances সারি আছে, তার `salesAmount`/`salesQuantity`/`purchaseAmount`/`purchaseQuantity` সেই মাসের ঘরে যুক্ত হয় (period সরাসরি ক্যালেন্ডার `YYYYMM`, অর্থবছর নয়)। `collectionAmount` সেই মাসের `collection`-এও যুক্ত হয়।
+- ওই ১২ মাসের যে মাসগুলোর opening-balances সারি আছে, তার `salesAmount`/`salesQuantity`/`purchaseAmount`/`purchaseQuantity` সেই মাসের ঘরে যুক্ত হয় (period ক্যালেন্ডার `YYYYMM`, তাই অর্থবছরের জানুয়ারি পরের ক্যালেন্ডার বছরের ঘরে বসে)। `collectionAmount` সেই মাসের `collection`-এও যুক্ত হয়।
 
 ```json
 {
@@ -2120,9 +2128,21 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 }
 ```
 
-### `GET dashboard/commission-series?year=` (`commission.view`, owner-only)
+`?fiscalYear=2026`:
 
-কমিশনে পাওয়া টাকার মাসওয়ারি হিসাব (`received` = entry-র `amount`, `receivedDate`-এর মাসে ধরা)। `yearReceived` = বছরের মোট, `lifetimeReceived` = সব সময়ের মোট। `year`-এর opening-balances মাসগুলোর `commissionAmount` সেই মাসের ঘরে ও `yearReceived`-এ যুক্ত হয়; প্রতিটা মাসের (সব বছরের) `commissionAmount`-এর lifetime যোগফল `lifetimeReceived`-এও যুক্ত হয়।
+```json
+{
+  "fiscalYear": 2026,
+  "months": [
+    { "month": "2026-07", "collection": "0.00", "sales": "0.00", "salesQuantity": "0.000", "purchaseQuantity": "0.000", "purchaseAmount": "0.00" },
+    { "month": "2027-06", "collection": "0.00", "sales": "0.00", "salesQuantity": "0.000", "purchaseQuantity": "0.000", "purchaseAmount": "0.00" }
+  ]
+}
+```
+
+### `GET dashboard/commission-series?year=` বা `?fiscalYear=` (`commission.view`, owner-only)
+
+কমিশনে পাওয়া টাকার মাসওয়ারি হিসাব (`received` = entry-র `amount`, `receivedDate`-এর মাসে ধরা)। `yearReceived` = চাওয়া ১২ মাসের মোট (ক্যালেন্ডার বা অর্থবছর), `lifetimeReceived` = সব সময়ের মোট। ওই ১২ মাসের opening-balances মাসগুলোর `commissionAmount` সেই মাসের ঘরে ও `yearReceived`-এ যুক্ত হয়; প্রতিটা মাসের (সব বছরের) `commissionAmount`-এর lifetime যোগফল `lifetimeReceived`-এও যুক্ত হয়। `year` / `fiscalYear`-এর নিয়ম, মাসের ক্রম ও ত্রুটি `monthly-series`-এর মতোই (৩০ জুনের entry এক অর্থবছরে, ১ জুলাইয়েরটা পরেরটায়)।
 
 ```json
 {
@@ -2132,7 +2152,9 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 }
 ```
 
-এই তিনটা endpoint-এ কোনো লেখা নেই, কোনো Idempotency-Key নেই। ত্রুটি: `from`/`to` ভুল বা অজানা তারিখ 400 (`FROM_INVALID` / `TO_INVALID`), `year` সীমার বাইরে 400 `VALIDATION_FAILED` (`year`), অনুমতি নেই 403 `ACCESS_DENIED`।
+`?fiscalYear=2026`: `{ "fiscalYear": 2026, "months": [ { "month": "2026-07", … }, …, { "month": "2027-06", … } ], "yearReceived": "…", "lifetimeReceived": "…" }`
+
+এই তিনটা endpoint-এ কোনো লেখা নেই, কোনো Idempotency-Key নেই। ত্রুটি: `from`/`to` ভুল বা অজানা তারিখ 400 (`FROM_INVALID` / `TO_INVALID`), `year` / `fiscalYear` সীমার বাইরে 400 `VALIDATION_FAILED` (`year` / `fiscalYear`), দুটো একসাথে 400 `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`), অনুমতি নেই 403 `ACCESS_DENIED`।
 
 ---
 
@@ -2499,6 +2521,8 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | **শুরুর হিসাব** (অংশ ১৪-খ) | | | |
 | `OPENING_BALANCE_NOT_FOUND` | 404 | - | শুরুর হিসাবের সারি নেই বা অন্য ব্যবসার |
 | `OPENING_BALANCE_DUPLICATE` | 409 | - | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
+| **বছরের হিসাব** (`dashboard/monthly-series`, `dashboard/commission-series`, `commission-summary`) | | | |
+| `FISCAL_YEAR_NOT_ALLOWED` | 400 | `fiscalYear` | `year` আর `fiscalYear` একসাথে পাঠানো; একটাই চলে |
 
 429-এর আসল উত্তর (`Retry-After` header আগের মতোই):
 
