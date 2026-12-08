@@ -43,7 +43,10 @@ interface MonthlyBody {
   months: { month: string; collection: string; sales: string }[];
 }
 interface CashbookDashBody {
-  unassigned: { opening: string; in: string; out: string };
+  cash: { closing: string };
+  bank: { closing: string };
+  unassigned: { opening: string; in: string; out: string; closing: string };
+  availableCashAndBank: string;
 }
 interface TotalBody {
   totalAmount: string;
@@ -246,6 +249,22 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         'dashboard/cashbook?from=2019-07-01&to=2019-08-31',
       );
       expect(position.unassigned).toMatchObject({ in: '2020.00', out: '4300.00' });
+    });
+
+    it('counts the typed months in the money the business holds', async () => {
+      const position = await read<CashbookDashBody>(
+        'dashboard/cashbook?from=2019-07-01&to=2019-08-31',
+      );
+      // The typed months carry no method, so without them in the figure the owner's own
+      // numbers were invisible on the dashboard.
+      expect(position.unassigned.closing).toBe('-2280.00');
+      expect(Number(position.availableCashAndBank)).toBeCloseTo(
+        Number(position.cash.closing) +
+          Number(position.bank.closing) +
+          Number(position.unassigned.closing),
+        2,
+      );
+      expect(position.availableCashAndBank).toBe('-2280.00');
     });
   });
 

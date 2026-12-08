@@ -144,7 +144,7 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
   });
 
   describe('cashbook', () => {
-    it('opening + in − out = closing for every bucket, and availableCashAndBank = cash + bank', async () => {
+    it('opening + in − out = closing for every bucket, and availableCashAndBank = cash + bank + unassigned', async () => {
       const id = await customer();
       await post('owner', 'collections', { customerId: id, method: 'cash', amount: '400' }).expect(
         201,
@@ -160,7 +160,7 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
         );
       }
       expect(Number(body.availableCashAndBank)).toBeCloseTo(
-        Number(body.cash.closing) + Number(body.bank.closing),
+        Number(body.cash.closing) + Number(body.bank.closing) + Number(body.unassigned.closing),
         2,
       );
     });
