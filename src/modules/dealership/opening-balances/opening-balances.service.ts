@@ -8,7 +8,7 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, conflict, notFoundError } from '../../../core/errors';
 import { Actor, PAGE_SIZE, diff, requireReason } from '../master-data/master-data.common';
 import { quantityString } from '../stock/stock-ledger';
-import { fiscalOf, fiscalRange, periodOfFiscal } from './fiscal-period';
+import { fiscalOf, fiscalRange, periodOfFiscal } from '../fiscal-period';
 import { CreateOpeningBalanceDto, UpdateOpeningBalanceDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);

@@ -58,6 +58,6 @@ export class CommissionSummaryController {
   @RequirePermission('commission.view')
   @SerializeWith(SummaryResponse)
   get(@CurrentAccess() access: BusinessAccess, @Query() query: SummaryQueryDto) {
-    return this.commission.summary(access, query.year);
+    return this.commission.summary(access, query);
   }
 }

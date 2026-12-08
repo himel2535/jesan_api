@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
-import { addDays, fromDbDate, toDbDate, todayIn } from '../../../core/common/business-time';
+import { addDays, fromDbDate, toDbDate } from '../../../core/common/business-time';
 import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange, type DateRange } from '../business-dates';
+import { resolveYearWindow, yearFields } from '../year-window';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import {
@@ -23,6 +24,11 @@ import {
 } from './dashboard.helpers';
 
 const ZERO = new Prisma.Decimal(0);
+
+/** `YYYY-MM` of a `YYYYMM` period. */
+function periodKey(period: number): string {
+  return monthKey(Math.floor(period / 100), period % 100);
+}
 
 /**
  * Read-only dashboard aggregates. Every figure is a database sum over active rows
@@ -137,12 +143,9 @@ export class DashboardService {
    */
   async monthlySeries(access: BusinessAccess, query: DashboardYearQueryDto) {
     const config = await this.context.config(access.businessId);
-    const year = query.year ?? Number(todayIn(config.timezone).slice(0, 4));
+    const window = resolveYearWindow(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
-    const range = {
-      gte: toDbDate(`${String(year)}-01-01`),
-      lte: toDbDate(`${String(year)}-12-31`),
-    };
+    const range = { gte: toDbDate(window.from), lte: toDbDate(window.to) };
 
     const [collections, deliveries, purchases, openingRows] = await Promise.all([
       db.collection.groupBy({
@@ -160,10 +163,10 @@ export class DashboardService {
         where: { status: 'active', purchaseDate: range },
         _sum: { totalAmount: true, totalQuantity: true },
       }),
-      // The period is a calendar YYYYMM, so the months of this calendar year are a
-      // plain range (the fiscal year lives only in the opening-balances API).
+      // The period is a calendar YYYYMM, so the twelve months (calendar or fiscal) are a
+      // plain range.
       db.openingBalance.findMany({
-        where: { period: { gte: year * 100 + 1, lte: year * 100 + 12 } },
+        where: { period: { gte: window.periodFrom, lte: window.periodTo } },
         select: {
           period: true,
           salesAmount: true,
@@ -185,8 +188,8 @@ export class DashboardService {
         purchaseQuantity: Prisma.Decimal;
       }
     >();
-    for (let month = 1; month <= 12; month += 1) {
-      rows.set(monthKey(year, month), {
+    for (const key of window.monthKeys) {
+      rows.set(key, {
         collection: ZERO,
         sales: ZERO,
         salesQuantity: ZERO,
@@ -213,7 +216,7 @@ export class DashboardService {
       month.purchaseQuantity = month.purchaseQuantity.add(row._sum.totalQuantity ?? ZERO);
     }
     for (const row of openingRows) {
-      const month = rows.get(monthKey(year, row.period % 100));
+      const month = rows.get(periodKey(row.period));
       if (!month) continue;
       month.collection = month.collection.add(row.collectionAmount);
       month.sales = month.sales.add(row.salesAmount);
@@ -223,7 +226,7 @@ export class DashboardService {
     }
 
     return {
-      year,
+      ...yearFields(window),
       months: [...rows.entries()].map(([month, sums]) => ({
         month,
         collection: moneyString(sums.collection),
@@ -438,12 +441,9 @@ export class DashboardService {
    */
   async commissionSeries(access: BusinessAccess, query: DashboardYearQueryDto) {
     const config = await this.context.config(access.businessId);
-    const year = query.year ?? Number(todayIn(config.timezone).slice(0, 4));
+    const window = resolveYearWindow(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
-    const range = {
-      gte: toDbDate(`${String(year)}-01-01`),
-      lte: toDbDate(`${String(year)}-12-31`),
-    };
+    const range = { gte: toDbDate(window.from), lte: toDbDate(window.to) };
 
     const [receipts, lifetimeReceipts, openingRows, lifetimeOpening] = await Promise.all([
       db.commissionReceipt.groupBy({
@@ -452,30 +452,28 @@ export class DashboardService {
         _sum: { amount: true },
       }),
       db.commissionReceipt.aggregate({ _sum: { amount: true } }),
-      // The period is a calendar YYYYMM, so the months of this calendar year are a
-      // plain range (the fiscal year lives only in the opening-balances API).
+      // The period is a calendar YYYYMM, so the twelve months (calendar or fiscal) are a
+      // plain range.
       db.openingBalance.findMany({
-        where: { period: { gte: year * 100 + 1, lte: year * 100 + 12 } },
+        where: { period: { gte: window.periodFrom, lte: window.periodTo } },
         select: { period: true, commissionAmount: true },
       }),
       db.openingBalance.aggregate({ _sum: { commissionAmount: true } }),
     ]);
 
     const receivedByMonth = new Map<string, Prisma.Decimal>();
-    for (let month = 1; month <= 12; month += 1) {
-      receivedByMonth.set(monthKey(year, month), ZERO);
-    }
+    for (const key of window.monthKeys) receivedByMonth.set(key, ZERO);
     for (const row of receipts) {
       const key = monthKeyOf(fromDbDate(row.receivedDate));
       receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row._sum.amount ?? ZERO));
     }
     for (const row of openingRows) {
-      const key = monthKey(year, row.period % 100);
+      const key = periodKey(row.period);
       receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row.commissionAmount));
     }
 
     return {
-      year,
+      ...yearFields(window),
       months: [...receivedByMonth.keys()].map((month) => ({
         month,
         received: moneyString(receivedByMonth.get(month) ?? ZERO),

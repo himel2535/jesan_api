@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addDays, periodOf, todayIn } from '../src/core/common/business-time';
-import { fiscalOf } from '../src/modules/dealership/opening-balances/fiscal-period';
+import { fiscalOf } from '../src/modules/dealership/fiscal-period';
 import { hasDatabase } from './database';
 import {
   TestApp,

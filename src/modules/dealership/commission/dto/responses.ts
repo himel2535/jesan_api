@@ -16,7 +16,10 @@ export class EntryListResponse {
 }
 
 export class SummaryResponse {
-  @Expose() year!: number;
+  /** The calendar year asked for; absent when `fiscalYear` was asked for. */
+  @Expose() year?: number;
+  /** The fiscal year asked for (2026 = July 2026 - June 2027); absent for a calendar year. */
+  @Expose() fiscalYear?: number;
   @Expose() totalReceived!: string;
   @Expose() entryCount!: number;
 }

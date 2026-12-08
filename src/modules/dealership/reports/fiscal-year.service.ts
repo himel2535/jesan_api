@@ -5,7 +5,7 @@ import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { DealershipContext } from '../master-data/master-data.context';
-import { fiscalOf, fiscalRange, periodOfFiscal } from '../opening-balances/fiscal-period';
+import { fiscalOf, fiscalRange, periodOfFiscal } from '../fiscal-period';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { quantityString } from '../stock/stock-ledger';
 

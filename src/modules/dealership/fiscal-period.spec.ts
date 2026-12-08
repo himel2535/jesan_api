@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fiscalOf, fiscalRange, periodOfFiscal } from './fiscal-period';
+import {
+  fiscalDateRange,
+  fiscalMonthKeys,
+  fiscalOf,
+  fiscalRange,
+  fiscalYearOfDate,
+  periodOfFiscal,
+} from './fiscal-period';
 
 describe('fiscal period', () => {
   it('puts July to December in the fiscal year itself', () => {
@@ -34,5 +41,33 @@ describe('fiscal period', () => {
     // The months just outside the range belong to the neighbouring years.
     expect(fiscalOf(202406).fiscalYear).toBe(2023);
     expect(fiscalOf(202507).fiscalYear).toBe(2025);
+  });
+
+  it('gives the calendar dates of a fiscal year, 1 July to 30 June', () => {
+    expect(fiscalDateRange(2026)).toEqual({ from: '2026-07-01', to: '2027-06-30' });
+  });
+
+  it('puts 30 June and 1 July in different fiscal years', () => {
+    expect(fiscalYearOfDate('2026-06-30')).toBe(2025);
+    expect(fiscalYearOfDate('2026-07-01')).toBe(2026);
+    expect(fiscalYearOfDate('2026-12-31')).toBe(2026);
+    expect(fiscalYearOfDate('2027-01-01')).toBe(2026);
+  });
+
+  it('lists the month keys of a fiscal year from July to June', () => {
+    expect(fiscalMonthKeys(2026)).toEqual([
+      '2026-07',
+      '2026-08',
+      '2026-09',
+      '2026-10',
+      '2026-11',
+      '2026-12',
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+    ]);
   });
 });

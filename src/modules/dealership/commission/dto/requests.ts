@@ -8,8 +8,10 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { MONEY_PATTERN } from '../../../../core/common/money';
+import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -63,10 +65,22 @@ export class PatchEntryDto {
   note?: string;
 }
 
+/**
+ * `year` (January to December) or `fiscalYear` (July to June). One of them is required: without
+ * `fiscalYear`, `year` is validated exactly as before (a missing one is `YEAR_INVALID`).
+ */
 export class SummaryQueryDto {
+  @ValidateIf((query: SummaryQueryDto) => query.fiscalYear === undefined)
   @Type(() => Number)
   @IsInt()
   @Min(2000)
   @Max(2100)
-  year!: number;
+  year?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_FISCAL_YEAR)
+  @Max(MAX_FISCAL_YEAR)
+  fiscalYear?: number;
 }

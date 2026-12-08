@@ -9,7 +9,8 @@ import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
-import { CreateEntryDto, PatchEntryDto } from './dto/requests';
+import { resolveYearWindow, yearFields } from '../year-window';
+import { CreateEntryDto, PatchEntryDto, SummaryQueryDto } from './dto/requests';
 
 const entryNotFound = () => notFoundError('COMMISSION_ENTRY_NOT_FOUND', 'Entry not found');
 
@@ -136,29 +137,23 @@ export class CommissionService {
     return entryDto(row);
   }
 
-  async summary(access: BusinessAccess, year: number) {
+  /** Commission received in a calendar year (`year`) or a fiscal year, July to June (`fiscalYear`). */
+  async summary(access: BusinessAccess, query: SummaryQueryDto) {
+    const config = await this.context.config(access.businessId);
+    const window = resolveYearWindow(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const [result, openingFlows] = await Promise.all([
       db.commissionReceipt.aggregate({
-        where: {
-          receivedDate: {
-            gte: toDbDate(`${String(year)}-01-01`),
-            lte: toDbDate(`${String(year)}-12-31`),
-          },
-        },
+        where: { receivedDate: { gte: toDbDate(window.from), lte: toDbDate(window.to) } },
         _sum: { amount: true },
         _count: { _all: true },
       }),
       // Owner-typed pre-platform months have no individual receipt, so they
       // only ever join this lump total, never the entry count.
-      this.openingBalances.flowTotalsInRange(
-        access.businessId,
-        `${String(year)}-01-01`,
-        `${String(year)}-12-31`,
-      ),
+      this.openingBalances.flowTotalsInRange(access.businessId, window.from, window.to),
     ]);
     return {
-      year,
+      ...yearFields(window),
       totalReceived: moneyString(
         (result._sum.amount ?? new Prisma.Decimal(0)).add(openingFlows.commission),
       ),
