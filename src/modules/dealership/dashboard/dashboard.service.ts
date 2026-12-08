@@ -87,13 +87,18 @@ export class DashboardService {
 
     const cash = view(buckets.cash);
     const bank = view(buckets.bank);
+    // All the money the business holds, whichever way it came in: cash, bank, and the
+    // unassigned bucket, which carries the owner-typed pre-platform months and any receipt
+    // saved without a method. Leaving unassigned out hid exactly the money the owner typed.
     return {
       from,
       to,
       cash,
       bank,
       unassigned: view(buckets.unassigned),
-      availableCashAndBank: moneyString(closingOf(buckets.cash).add(closingOf(buckets.bank))),
+      availableCashAndBank: moneyString(
+        closingOf(buckets.cash).add(closingOf(buckets.bank)).add(closingOf(buckets.unassigned)),
+      ),
     };
   }
 

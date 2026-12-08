@@ -2075,7 +2075,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - **পদ্ধতিহীন** (`method` নেই, যেমন কমিশন রসিদ) আলাদা; নগদ বা ব্যাংকে যোগ হয় না। opening-balances-এর মাসগুলোর (`collectionAmount`+`commissionAmount` ইন, `purchaseAmount`+`expenseAmount` আউট; টাইপ করা বিক্রি টাকা-ঢোকা নয়, লাইভ বিক্রির মতোই) কোনো পদ্ধতি জানা নেই, তাই এগুলোও এখানেই যোগ হয় (`from`-এর আগের মাস `opening`-এ, `[from, to]`-এর ভেতরের মাস `in`/`out`-এ)।
 - `opening` = `from`-এর আগের সব active সারির নিট (in − out); `closing` = `opening + in − out`।
 - `collectionsIn` = শুধু আদায় (`collection`) থেকে আসা টাকা; `in` = সব টাকা ঢোকা (আদায়, কমিশন রসিদ, হাতে দেওয়া entry)।
-- `availableCashAndBank` = `cash.closing + bank.closing`; পদ্ধতিহীন এতে নেই।
+- `availableCashAndBank` = `cash.closing + bank.closing + unassigned.closing`, অর্থাৎ ব্যবসার হাতে থাকা সব টাকা। **বদলেছে:** আগে পদ্ধতিহীন এতে ছিল না, ফলে মালিকের টাইপ করা মাসের টাকা কোথাও দেখা যেত না।
 
 ```json
 {
@@ -2083,7 +2083,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "cash": { "opening": "12000.00", "collectionsIn": "3000.00", "in": "3000.00", "out": "1200.00", "closing": "13800.00" },
   "bank": { "opening": "5000.00", "collectionsIn": "500.00", "in": "500.00", "out": "150.00", "closing": "5350.00" },
   "unassigned": { "opening": "300.00", "collectionsIn": "0.00", "in": "250.00", "out": "0.00", "closing": "550.00" },
-  "availableCashAndBank": "19150.00"
+  "availableCashAndBank": "19700.00"
 }
 ```
 
