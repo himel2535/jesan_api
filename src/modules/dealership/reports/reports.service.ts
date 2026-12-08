@@ -11,7 +11,6 @@ import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { daysBetween, resolveDateRange } from '../business-dates';
-import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CashBookService } from '../cashbook/cash-book.service';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
@@ -24,8 +23,13 @@ import {
   StockMovementsReportQueryDto,
   StockReportQueryDto,
 } from './dto/requests';
+import { customerRefs } from './report-helpers';
+import { pageInfo, rowWindow, sliceWindow, type ReportPaging } from './report-window';
 
 const ZERO = new Prisma.Decimal(0);
+
+/** Customers whose ledger the dues report reads in one query. */
+const AGING_CHUNK = 200;
 
 function sumOf(values: (Prisma.Decimal | null)[]): Prisma.Decimal {
   return values.reduce<Prisma.Decimal>((total, value) => total.add(value ?? ZERO), ZERO);
@@ -59,6 +63,44 @@ export class ReportsService {
       amount: totals.amount.add(openingFlows.sales),
     });
 
+    if (query.groupBy === 'transaction') {
+      // One line per delivery (the daily report): oldest first, the way the day happened.
+      const where = { status: 'active', deliveryDate: range } as const;
+      const [rows, total, totals] = await Promise.all([
+        db.delivery.findMany({
+          where,
+          orderBy: [{ deliveryDate: 'asc' }, { code: 'asc' }],
+          ...rowWindow(query),
+          select: {
+            id: true,
+            code: true,
+            deliveryDate: true,
+            customerId: true,
+            totalQuantity: true,
+            totalAmount: true,
+          },
+        }),
+        db.delivery.count({ where }),
+        this.totalsOfDeliveries(db, range),
+      ]);
+      const customerOf = await customerRefs(
+        db,
+        rows.map((row) => row.customerId),
+      );
+      return {
+        ...this.salesResult(from, to, query, total, [], withOpening(totals), 'transaction'),
+        items: rows.map((row) => ({
+          key: row.id,
+          label: row.code,
+          code: row.code,
+          date: fromDbDate(row.deliveryDate),
+          customer: customerOf.get(row.customerId) ?? null,
+          quantity: row.totalQuantity.toString(),
+          amount: moneyString(row.totalAmount),
+        })),
+      };
+    }
+
     if (query.groupBy === 'date') {
       const [rows, total] = await Promise.all([
         db.delivery.groupBy({
@@ -66,8 +108,7 @@ export class ReportsService {
           where: { status: 'active', deliveryDate: range },
           _sum: { totalQuantity: true, totalAmount: true },
           orderBy: { deliveryDate: 'desc' },
-          skip: (query.page - 1) * PAGE_SIZE,
-          take: PAGE_SIZE,
+          ...rowWindow(query),
         }),
         db.delivery.groupBy({
           by: ['deliveryDate'],
@@ -78,7 +119,7 @@ export class ReportsService {
       return this.salesResult(
         from,
         to,
-        query.page,
+        query,
         total.length,
         rows.map((row) => ({
           key: fromDbDate(row.deliveryDate),
@@ -134,7 +175,7 @@ export class ReportsService {
             amount: sums.amount,
           }))
           .sort((a, b) => b.quantity.comparedTo(a.quantity));
-        const page = sorted.slice((query.page - 1) * PAGE_SIZE, query.page * PAGE_SIZE);
+        const page = sliceWindow(query, sorted);
         const totals = sorted.reduce(
           (acc, row) => ({
             quantity: acc.quantity.add(row.quantity),
@@ -145,7 +186,7 @@ export class ReportsService {
         return this.salesResult(
           from,
           to,
-          query.page,
+          query,
           sorted.length,
           page,
           withOpening(totals),
@@ -159,8 +200,7 @@ export class ReportsService {
           where: { status: 'active', deliveryDate: range },
           _sum: { totalQuantity: true, totalAmount: true },
           orderBy: { _sum: { totalAmount: 'desc' } },
-          skip: (query.page - 1) * PAGE_SIZE,
-          take: PAGE_SIZE,
+          ...rowWindow(query),
         }),
         db.delivery.groupBy({
           by: ['customerId'],
@@ -175,7 +215,7 @@ export class ReportsService {
       return this.salesResult(
         from,
         to,
-        query.page,
+        query,
         total.length,
         rows.map((row) => ({
           key: row.customerId,
@@ -218,11 +258,11 @@ export class ReportsService {
           };
         })
         .sort((a, b) => b.amount.comparedTo(a.amount));
-      const page = sorted.slice((query.page - 1) * PAGE_SIZE, query.page * PAGE_SIZE);
+      const page = sliceWindow(query, sorted);
       return this.salesResult(
         from,
         to,
-        query.page,
+        query,
         sorted.length,
         page,
         withOpening({
@@ -257,11 +297,11 @@ export class ReportsService {
         amount: sums.amount,
       }))
       .sort((a, b) => b.amount.comparedTo(a.amount));
-    const page = sorted.slice((query.page - 1) * PAGE_SIZE, query.page * PAGE_SIZE);
+    const page = sliceWindow(query, sorted);
     return this.salesResult(
       from,
       to,
-      query.page,
+      query,
       sorted.length,
       page,
       withOpening({
@@ -287,6 +327,45 @@ export class ReportsService {
     // have no day or method, so no `items` row carries them.
     const totalAmount = (liveTotal._sum.amount ?? ZERO).add(openingFlows.collection);
 
+    if (query.groupBy === 'transaction') {
+      const [rows, total] = await Promise.all([
+        db.collection.findMany({
+          where,
+          orderBy: [{ collectionDate: 'asc' }, { code: 'asc' }],
+          ...rowWindow(query),
+          select: {
+            id: true,
+            code: true,
+            collectionDate: true,
+            customerId: true,
+            method: true,
+            amount: true,
+          },
+        }),
+        db.collection.count({ where }),
+      ]);
+      const customerOf = await customerRefs(
+        db,
+        rows.map((row) => row.customerId),
+      );
+      return {
+        from,
+        to,
+        groupBy: query.groupBy,
+        items: rows.map((row) => ({
+          key: row.id,
+          count: 1,
+          amount: moneyString(row.amount),
+          code: row.code,
+          date: fromDbDate(row.collectionDate),
+          customer: customerOf.get(row.customerId) ?? null,
+          method: row.method,
+        })),
+        totalAmount: moneyString(totalAmount),
+        ...pageInfo(query, total),
+      };
+    }
+
     if (query.groupBy === 'method') {
       const [rows, total] = await Promise.all([
         db.collection.groupBy({
@@ -295,8 +374,7 @@ export class ReportsService {
           _sum: { amount: true },
           _count: true,
           orderBy: { method: 'asc' },
-          skip: (query.page - 1) * PAGE_SIZE,
-          take: PAGE_SIZE,
+          ...rowWindow(query),
         }),
         db.collection.groupBy({ by: ['method'], where }),
       ]);
@@ -310,9 +388,7 @@ export class ReportsService {
           amount: moneyString(row._sum.amount ?? ZERO),
         })),
         totalAmount: moneyString(totalAmount),
-        page: query.page,
-        pageSize: PAGE_SIZE,
-        total: total.length,
+        ...pageInfo(query, total.length),
       };
     }
 
@@ -323,8 +399,7 @@ export class ReportsService {
         _sum: { amount: true },
         _count: true,
         orderBy: { collectionDate: 'desc' },
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
       }),
       db.collection.groupBy({ by: ['collectionDate'], where }),
     ]);
@@ -338,9 +413,7 @@ export class ReportsService {
         amount: moneyString(row._sum.amount ?? ZERO),
       })),
       totalAmount: moneyString(totalAmount),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total: total.length,
+      ...pageInfo(query, total.length),
     };
   }
 
@@ -353,8 +426,7 @@ export class ReportsService {
       db.customer.findMany({
         where,
         orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select: {
           id: true,
           code: true,
@@ -367,9 +439,7 @@ export class ReportsService {
       db.customer.count({ where }),
       db.customer.aggregate({ where, _sum: { currentBalance: true } }),
     ]);
-    const buckets = await Promise.all(
-      rows.map((row) => this.agingOf(db, row.id, row.openingBalance, today)),
-    );
+    const buckets = await this.agingOfMany(db, rows, today);
     const items = rows.map((row, index) => {
       const due = row.currentBalance.greaterThan(0) ? row.currentBalance : ZERO;
       const advance = row.currentBalance.lessThan(0) ? row.currentBalance.abs() : ZERO;
@@ -395,9 +465,7 @@ export class ReportsService {
       items,
       totalDue: moneyString(netDue.greaterThan(0) ? netDue : ZERO),
       totalAdvance: moneyString(netDue.lessThan(0) ? netDue.abs() : ZERO),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
     };
   }
 
@@ -408,8 +476,7 @@ export class ReportsService {
       db.product.findMany({
         where,
         orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select: {
           id: true,
           code: true,
@@ -432,9 +499,7 @@ export class ReportsService {
         currentStock: row.currentStock.toString(),
         isActive: row.isActive,
       })),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
     };
   }
 
@@ -456,7 +521,7 @@ export class ReportsService {
     const sorted = netRows.sort((a, b) =>
       (b._sum.quantity ?? ZERO).comparedTo(a._sum.quantity ?? ZERO),
     );
-    const page = sorted.slice((query.page - 1) * PAGE_SIZE, query.page * PAGE_SIZE);
+    const page = sliceWindow(query, sorted);
     const productIds = page.map((row) => row.productId);
 
     const [products, byKind] = await Promise.all([
@@ -498,9 +563,7 @@ export class ReportsService {
           })),
         };
       }),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total: totalGroups.length,
+      ...pageInfo(query, totalGroups.length),
     };
   }
 
@@ -516,6 +579,51 @@ export class ReportsService {
       select: { period: true, expenseAmount: true },
     });
     const openingTotal = sumOf(openingRows.map((row) => row.expenseAmount));
+
+    if (query.groupBy === 'transaction') {
+      // One line per expense: the only expense view that pages, since a window can hold many.
+      const where = { status: 'active', expenseDate: range } as const;
+      const [rows, total, sum] = await Promise.all([
+        db.expense.findMany({
+          where,
+          orderBy: [{ expenseDate: 'asc' }, { code: 'asc' }],
+          ...rowWindow(query),
+          select: {
+            id: true,
+            code: true,
+            expenseDate: true,
+            categoryId: true,
+            method: true,
+            amount: true,
+            note: true,
+          },
+        }),
+        db.expense.count({ where }),
+        db.expense.aggregate({ where, _sum: { amount: true } }),
+      ]);
+      const categories = await db.expenseCategory.findMany({
+        where: { id: { in: [...new Set(rows.map((row) => row.categoryId))] } },
+        select: { id: true, nameEn: true },
+      });
+      const nameOf = new Map(categories.map((row) => [row.id, row.nameEn]));
+      return {
+        from,
+        to,
+        groupBy: query.groupBy,
+        items: rows.map((row) => ({
+          key: row.id,
+          label: nameOf.get(row.categoryId) ?? row.categoryId,
+          count: 1,
+          amount: moneyString(row.amount),
+          code: row.code,
+          date: fromDbDate(row.expenseDate),
+          method: row.method,
+          note: row.note,
+        })),
+        totalAmount: moneyString((sum._sum.amount ?? ZERO).add(openingTotal)),
+        ...pageInfo(query, total),
+      };
+    }
 
     if (query.groupBy === 'category') {
       const rows = await db.expense.groupBy({
@@ -649,7 +757,7 @@ export class ReportsService {
   private salesResult(
     from: string,
     to: string,
-    page: number,
+    query: ReportPaging,
     total: number,
     items: { key: string; label: string; quantity: Prisma.Decimal; amount: Prisma.Decimal }[],
     totals: { quantity: Prisma.Decimal; amount: Prisma.Decimal },
@@ -667,24 +775,54 @@ export class ReportsService {
       })),
       totalQuantity: totals.quantity.toString(),
       totalAmount: moneyString(totals.amount),
-      page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
     };
   }
 
-  /** FIFO age of a customer's outstanding balance: oldest debt paid off first. */
-  private async agingOf(
+  /**
+   * The aging of every customer on the page, from one ledger read per chunk of customers (a printed
+   * report holds up to `REPORT_PRINT_LIMIT` of them, so never one query per customer).
+   */
+  private async agingOfMany(
     db: ReturnType<PrismaService['forBusiness']>,
-    customerId: string,
+    customers: { id: string; openingBalance: Prisma.Decimal }[],
+    today: string,
+  ) {
+    const entriesOf = new Map<string, { amount: Prisma.Decimal; entryDate: Date }[]>();
+    const chunks: string[][] = [];
+    for (let index = 0; index < customers.length; index += AGING_CHUNK) {
+      chunks.push(customers.slice(index, index + AGING_CHUNK).map((row) => row.id));
+    }
+    const reads = await Promise.all(
+      chunks.map((ids) =>
+        db.customerLedgerEntry.findMany({
+          where: { customerId: { in: ids } },
+          orderBy: [
+            { customerId: 'asc' },
+            { entryDate: 'asc' },
+            { createdAt: 'asc' },
+            { id: 'asc' },
+          ],
+          select: { customerId: true, amount: true, entryDate: true },
+        }),
+      ),
+    );
+    for (const entry of reads.flat()) {
+      const list = entriesOf.get(entry.customerId) ?? [];
+      list.push(entry);
+      entriesOf.set(entry.customerId, list);
+    }
+    return customers.map((row) =>
+      this.agingOf(entriesOf.get(row.id) ?? [], row.openingBalance, today),
+    );
+  }
+
+  /** FIFO age of a customer's outstanding balance: oldest debt paid off first. */
+  private agingOf(
+    entries: { amount: Prisma.Decimal; entryDate: Date }[],
     openingBalance: Prisma.Decimal,
     today: string,
   ) {
-    const entries = await db.customerLedgerEntry.findMany({
-      where: { customerId },
-      orderBy: [{ entryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      select: { amount: true, entryDate: true },
-    });
     const queue: { date: string | null; amount: Prisma.Decimal }[] = [];
     if (!openingBalance.isZero()) {
       // Its date is unknown, so it is treated as the oldest possible debt.

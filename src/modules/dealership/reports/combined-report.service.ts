@@ -1,0 +1,497 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
+import {
+  addDays,
+  firstPeriodOnOrAfter,
+  fromDbDate,
+  periodOf,
+  toDbDate,
+} from '../../../core/common/business-time';
+import { moneyString } from '../../../core/common/money';
+import { BusinessAccess } from '../../../core/common/request-context';
+import { PrismaService } from '../../../core/database/prisma.service';
+import { daysBetween, resolveDateRange } from '../business-dates';
+import { DashboardService } from '../dashboard/dashboard.service';
+import { DealershipContext } from '../master-data/master-data.context';
+import { quantityString } from '../stock/stock-ledger';
+import { CombinedReportQueryDto } from './dto/requests';
+import {
+  customerRefs,
+  periodLabel,
+  periodOfDb,
+  periodsBetween,
+  supplierRefs,
+  ZERO,
+  type ScopedDb,
+} from './report-helpers';
+import { REPORT_PRINT_LIMIT, reportTooLarge } from './report-window';
+
+/** Up to this many days the combined report lists every record on its own line. */
+export const COMBINED_TRANSACTION_DAYS = 7;
+/** Up to this many days it has one row per day; longer windows have one row per month. */
+export const COMBINED_DAY_ROWS_DAYS = 92;
+
+type Detail = 'transaction' | 'day' | 'month';
+
+interface Bucket {
+  salesAmount: Prisma.Decimal;
+  salesQuantity: Prisma.Decimal;
+  collectionAmount: Prisma.Decimal;
+  expenseAmount: Prisma.Decimal;
+  purchaseQuantity: Prisma.Decimal;
+  purchaseAmount: Prisma.Decimal;
+  commissionAmount: Prisma.Decimal;
+}
+
+const emptyBucket = (): Bucket => ({
+  salesAmount: ZERO,
+  salesQuantity: ZERO,
+  collectionAmount: ZERO,
+  expenseAmount: ZERO,
+  purchaseQuantity: ZERO,
+  purchaseAmount: ZERO,
+  commissionAmount: ZERO,
+});
+
+/** How much detail a window gets: every record, one row a day, or one row a month. */
+export function combinedDetail(from: string, to: string): Detail {
+  const days = daysBetween(from, to) + 1;
+  if (days <= COMBINED_TRANSACTION_DAYS) return 'transaction';
+  if (days <= COMBINED_DAY_ROWS_DAYS) return 'day';
+  return 'month';
+}
+
+/**
+ * One window's sales, purchases, collections, expenses and commission side by side, for the day,
+ * month or fiscal-year sheet. Every figure is an aggregate over active rows; independent reads run
+ * together. Sections the caller may not see are not read at all, and their keys are dropped on the
+ * server as well: bags bought need `purchase.view`, what they cost `product.cost.view`, commission
+ * `commission.view`, the due `customer.due.view`, profit `profit.view` and cash `cashbook.view`.
+ *
+ * Months typed in Opening Balance (their 1st inside the window) join the totals, and their own
+ * month row when the window is shown by month; they have no day and no records.
+ */
+@Injectable()
+export class CombinedReportService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly context: DealershipContext,
+    private readonly dashboard: DashboardService,
+  ) {}
+
+  async read(access: BusinessAccess, query: CombinedReportQueryDto) {
+    const config = await this.context.config(access.businessId);
+    const { from, to } = resolveDateRange(query, config.timezone);
+    const detail = combinedDetail(from, to);
+    const db = this.prisma.forBusiness(access.businessId);
+    const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    const can = (permission: string) => access.permissions.has(permission);
+    const seesPurchases = can('purchase.view');
+    const seesCommission = can('commission.view');
+    const none = Promise.resolve(null);
+
+    const [
+      deliveries,
+      collections,
+      collectionMethods,
+      expenses,
+      expenseCategories,
+      purchases,
+      commissions,
+      openingRows,
+      dueAtEnd,
+      finance,
+      cashbook,
+    ] = await Promise.all([
+      db.delivery.groupBy({
+        by: ['deliveryDate'],
+        where: { status: 'active', deliveryDate: range },
+        _count: true,
+        _sum: { totalAmount: true, totalQuantity: true },
+      }),
+      db.collection.groupBy({
+        by: ['collectionDate'],
+        where: { status: 'active', collectionDate: range },
+        _count: true,
+        _sum: { amount: true },
+      }),
+      db.collection.groupBy({
+        by: ['method'],
+        where: { status: 'active', collectionDate: range },
+        _count: true,
+        _sum: { amount: true },
+        orderBy: { method: 'asc' },
+      }),
+      db.expense.groupBy({
+        by: ['expenseDate'],
+        where: { status: 'active', expenseDate: range },
+        _count: true,
+        _sum: { amount: true },
+      }),
+      db.expense.groupBy({
+        by: ['categoryId'],
+        where: { status: 'active', expenseDate: range },
+        _count: true,
+        _sum: { amount: true },
+      }),
+      seesPurchases
+        ? db.purchase.groupBy({
+            by: ['purchaseDate'],
+            where: { status: 'active', purchaseDate: range },
+            _count: true,
+            _sum: { totalAmount: true, totalQuantity: true },
+          })
+        : none,
+      seesCommission
+        ? db.commissionReceipt.groupBy({
+            by: ['receivedDate'],
+            where: { receivedDate: range },
+            _count: true,
+            _sum: { amount: true },
+          })
+        : none,
+      db.openingBalance.findMany({
+        where: { period: { gte: firstPeriodOnOrAfter(from), lte: periodOf(to) } },
+        select: {
+          period: true,
+          salesAmount: true,
+          salesQuantity: true,
+          collectionAmount: true,
+          expenseAmount: true,
+          purchaseAmount: true,
+          purchaseQuantity: true,
+          commissionAmount: true,
+        },
+      }),
+      can('customer.due.view') ? this.dueAtEndOf(db, to) : none,
+      can('profit.view') ? this.dashboard.financeSummary(access, { from, to }) : none,
+      can('cashbook.view') ? this.dashboard.cashbook(access, { from, to }) : none,
+    ]);
+
+    // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps.
+    const keys =
+      detail === 'month'
+        ? periodsBetween(from, to).map(periodLabel)
+        : detail === 'day'
+          ? daysOf(from, to)
+          : [];
+    const rows = new Map(keys.map((key) => [key, emptyBucket()]));
+    const total = emptyBucket();
+    const keyOf = (date: Date) =>
+      detail === 'month' ? periodLabel(periodOfDb(date)) : fromDbDate(date);
+    const add = (date: Date | null, apply: (bucket: Bucket) => void) => {
+      apply(total);
+      if (date === null) return;
+      const bucket = rows.get(keyOf(date));
+      if (bucket) apply(bucket);
+    };
+
+    for (const row of deliveries) {
+      add(row.deliveryDate, (b) => {
+        b.salesAmount = b.salesAmount.add(row._sum.totalAmount ?? ZERO);
+        b.salesQuantity = b.salesQuantity.add(row._sum.totalQuantity ?? ZERO);
+      });
+    }
+    for (const row of collections) {
+      add(row.collectionDate, (b) => {
+        b.collectionAmount = b.collectionAmount.add(row._sum.amount ?? ZERO);
+      });
+    }
+    for (const row of expenses) {
+      add(row.expenseDate, (b) => {
+        b.expenseAmount = b.expenseAmount.add(row._sum.amount ?? ZERO);
+      });
+    }
+    for (const row of purchases ?? []) {
+      add(row.purchaseDate, (b) => {
+        b.purchaseAmount = b.purchaseAmount.add(row._sum.totalAmount ?? ZERO);
+        b.purchaseQuantity = b.purchaseQuantity.add(row._sum.totalQuantity ?? ZERO);
+      });
+    }
+    for (const row of commissions ?? []) {
+      add(row.receivedDate, (b) => {
+        b.commissionAmount = b.commissionAmount.add(row._sum.amount ?? ZERO);
+      });
+    }
+    for (const row of openingRows) {
+      const apply = (b: Bucket) => {
+        b.salesAmount = b.salesAmount.add(row.salesAmount);
+        b.salesQuantity = b.salesQuantity.add(row.salesQuantity);
+        b.collectionAmount = b.collectionAmount.add(row.collectionAmount);
+        b.expenseAmount = b.expenseAmount.add(row.expenseAmount);
+        if (seesPurchases) {
+          b.purchaseAmount = b.purchaseAmount.add(row.purchaseAmount);
+          b.purchaseQuantity = b.purchaseQuantity.add(row.purchaseQuantity);
+        }
+        if (seesCommission) b.commissionAmount = b.commissionAmount.add(row.commissionAmount);
+      };
+      apply(total);
+      if (detail === 'month') {
+        const bucket = rows.get(periodLabel(row.period));
+        if (bucket) apply(bucket);
+      }
+    }
+
+    const categories = await db.expenseCategory.findMany({
+      where: { id: { in: expenseCategories.map((row) => row.categoryId) } },
+      select: { id: true, nameEn: true },
+    });
+    const categoryName = new Map(categories.map((row) => [row.id, row.nameEn]));
+    const count = (groups: { _count: number }[] | null) =>
+      (groups ?? []).reduce((sum, row) => sum + row._count, 0);
+
+    const totals = {
+      salesAmount: moneyString(total.salesAmount),
+      salesQuantity: quantityString(total.salesQuantity),
+      deliveryCount: count(deliveries),
+      collectionAmount: moneyString(total.collectionAmount),
+      collectionCount: count(collections),
+      collectionByMethod: collectionMethods.map((row) => ({
+        key: row.method,
+        count: row._count,
+        amount: moneyString(row._sum.amount ?? ZERO),
+      })),
+      expenseAmount: moneyString(total.expenseAmount),
+      expenseCount: count(expenses),
+      expenseByCategory: expenseCategories
+        .map((row) => ({
+          key: row.categoryId,
+          label: categoryName.get(row.categoryId) ?? row.categoryId,
+          count: row._count,
+          amount: row._sum.amount ?? ZERO,
+        }))
+        .sort((a, b) => b.amount.comparedTo(a.amount) || a.key.localeCompare(b.key))
+        .map((row) => ({ ...row, amount: moneyString(row.amount) })),
+      purchaseCount: count(purchases),
+      purchaseQuantity: quantityString(total.purchaseQuantity),
+      purchaseAmount: moneyString(total.purchaseAmount),
+      commissionAmount: moneyString(total.commissionAmount),
+      commissionCount: count(commissions),
+      dueAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd),
+      profit: finance
+        ? {
+            cogs: finance.cogs,
+            grossProfit: finance.grossProfit,
+            netProfit: finance.netProfit,
+            costComplete: finance.costComplete,
+          }
+        : undefined,
+      cash: cashbook ? cashOf(cashbook) : undefined,
+    };
+
+    if (detail === 'transaction') {
+      return {
+        from,
+        to,
+        detail,
+        totals,
+        transactions: await this.transactions(db, range, seesPurchases, seesCommission),
+      };
+    }
+    return {
+      from,
+      to,
+      detail,
+      totals,
+      rows: [...rows.entries()].map(([key, bucket]) => ({
+        key,
+        salesAmount: moneyString(bucket.salesAmount),
+        salesQuantity: quantityString(bucket.salesQuantity),
+        collectionAmount: moneyString(bucket.collectionAmount),
+        expenseAmount: moneyString(bucket.expenseAmount),
+        purchaseQuantity: quantityString(bucket.purchaseQuantity),
+        purchaseAmount: moneyString(bucket.purchaseAmount),
+        commissionAmount: moneyString(bucket.commissionAmount),
+      })),
+    };
+  }
+
+  /**
+   * What customers owed at the end of `to`, from the same customer balances as every other due:
+   * what they owe now, less every delivery and plus every collection dated after `to`.
+   */
+  private async dueAtEndOf(db: ScopedDb, to: string): Promise<Prisma.Decimal> {
+    const after = { gt: toDbDate(to) };
+    const [customers, delivered, collected] = await Promise.all([
+      db.customer.aggregate({ _sum: { currentBalance: true } }),
+      db.delivery.aggregate({
+        where: { status: 'active', deliveryDate: after },
+        _sum: { totalAmount: true },
+      }),
+      db.collection.aggregate({
+        where: { status: 'active', collectionDate: after },
+        _sum: { amount: true },
+      }),
+    ]);
+    return (customers._sum.currentBalance ?? ZERO)
+      .sub(delivered._sum.totalAmount ?? ZERO)
+      .add(collected._sum.amount ?? ZERO);
+  }
+
+  /** Every record of a short window, oldest first; each list is capped like a printed report. */
+  private async transactions(
+    db: ScopedDb,
+    range: { gte: Date; lte: Date },
+    seesPurchases: boolean,
+    seesCommission: boolean,
+  ) {
+    const take = REPORT_PRINT_LIMIT + 1;
+    const [deliveries, collections, expenses, purchases, commissions] = await Promise.all([
+      db.delivery.findMany({
+        where: { status: 'active', deliveryDate: range },
+        orderBy: [{ deliveryDate: 'asc' }, { code: 'asc' }],
+        take,
+        select: {
+          id: true,
+          code: true,
+          deliveryDate: true,
+          customerId: true,
+          totalQuantity: true,
+          totalAmount: true,
+        },
+      }),
+      db.collection.findMany({
+        where: { status: 'active', collectionDate: range },
+        orderBy: [{ collectionDate: 'asc' }, { code: 'asc' }],
+        take,
+        select: {
+          id: true,
+          code: true,
+          collectionDate: true,
+          customerId: true,
+          method: true,
+          amount: true,
+        },
+      }),
+      db.expense.findMany({
+        where: { status: 'active', expenseDate: range },
+        orderBy: [{ expenseDate: 'asc' }, { code: 'asc' }],
+        take,
+        select: {
+          id: true,
+          code: true,
+          expenseDate: true,
+          categoryId: true,
+          method: true,
+          amount: true,
+          note: true,
+        },
+      }),
+      seesPurchases
+        ? db.purchase.findMany({
+            where: { status: 'active', purchaseDate: range },
+            orderBy: [{ purchaseDate: 'asc' }, { code: 'asc' }],
+            take,
+            select: {
+              id: true,
+              code: true,
+              purchaseDate: true,
+              supplierId: true,
+              totalQuantity: true,
+              totalAmount: true,
+            },
+          })
+        : Promise.resolve([]),
+      seesCommission
+        ? db.commissionReceipt.findMany({
+            where: { receivedDate: range },
+            orderBy: [{ receivedDate: 'asc' }, { id: 'asc' }],
+            take,
+            select: { id: true, receivedDate: true, amount: true, note: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const longest = Math.max(
+      deliveries.length,
+      collections.length,
+      expenses.length,
+      purchases.length,
+      commissions.length,
+    );
+    if (longest > REPORT_PRINT_LIMIT) throw reportTooLarge(longest);
+
+    const [customerOf, supplierOf, categories] = await Promise.all([
+      customerRefs(db, [
+        ...deliveries.map((row) => row.customerId),
+        ...collections.map((row) => row.customerId),
+      ]),
+      supplierRefs(
+        db,
+        purchases.map((row) => row.supplierId),
+      ),
+      db.expenseCategory.findMany({
+        where: { id: { in: [...new Set(expenses.map((row) => row.categoryId))] } },
+        select: { id: true, nameEn: true },
+      }),
+    ]);
+    const categoryName = new Map(categories.map((row) => [row.id, row.nameEn]));
+
+    return {
+      deliveries: deliveries.map((row) => ({
+        id: row.id,
+        code: row.code,
+        date: fromDbDate(row.deliveryDate),
+        customer: customerOf.get(row.customerId) ?? null,
+        quantity: quantityString(row.totalQuantity),
+        amount: moneyString(row.totalAmount),
+      })),
+      collections: collections.map((row) => ({
+        id: row.id,
+        code: row.code,
+        date: fromDbDate(row.collectionDate),
+        customer: customerOf.get(row.customerId) ?? null,
+        method: row.method,
+        amount: moneyString(row.amount),
+      })),
+      expenses: expenses.map((row) => ({
+        id: row.id,
+        code: row.code,
+        date: fromDbDate(row.expenseDate),
+        category: categoryName.get(row.categoryId) ?? row.categoryId,
+        method: row.method,
+        amount: moneyString(row.amount),
+        note: row.note,
+      })),
+      purchases: purchases.map((row) => ({
+        id: row.id,
+        code: row.code,
+        date: fromDbDate(row.purchaseDate),
+        supplier: supplierOf.get(row.supplierId) ?? null,
+        quantity: quantityString(row.totalQuantity),
+        amount: moneyString(row.totalAmount),
+      })),
+      commissions: commissions.map((row) => ({
+        id: row.id,
+        date: fromDbDate(row.receivedDate),
+        amount: moneyString(row.amount),
+        note: row.note,
+      })),
+    };
+  }
+}
+
+/** Every calendar date from `from` to `to`, oldest first. */
+function daysOf(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+/** All the money the business holds (cash, bank and unassigned) through the window. */
+function cashOf(book: {
+  cash: { opening: string; in: string; out: string; closing: string };
+  bank: { opening: string; in: string; out: string; closing: string };
+  unassigned: { opening: string; in: string; out: string; closing: string };
+}) {
+  const buckets = [book.cash, book.bank, book.unassigned];
+  const sum = (pick: (bucket: (typeof buckets)[number]) => string) =>
+    moneyString(
+      buckets.reduce((total, bucket) => total.add(new Prisma.Decimal(pick(bucket))), ZERO),
+    );
+  return {
+    opening: sum((bucket) => bucket.opening),
+    in: sum((bucket) => bucket.in),
+    out: sum((bucket) => bucket.out),
+    closing: sum((bucket) => bucket.closing),
+  };
+}
