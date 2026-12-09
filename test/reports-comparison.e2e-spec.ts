@@ -30,9 +30,20 @@ interface DatedBody {
   totalCount?: number;
   comparison: Comparison;
 }
+interface CombinedProfit {
+  sales: string;
+  cogs: string;
+  grossProfit: string;
+  expenses: string;
+  commission: string;
+  netProfit: string;
+  cashFlowNet: string;
+  bridge: { creditSales: string; stockBuildUp: string; manualNet: string };
+  costComplete: boolean;
+}
 interface CombinedBody {
   detail: string;
-  totals: Record<string, unknown>;
+  totals: Record<string, unknown> & { profit?: CombinedProfit };
   previous: Record<string, unknown>;
   change: Change;
   rows: Record<string, string>[];
@@ -44,6 +55,7 @@ interface FiscalBody {
 
 const TODAY = todayIn('Asia/Dhaka');
 const YESTERDAY = addDays(TODAY, -1);
+const taka = (value: string) => Math.round(Number(value) * 100);
 
 let phoneCounter = Math.floor(Math.random() * 1e6);
 const newPhone = () => {
@@ -293,6 +305,32 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
       purchaseQuantity: '200.0',
       commissionAmount: '100.0',
     });
+    // Regression: the DTO once dropped sales/expenses/commission/cashFlowNet/bridge (serialized
+    // with excludeExtraneousValues, silently stripping anything the class doesn't @Expose()),
+    // which crashed the frontend's combined report page on `money.bridge.creditSales`.
+    const profit = owner.totals.profit;
+    if (!profit) throw new Error('expected totals.profit on the combined report');
+    const moneyKeys: (keyof CombinedProfit)[] = [
+      'sales',
+      'cogs',
+      'grossProfit',
+      'expenses',
+      'commission',
+      'netProfit',
+      'cashFlowNet',
+    ];
+    for (const key of moneyKeys) {
+      expect(typeof profit[key]).toBe('string');
+    }
+    for (const key of ['creditSales', 'stockBuildUp', 'manualNet'] as const) {
+      expect(typeof profit.bridge[key]).toBe('string');
+    }
+    expect(
+      taka(profit.netProfit) -
+        taka(profit.bridge.creditSales) -
+        taka(profit.bridge.stockBuildUp) -
+        taka(profit.bridge.manualNet),
+    ).toBe(taka(profit.cashFlowNet));
     const manager = await read<CombinedBody>(`reports/combined?${today}`, 'manager');
     for (const key of ['commissionAmount', 'commissionCount']) {
       expect(key in manager.previous).toBe(false);
