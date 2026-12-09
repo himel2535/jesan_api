@@ -1892,7 +1892,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### ক্যাশ বই
 
-**`GET cash-book?from=&to=&page=`** (`cashbook.view`; ম্যানেজার, হিসাবরক্ষক): কোনো টেবিল নয় — আসল আদায়, খরচ ও নগদ কেনা থেকে সরাসরি গোনা। না দিলে `from`/`to` চলতি মাস; রেঞ্জের প্রস্থে কোনো সীমা নেই, ব্যবসার lifetime পর্যন্ত চাওয়া যায় (দিনের তালিকা তবু পাতাভাগ ১০ সারি)।
+**`GET cash-book?from=&to=&page=`** (`cashbook.view`; ম্যানেজার, হিসাবরক্ষক): কোনো নিজের টেবিল নয় — **সাধারণ খাতা (`business_ledger_entries`) থেকে সরাসরি গোনা** (**সংশোধন ২০২৬-১২-০৯:** আগে শুধু আদায়, খরচ ও নগদ কেনার টেবিল পড়ত, তাই কমিশন রসিদ, হাতে বসানো এন্ট্রি ও সরবরাহকারী পেমেন্ট গোনাই হতো না, যদিও `accounts/summary` ও `dashboard/cashbook` সেগুলো গুনত আর টাইপ করা মাসের কমিশন এখানেও যোগ হতো — একই পর্দায় দুই নিয়ম)। না দিলে `from`/`to` চলতি মাস; রেঞ্জের প্রস্থে কোনো সীমা নেই, ব্যবসার lifetime পর্যন্ত চাওয়া যায় (দিনের তালিকা তবু পাতাভাগ ১০ সারি)।
 
 ```json
 {
@@ -1901,7 +1901,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "openingBalance": "12000.00",
   "closingBalance": "18500.00",
   "totals": {
-    "collections": "9500.00", "expenses": "2000.00", "purchases": "1000.00",
+    "collections": "9500.00", "commission": "0.00", "expenses": "2000.00", "purchases": "1000.00",
+    "supplierPayments": "0.00", "manualIn": "0.00", "manualOut": "0.00",
     "in": "9500.00", "out": "3000.00", "net": "6500.00",
     "cashIn": "6000.00", "cashOut": "2500.00", "cashNet": "3500.00"
   },
@@ -1910,7 +1911,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     { "method": "cash", "isCash": true, "in": "6000.00", "out": "2500.00", "net": "3500.00" }
   ],
   "days": [
-    { "date": "2026-11-19", "opening": "17800.00", "collections": "700.00", "expenses": "0.00", "purchases": "0.00", "in": "700.00", "out": "0.00", "closing": "18500.00" }
+    { "date": "2026-11-19", "opening": "17800.00", "collections": "700.00", "commission": "0.00", "expenses": "0.00", "purchases": "0.00", "otherIn": "0.00", "otherOut": "0.00", "in": "700.00", "out": "0.00", "closing": "18500.00" }
   ],
   "openingFlows": null,
   "page": 1, "pageSize": 10, "total": 12
@@ -1918,8 +1919,11 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 ```
 
 - `days` শুধু কিছু ঘটেছে এমন দিনগুলো, পুরনো থেকে নতুন; পাতাভাগ দিনের উপর (১০টা)।
-- `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা।
-- বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না।
+- **প্রতিটা দিনের সারিতে** `in` = `collections` + `commission` + `otherIn`, আর `out` = `expenses` + `purchases` + `otherOut`; `closing` = `opening` + `in` − `out`। `otherIn`/`otherOut` = হাতে বসানো এন্ট্রি (`manual`) ও সরবরাহকারী পেমেন্ট (`supplier_payment`), অর্থাৎ উপরে নাম ধরে না থাকা প্রতিটা ধরন (নতুন ২০২৬-১২-০৯)।
+- `totals.commission` / `supplierPayments` / `manualIn` / `manualOut` ঘরগুলোও নতুন ২০২৬-১২-০৯।
+- `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা। পদ্ধতি ছাড়া টাকা (কমিশন রসিদের `method` থাকে না) **`"unassigned"`** সারিতে আসে, `isCash: false` — শুধু যখন এমন টাকা সত্যিই নড়েছে (নতুন ২০২৬-১২-০৯; এটা ব্যবসার কোনো পদ্ধতি নয়, তাই কাজ না হলে সারিটাও নেই)। `dashboard/cashbook`-এর `unassigned` বালতির মতোই।
+- বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না (তাদের খাতার সারির `status` তখন `void`)।
+- **`cashIn`/`cashOut`/`cashNet`**: শুধু যেসব সারির `method` ব্যবসার `cashMethodKeys`-এ আছে। পদ্ধতি ছাড়া টাকা (কমিশন) আর টাইপ করা মাস — কোনোটাই নগদ বা ব্যাংক নয়, তাই এতে নেই।
 - **opening-balances-এর মাসগুলো**: `from`-এর আগের মাসগুলোর `collectionAmount`+`commissionAmount`−`purchaseAmount`−`expenseAmount` lump হয়ে `openingBalance`-এ বসে; `[from, to]`-এর ভেতরের মাসগুলোর একই যোগফল `totals.in`/`totals.out`/`net` আর `closingBalance`-এ যুক্ত হয়, কিন্তু `days[]`/`byMethod`-এর কোনো সারিতে নয় (মাসভিত্তিক তথ্য, কোনো নির্দিষ্ট দিন বা পদ্ধতি নেই)। সেগুলো আলাদা সারি **`openingFlows: { in, out, net }`**-এ আসে (নতুন ২০২৬-১২-০৯; না থাকলে `null`), তাই সব পাতার `days` + `openingFlows` = `totals.in`/`totals.out`।
 - `closingBalance` = `openingBalance + totals.in − totals.out`, যেকোনো পাতায় একই (**সংশোধন ২০২৬-১২-০৯:** আগে এটা পাতার শেষ দিনের চলমান ব্যালেন্স থেকে আসত, তাই শেষ পাতা ছাড়া অন্য পাতায় কম/বেশি দেখাত)। `cashIn`/`cashOut` অপরিবর্তিত (নগদ/ব্যাংক কোনটা, তা জানা নেই)।
 
@@ -2045,7 +2049,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর) | `product.cost.view` |
 | `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর) | `commission.view` |
 | `dueAtEnd`, `advanceAtEnd` | `customer.due.view` |
-| `profit` (`cogs`, `grossProfit`, `netProfit`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব) | `profit.view` |
+| `profit` (`sales`, `cogs`, `grossProfit`, `expenses`, `commission`, `netProfit`, `cashFlowNet`, `bridge`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব; পুরো সূত্রটা পর্দায় লিখে দেখানোর জন্য প্রতিটা ঘর আসে, নতুন ২০২৬-১২-০৯) | `profit.view` |
 | `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব) | `cashbook.view` |
 
 - `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
@@ -2071,7 +2075,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 }
 ```
 
-**দৈনিক সারাংশ** (`daily-summary`): আজকের (না দিলে) অর্ডার, ডেলিভারি, আদায়, খরচ — সংখ্যা ও টাকা। `cash` অংশ (`openingBalance`, `closingBalance`, `net`) শুধু `cashbook.view` থাকলে আসে, সার্ভারে বাদ দেওয়া হয়, frontend-এ লুকানো নয়।
+**দৈনিক সারাংশ** (`daily-summary`): আজকের (না দিলে) অর্ডার, ডেলিভারি, আদায়, খরচ — সংখ্যা ও টাকা। `cash` অংশ (`openingBalance`, `closingBalance`, `net`) শুধু `cashbook.view` থাকলে আসে, সার্ভারে বাদ দেওয়া হয়, frontend-এ লুকানো নয়। এটা ক্যাশ বইকেই ডাকে, তাই ২০২৬-১২-০৯ থেকে এখানেও কমিশন রসিদ ও হাতে বসানো এন্ট্রি গোনা হয় (আগে হতো না)।
 
 ### ত্রুটি
 
@@ -2095,7 +2099,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### সারাংশ
 
-**`GET accounts/summary?from=&to=`** (`ledger.view`): না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ)। এই টাইপ করা অংশ `byType`-এর শেষ লাইন `opening_balance`-এ আলাদা দেখায় (**নতুন, ২০২৬-১২-০৯**), তাই `byType`-এর সব `in` যোগ করলে `totalIn` আর সব `out` যোগ করলে `totalOut` হয়। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
+**`GET accounts/summary?from=&to=`** (`ledger.view`): **`net` হলো নিট নগদ প্রবাহ (টাকা ঢোকা − টাকা বেরোনো), লাভ নয়** — বিক্রির টাকা এতে নেই (শুধু আদায়), আর কেনার পুরো টাকা এতে আছে (গুদামে পড়ে থাকা মালও), তাই একই সময়ে লাভ ধনাত্মক আর এই `net` ঋণাত্মক হওয়া স্বাভাবিক। লাভ আর এই সংখ্যার পুরো পার্থক্যটা `dashboard/finance-summary`-র `cashFlowNet` + `bridge`-এ ভেঙে দেখানো আছে, আর frontend-এ নামটাই "নিট নগদ প্রবাহ"। না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ)। এই টাইপ করা অংশ `byType`-এর শেষ লাইন `opening_balance`-এ আলাদা দেখায় (**নতুন, ২০২৬-১২-০৯**), তাই `byType`-এর সব `in` যোগ করলে `totalIn` আর সব `out` যোগ করলে `totalOut` হয়। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
 
 ```json
 {
@@ -2281,13 +2285,27 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 **মোট লাভ = বিক্রয় − বিক্রিত পণ্যের ক্রয়মূল্য (`cogs`)। নিট লাভ = বিক্রয় − `cogs` − খরচ + পাওয়া কমিশন।**
 
+**নিট লাভ ≠ নিট নগদ প্রবাহ, আর সেটা ভুল নয়** (নতুন ২০২৬-১২-০৯): `cashFlowNet` ঘরে একই সময়ের **টাকা ঢোকা − টাকা বেরোনো** আসে, অর্থাৎ `accounts/summary`-র `net`-এর হুবহু সমান সংখ্যা, আর `bridge` ঘরে পুরো পার্থক্যটা কী দিয়ে তৈরি:
+
+```
+netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = cashFlowNet   (হুবহু, পয়সাসহ)
+```
+
+| ঘর | মানে | হিসাব |
+|---|---|---|
+| `bridge.creditSales` | বাকিতে বিক্রি — ডেলিভারি হয়েছে, টাকা আসেনি | `sales − collection` |
+| `bridge.stockBuildUp` | গুদামে জমা মাল — টাকা বেরিয়েছে, এখনো খরচ নয় | খাতার `purchase` + `supplier_payment` − `cogs` |
+| `bridge.manualNet` | Accounts পেজে হাতে বসানো এন্ট্রি, যা লাভের হিসাবে নেই | `manual` out − `manual` in |
+
+টাইপ করা মাসের কেনা দুই দিকেই (ওই মাসের cost হিসেবে আর নগদ out হিসেবে) থাকে, তাই এই অভেদে কাটাকাটি হয়ে যায়। `bridge`-এর কেনা ও সরবরাহকারী পেমেন্ট **খাতা** থেকে (Accounts পেজের মতো), উপরের `totalPurchase` কার্ডের মতো `purchases` টেবিল থেকে নয়। অভেদটা টেস্টে বাঁধা (`test/profit-and-cash-agree.e2e-spec.ts`)।
+
 - **বিক্রয় ডেলিভারির দিনে**: অর্ডার বা ইনভয়েসে নয়; আংশিক ডেলিভারিতে শুধু যতটুকু পৌঁছেছে। মাসিক ও দৈনিক সংখ্যা ডেলিভারির তারিখে, কেনার তারিখে নয়।
 - **কেনার পুরো টাকা লাভ থেকে বাদ যায় না**: গুদামে পড়ে থাকা বস্তা খরচ নয়, সম্পদ। শুধু যা ডেলিভারি হয়েছে তা-ই বাদ যায়, প্রতিটা বস্তা যে কেনার ব্যাচ থেকে এসেছে সেই ব্যাচের দামে (FIFO)। প্রতিটা ডেলিভারি লাইনে জমা থাকা সেই খরচ (`delivery_items.cost_amount`), সঙ্গে এই সময়ে বসা কোনো সংশোধন (`inventory_cost_corrections`)।
 - **আদায় ও বাকি লাভের হিসাবে নেই**: টাকা ঢোকা মানে আয় নয়, আর পাওনা মানে খরচ নয়। দুটোই শুধু দেখানোর জন্য; আদায় ডেলিভারির খরচ বদলায় না।
 - **কমিশন আলাদা আয়**: বিক্রয়ে মেশে না, শুধু পাওয়া কমিশন (`commission_receipt`) একবার যোগ হয়।
 - **opening-balances-এর মাসগুলো** (`[from, to]`-এর ভেতরে পড়লে): `salesAmount`→`sales`, `purchaseAmount`→`totalPurchase`, `expenseAmount`→`expenses`, `commissionAmount`→`commissionReceived`। এই মাসগুলোর কোনো ডেলিভারি-লাইন বা FIFO খরচ নেই, তাই তাদের অংশের লাভ আনুমানিক: `sales − purchase` (ওই মাসের নিজের কেনার টাকাকে cost ধরে), আসল `cogs` দিয়ে না। `costComplete` শুধু আসল ডেলিভারি-লাইনের সম্পূর্णতা দেখায়, এই আনুমানিক অংশ নয়। `collectionAmount` `collection`-এ যুক্ত হয় (লাভে নয়), `purchaseQuantity` `purchaseQuantity`-তে। **`customerDue`-তে টাইপ করা `dueAmount` কখনো যোগ হয় না**: `dueAmount` মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি বারবার গোনা হতো; `customerDue` শুধু active গ্রাহকদের এখনকার ব্যালেন্সের যোগফল (প্রতিটা গ্রাহক শুরু করেন নিজের `openingBalance` নিয়ে)।
 
-`cogs`, `grossProfit`, `netProfit`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
+`cogs`, `grossProfit`, `netProfit`, `cashFlowNet`, `bridge`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
 
 ```json
 {
@@ -2299,6 +2317,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "openingStockQuantity": "620.000", "closingStockQuantity": "980.000",
   "openingStockValue": "356000.00", "closingStockValue": "588000.00",
   "cogs": "454750.00", "grossProfit": "30450.00", "netProfit": "60450.00",
+  "cashFlowNet": "45750.00",
+  "bridge": { "creditSales": "159450.00", "stockBuildUp": "-144750.00", "manualNet": "0.00" },
   "uncostedQuantityDelivered": "0.000", "uncostedQuantityOnHand": "0.000",
   "uncostedDeliveryLines": 0, "productsWithUnknownCostStock": 0, "costComplete": true
 }

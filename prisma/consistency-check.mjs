@@ -81,40 +81,39 @@ try {
                                                      WHERE s.business_id = o.business_id AND s.order_id = o.id)) x ON true
      WHERE o.delivered_quantity <> coalesce(x.total, 0)`);
 
-  // Cash book: it keeps no table of its own, so "consistency" means its total
-  // (every business's net of active collections, active expenses and active
-  // cash purchases) matches whether it is added up in one pass or day by day.
-  // The business's own list of cash methods (config.cashMethodKeys, default
-  // ["cash"]) decides which purchases count.
+  // Cash book and Accounts: both read the business ledger, so what has to agree here is the
+  // ledger against the documents it mirrors. Every active collection, commission receipt,
+  // expense and purchase must appear in the ledger at its own amount; manual entries and
+  // supplier payments live only in the ledger and are carried across both sides unchanged.
+  // A mismatch means `npm run ledger:backfill` has not been run since a document was edited.
+  // (Until 2026-12-09 this check compared the cash book's own net against the same figure
+  // added up day by day — two views of one incomplete source, so it could never fail, and it
+  // did not notice that the cash book was leaving every commission receipt out. The cash book
+  // now reads the ledger, and the three pages agreeing is held by `profit-and-cash-agree`.)
   const cashBook = await client.query(`
-    WITH biz AS (
-      SELECT id AS business_id,
-             coalesce(
-               (SELECT array_agg(value) FROM jsonb_array_elements_text(config -> 'cashMethodKeys')),
-               ARRAY['cash']) AS cash_methods
-        FROM businesses WHERE type = 'dealership'),
-    direct AS (
-      SELECT b.business_id,
-             coalesce((SELECT sum(amount) FROM collections
-                        WHERE business_id = b.business_id AND status = 'active'), 0)
-             - coalesce((SELECT sum(amount) FROM expenses
-                          WHERE business_id = b.business_id AND status = 'active'), 0)
-             - coalesce((SELECT sum(total_amount) FROM purchases
-                          WHERE business_id = b.business_id AND status = 'active'
-                            AND payment_method = ANY (b.cash_methods)), 0) AS net
-        FROM biz b),
-    by_day AS (
+    WITH ledger AS (
+      SELECT business_id,
+             sum(CASE WHEN direction = 'in' THEN amount ELSE -amount END) AS net
+        FROM business_ledger_entries WHERE status = 'active' GROUP BY business_id),
+    documents AS (
       SELECT business_id, sum(amount) AS net FROM (
         SELECT business_id, amount FROM collections WHERE status = 'active'
         UNION ALL
+        SELECT business_id, amount FROM commission_receipts
+        UNION ALL
         SELECT business_id, -amount FROM expenses WHERE status = 'active'
         UNION ALL
-        SELECT p.business_id, -p.total_amount FROM purchases p JOIN biz b ON b.business_id = p.business_id
-         WHERE p.status = 'active' AND p.payment_method = ANY (b.cash_methods)
+        SELECT business_id, -total_amount FROM purchases WHERE status = 'active'
+        UNION ALL
+        SELECT business_id, CASE WHEN direction = 'in' THEN amount ELSE -amount END
+          FROM business_ledger_entries
+         WHERE status = 'active' AND type IN ('manual', 'supplier_payment')
       ) x GROUP BY business_id)
-    SELECT d.business_id, d.net::text AS direct_net, coalesce(g.net, 0)::text AS by_day_net
-      FROM direct d LEFT JOIN by_day g ON g.business_id = d.business_id
-     WHERE d.net <> coalesce(g.net, 0)`);
+    SELECT coalesce(l.business_id, d.business_id) AS business_id,
+           coalesce(l.net, 0)::text AS ledger_net,
+           coalesce(d.net, 0)::text AS document_net
+      FROM ledger l FULL JOIN documents d ON d.business_id = l.business_id
+     WHERE coalesce(l.net, 0) <> coalesce(d.net, 0)`);
 
   // Inventory cost pools: the costed and uncosted bags together are the stock
   // on hand, and the costed pool is exactly what the costed batches still hold.
@@ -200,8 +199,9 @@ try {
   }
   for (const row of cashBook.rows) {
     console.error(
-      `cash book mismatch: business ${row.business_id}: ` +
-        `direct net ${row.direct_net}, day-by-day net ${row.by_day_net}`,
+      `ledger mismatch: business ${row.business_id}: ` +
+        `ledger net ${row.ledger_net}, document net ${row.document_net} ` +
+        `(run \`npm run ledger:backfill -- --business <slug>\` to see what drifted)`,
     );
   }
   for (const row of costPools.rows) {
@@ -251,7 +251,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      'Stock, cost pools and FIFO batches, purchase counters, customer balances, orders, and the cash book are consistent.',
+      'Stock, cost pools and FIFO batches, purchase counters, customer balances, orders, and the business ledger are consistent.',
     );
   }
 } finally {

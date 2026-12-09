@@ -11,8 +11,15 @@ class CashBookMethodRow {
 
 class CashBookTotals {
   @Expose() collections!: string;
+  /** Commission received from the principal supplier: money in with no method of its own. */
+  @Expose() commission!: string;
   @Expose() expenses!: string;
   @Expose() purchases!: string;
+  /** Paid to the supplier against earlier purchases (none while purchases are paid in full). */
+  @Expose() supplierPayments!: string;
+  /** Entered by hand on the Accounts page, in and out. */
+  @Expose() manualIn!: string;
+  @Expose() manualOut!: string;
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;
@@ -26,8 +33,13 @@ class CashBookDay {
   @Expose() date!: string;
   @Expose() opening!: string;
   @Expose() collections!: string;
+  @Expose() commission!: string;
   @Expose() expenses!: string;
   @Expose() purchases!: string;
+  /** Anything else that moved money that day: manual entries and supplier payments. */
+  @Expose() otherIn!: string;
+  @Expose() otherOut!: string;
+  /** collections + commission + otherIn, and expenses + purchases + otherOut. */
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() closing!: string;
