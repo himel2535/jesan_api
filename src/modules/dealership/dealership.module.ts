@@ -45,6 +45,7 @@ import { CombinedReportService } from './reports/combined-report.service';
 import { CommissionReportService } from './reports/commission-report.service';
 import { FiscalYearReportService } from './reports/fiscal-year.service';
 import { PurchasesReportService } from './reports/purchases-report.service';
+import { ReportComparisonService } from './reports/report-comparison';
 import { ReportsService } from './reports/reports.service';
 import {
   CommissionEntriesController,
@@ -135,6 +136,7 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     ExpenseChangeHandler,
     CashBookService,
     ReportsService,
+    ReportComparisonService,
     FiscalYearReportService,
     PurchasesReportService,
     CommissionReportService,
