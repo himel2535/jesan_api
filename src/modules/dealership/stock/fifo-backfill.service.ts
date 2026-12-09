@@ -202,11 +202,18 @@ export class FifoBackfillService {
         }
       ).products ?? [];
     await db.$transaction(async (tx) => {
+      // An allocation this run itself booked via `recompute()` (reconciling a legacy allocation
+      // against the rebuilt batches) carries a `correction_id`, not this run's `backfill_run_id`
+      // — it still belongs to this run and must not be mistaken for later activity.
       const later = await tx.$queryRaw<{ n: bigint }[]>`
         SELECT (
           (SELECT count(*) FROM delivery_item_allocations a
              JOIN inventory_batches b ON b.id = a.batch_id
-            WHERE b.backfill_run_id = ${runId}::uuid AND a.backfill_run_id IS DISTINCT FROM ${runId}::uuid)
+            WHERE b.backfill_run_id = ${runId}::uuid
+              AND NOT (coalesce(a.backfill_run_id = ${runId}::uuid, false)
+                OR coalesce(a.correction_id IN (
+                     SELECT id FROM inventory_cost_corrections
+                      WHERE source_type = 'backfill' AND source_id = ${runId}::uuid), false)))
           + (SELECT count(*) FROM inventory_batch_events e
                JOIN inventory_batches b ON b.id = e.batch_id
               WHERE b.backfill_run_id = ${runId}::uuid AND e.backfill_run_id IS DISTINCT FROM ${runId}::uuid)
@@ -220,10 +227,20 @@ export class FifoBackfillService {
       for (const entry of summary) {
         await tx.$executeRaw`SELECT 1 FROM products WHERE id = ${entry.productId}::uuid FOR UPDATE`;
       }
+      // Allocations before corrections: a correction this run booked via `recompute()` (a
+      // legacy allocation reconciled against the rebuilt batches) has adjustment rows pointing
+      // at it, and the correction cannot be deleted while they still do.
+      await tx.deliveryItemAllocation.deleteMany({
+        where: {
+          OR: [
+            { backfillRunId: runId },
+            { correction: { sourceType: 'backfill', sourceId: runId } },
+          ],
+        },
+      });
       await tx.inventoryCostCorrection.deleteMany({
         where: { sourceType: 'backfill', sourceId: runId },
       });
-      await tx.deliveryItemAllocation.deleteMany({ where: { backfillRunId: runId } });
       await tx.inventoryBatchEvent.deleteMany({ where: { backfillRunId: runId } });
       await tx.inventoryBatch.deleteMany({ where: { backfillRunId: runId } });
       for (const entry of summary) {
@@ -518,6 +535,17 @@ export class FifoBackfillService {
         costSource: true,
       },
     });
+    // Lines a live delivery already allocated before this product had any batches (a "legacy"
+    // allocation: the full price, unknown cost). Those get the difference booked as an
+    // adjustment instead of a second, duplicate 'original' allocation.
+    const existingItemIds = new Set(
+      (
+        await tx.deliveryItemAllocation.groupBy({
+          by: ['deliveryItemId'],
+          where: { productId: plan.productId },
+        })
+      ).map((row) => row.deliveryItemId),
+    );
     const filled: string[] = [];
     for (const line of lines) {
       const planned = plan.lines.find((entry) => entry.deliveryItemId === line.id);
@@ -528,27 +556,33 @@ export class FifoBackfillService {
       );
       if (slices.length === 0) continue;
       const date = planned.deliveryDate;
-      await this.ledger.writeAllocations(tx, businessId, {
-        deliveryItemId: line.id,
-        productId: plan.productId,
-        kind: 'original',
-        slices,
-        revenueTotal: line.lineTotal,
-        allocationDate: date,
-        backfillRunId: runId,
-      });
-      if (!active) {
-        // A voided delivery drew these bags and gave them back.
+      const hasExisting = existingItemIds.has(line.id);
+      if (!hasExisting) {
         await this.ledger.writeAllocations(tx, businessId, {
           deliveryItemId: line.id,
           productId: plan.productId,
-          kind: 'reversal',
+          kind: 'original',
           slices,
-          revenueTotal: line.lineTotal.negated(),
+          revenueTotal: line.lineTotal,
           allocationDate: date,
           backfillRunId: runId,
         });
+        if (!active) {
+          // A voided delivery drew these bags and gave them back.
+          await this.ledger.writeAllocations(tx, businessId, {
+            deliveryItemId: line.id,
+            productId: plan.productId,
+            kind: 'reversal',
+            slices,
+            revenueTotal: line.lineTotal.negated(),
+            allocationDate: date,
+            backfillRunId: runId,
+          });
+        }
       }
+      // else: already allocated once, live, before this product had any batches — left alone
+      // here. `recompute()` below reconciles it against the batches just built, the same way
+      // it reconciles any other line whose allocation no longer matches history.
       if (active && line.costAmount === null) {
         const snapshot = snapshotOf(slices);
         await tx.deliveryItem.update({
@@ -562,6 +596,21 @@ export class FifoBackfillService {
         });
         filled.push(line.id);
       }
+    }
+
+    if (existingItemIds.size > 0) {
+      // At least one line already carried an allocation from before this product had any
+      // batches (a live delivery's own "legacy" row). `recompute()` already knows how to
+      // reconcile a line's allocation against freshly replayed history — reuse it rather than
+      // writing a second, duplicate allocation for that line.
+      await this.costing.recompute(tx, businessId, input.actorUserId, [plan.productId], {
+        kind: 'backdated_entry',
+        reason:
+          'FIFO backfill: reconciling an allocation a live delivery wrote before this product had any batches',
+        sourceType: 'backfill',
+        sourceId: runId,
+        today: input.today,
+      });
     }
 
     // The product's pools follow its batches.

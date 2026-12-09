@@ -19,6 +19,17 @@ import { allocationSlices, poolsOf, quantityString } from './stock-ledger';
 
 const ZERO = new Prisma.Decimal(0);
 
+/** A signed change to a delivery line's allocations, from `diffLineAllocations()`. */
+export interface LineAllocationDiffRow {
+  deliveryItemId: string;
+  batchId: string | null;
+  quantity: Prisma.Decimal;
+  unitCost: Prisma.Decimal | null;
+  costAmount: Prisma.Decimal | null;
+  revenue: Prisma.Decimal;
+  costKnown: boolean;
+}
+
 export type CorrectionKind =
   | 'purchase_edit'
   | 'purchase_void'
@@ -361,6 +372,71 @@ export class InventoryCostingService {
    * stock has moved. Throws `BACKDATED_STOCK_NEGATIVE` when the change leaves a
    * business-date timeline below zero, which rolls the whole transaction back.
    */
+  /**
+   * What a delivery line's allocations should become, against what it already holds (grouped
+   * by batch): the signed rows to append so the two agree, not a fresh rewrite. Used both by
+   * `recompute()` (a correction to an already-costed line) and by the FIFO backfill (a line a
+   * live delivery already allocated, before its product had any batches, now getting its first
+   * real costing) so a pre-existing allocation is reconciled instead of duplicated.
+   */
+  async diffLineAllocations(
+    tx: Prisma.TransactionClient,
+    deliveryItemId: string,
+    wanted: readonly Slice[],
+    lineTotal: Prisma.Decimal,
+    unitCostOfBatch: (batchId: string) => Prisma.Decimal | null | undefined,
+  ): Promise<LineAllocationDiffRow[]> {
+    const held = await tx.deliveryItemAllocation.groupBy({
+      by: ['batchId'],
+      where: { deliveryItemId },
+      _sum: { quantity: true, costAmount: true, revenueAmount: true },
+    });
+    const heldBy = new Map(held.map((row) => [row.batchId ?? '', row._sum]));
+    const revenue = distributeMoney(
+      lineTotal,
+      wanted.map((slice) => slice.quantity),
+    );
+    const rows: LineAllocationDiffRow[] = [];
+    const seen = new Set<string>();
+    wanted.forEach((slice, at) => {
+      const id = slice.batchKey ?? '';
+      seen.add(id);
+      const have = heldBy.get(id);
+      const dq = slice.quantity.sub(have?.quantity ?? ZERO);
+      const dc = slice.costAmount === null ? null : slice.costAmount.sub(have?.costAmount ?? ZERO);
+      const dr = (revenue[at] ?? ZERO).sub(have?.revenueAmount ?? ZERO);
+      if (dq.isZero() && (dc === null || dc.isZero()) && dr.isZero()) return;
+      rows.push({
+        deliveryItemId,
+        batchId: slice.batchKey ?? null,
+        quantity: dq,
+        unitCost: slice.unitCost,
+        costAmount: dc,
+        revenue: dr,
+        costKnown: slice.costAmount !== null,
+      });
+    });
+    // What the line holds from batches the replay no longer draws on.
+    for (const [id, have] of heldBy) {
+      if (seen.has(id)) continue;
+      const dq = (have.quantity ?? ZERO).negated();
+      const dr = (have.revenueAmount ?? ZERO).negated();
+      if (dq.isZero() && dr.isZero()) continue;
+      const unitCost = id ? unitCostOfBatch(id) : null;
+      const known = unitCost !== null && unitCost !== undefined;
+      rows.push({
+        deliveryItemId,
+        batchId: id || null,
+        quantity: dq,
+        unitCost: known ? unitCost : null,
+        costAmount: known ? (have.costAmount ?? ZERO).negated() : null,
+        revenue: dr,
+        costKnown: known,
+      });
+    }
+    return rows;
+  }
+
   async recompute(
     tx: Prisma.TransactionClient,
     businessId: string,
@@ -462,67 +538,24 @@ export class InventoryCostingService {
         where: { productId, allocations: { some: {} } },
         select: { id: true, deliveryId: true, quantity: true, lineTotal: true },
       });
-      type Row = {
-        deliveryItemId: string;
-        batchId: string | null;
-        quantity: Prisma.Decimal;
-        unitCost: Prisma.Decimal | null;
-        costAmount: Prisma.Decimal | null;
-        revenue: Prisma.Decimal;
-        costKnown: boolean;
-      };
-      const rows: Row[] = [];
+      // `replay.deliveries` keys its slices by source ("purchase:<id>"/"adjustment:<id>"); translate
+      // to the real batch id `diffLineAllocations()` and the `allocations` table both use.
+      const toBatch = (slices: readonly Slice[]): Slice[] =>
+        slices.map((slice) => ({
+          ...slice,
+          batchKey: slice.batchKey ? (batchOfKey.get(slice.batchKey)?.id ?? null) : null,
+        }));
+      const rows: LineAllocationDiffRow[] = [];
       for (const line of lines) {
-        const wanted = replay.deliveries.get(line.deliveryId) ?? [];
-        const held = await tx.deliveryItemAllocation.groupBy({
-          by: ['batchId'],
-          where: { deliveryItemId: line.id },
-          _sum: { quantity: true, costAmount: true, revenueAmount: true },
-        });
-        const heldBy = new Map(held.map((row) => [row.batchId ?? '', row._sum]));
-        const revenue = distributeMoney(
+        const wanted = toBatch(replay.deliveries.get(line.deliveryId) ?? []);
+        const lineRows = await this.diffLineAllocations(
+          tx,
+          line.id,
+          wanted,
           line.lineTotal,
-          wanted.map((slice) => slice.quantity),
+          (id) => batches.find((b) => b.id === id)?.unitCost,
         );
-        const seen = new Set<string>();
-        wanted.forEach((slice, at) => {
-          const batch = slice.batchKey ? batchOfKey.get(slice.batchKey) : undefined;
-          const id = batch?.id ?? '';
-          seen.add(id);
-          const have = heldBy.get(id);
-          const dq = slice.quantity.sub(have?.quantity ?? ZERO);
-          const dc =
-            slice.costAmount === null ? null : slice.costAmount.sub(have?.costAmount ?? ZERO);
-          const dr = (revenue[at] ?? ZERO).sub(have?.revenueAmount ?? ZERO);
-          if (dq.isZero() && (dc === null || dc.isZero()) && dr.isZero()) return;
-          rows.push({
-            deliveryItemId: line.id,
-            batchId: batch?.id ?? null,
-            quantity: dq,
-            unitCost: slice.unitCost,
-            costAmount: dc,
-            revenue: dr,
-            costKnown: slice.costAmount !== null,
-          });
-        });
-        // What the line holds from batches the replay no longer draws on.
-        for (const [id, have] of heldBy) {
-          if (seen.has(id)) continue;
-          const dq = (have.quantity ?? ZERO).negated();
-          const dr = (have.revenueAmount ?? ZERO).negated();
-          if (dq.isZero() && dr.isZero()) continue;
-          const batch = id ? batches.find((b) => b.id === id) : undefined;
-          const known = batch?.unitCost !== null && batch?.unitCost !== undefined;
-          rows.push({
-            deliveryItemId: line.id,
-            batchId: id || null,
-            quantity: dq,
-            unitCost: batch?.unitCost ?? null,
-            costAmount: known ? (have.costAmount ?? ZERO).negated() : null,
-            revenue: dr,
-            costKnown: known,
-          });
-        }
+        rows.push(...lineRows);
       }
 
       const cogsDelta = rows.reduce((sum, row) => sum.add(row.costAmount ?? ZERO), ZERO);
