@@ -405,6 +405,58 @@ describe.skipIf(!hasDatabase)('FIFO backfill', () => {
       expect(adjustment.originalUnitCost).toBeNull();
     });
 
+    it('reconciles a line a live delivery already allocated before this product had batches, instead of doubling it', async () => {
+      const w = await world('fifobf-live-legacy');
+      const { product, first, second } = await legacyHistory(w);
+      // A delivery made through the live app while the product still has no batches writes its
+      // own "legacy" allocation (full price, unknown cost) — exactly as every delivery did for
+      // any product between the day FIFO shipped and the day it was backfilled.
+      const third = await w.deliver(product, '10', '900', '2026-08-20');
+      const thirdItem = await w.db.deliveryItem.findFirstOrThrow({
+        where: { deliveryId: third.id },
+      });
+      expect(
+        await w.db.deliveryItemAllocation.count({ where: { deliveryItemId: thirdItem.id } }),
+      ).toBe(1);
+
+      const report = await backfill.plan(w.shop.id);
+      const done = await backfill.commit(w.shop.id, {
+        fingerprint: report.fingerprint,
+        actorUserId: actorId,
+        bookPolicyCorrection: false,
+      });
+      expect(done.written).toEqual([product]);
+
+      // Not doubled: this line's own allocations still sum to its own quantity and price.
+      const mine = await w.db.deliveryItemAllocation.findMany({
+        where: { deliveryItemId: thirdItem.id },
+      });
+      expect(mine.reduce((sum, row) => sum + Number(row.quantity), 0)).toBe(10);
+      expect(mine.reduce((sum, row) => sum + Number(row.revenueAmount), 0)).toBe(9000);
+      await expectFifoInvariants(t, w.shop.id);
+
+      // Costed now, from the rebuilt batches (10 of the 50 bags left at 580 after the other two).
+      expect(await w.line(third.id)).toMatchObject({ costAmount: '5800', costSource: 'backfill' });
+      expect(await w.line(first)).toMatchObject({ costAmount: '64800' });
+      expect(await w.line(second)).toMatchObject({ costAmount: '17400', costSource: 'backfill' });
+
+      await backfill.rollback(w.shop.id, done.runId);
+      // Back to exactly its one pre-backfill row: the live delivery's own, nothing left over.
+      const after = await w.db.deliveryItemAllocation.findMany({
+        where: { deliveryItemId: thirdItem.id },
+      });
+      expect(after).toHaveLength(1);
+      expect(after[0]?.kind).toBe('original');
+      expect(after[0]?.costAmount).toBeNull();
+      expect(after[0]?.revenueAmount.toString()).toBe('9000');
+      expect(await w.line(third.id)).toEqual({
+        unitCost: null,
+        costAmount: null,
+        uncosted: '0',
+        costSource: null,
+      });
+    });
+
     it('reports a product whose history does not add up and leaves it alone', async () => {
       const w = await world('fifobf-bad');
       const product = await w.product();
