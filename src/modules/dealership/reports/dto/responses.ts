@@ -15,6 +15,11 @@ class PartyRef {
   @Expose() nameBn!: string | null;
 }
 
+/** The product of one line (`groupBy=transaction`). */
+class ProductRef extends PartyRef {
+  @Expose() unitKey!: string;
+}
+
 /**
  * "vs last period": the window before (`from`, `to`), its totals, and the change of each in
  * percent with one decimal (`"12.5"`, `"-3.0"`), or `null` when the earlier figure is zero.
@@ -39,7 +44,10 @@ class SalesComparison extends WindowRef {
   @Expose() @Type(() => SalesChange) change!: SalesChange;
 }
 
-/** `code`, `date` and `customer` are only on `groupBy=transaction` (one line per delivery). */
+/**
+ * `code`, `date`, `customer`, `product` and `unitPrice` are only on `groupBy=transaction`: one line
+ * per product of each delivery, `quantity` and `amount` being that line's.
+ */
 class SalesReportRow {
   @Expose() key!: string;
   @Expose() label!: string;
@@ -48,6 +56,8 @@ class SalesReportRow {
   @Expose() code?: string;
   @Expose() date?: string;
   @Expose() @Type(() => PartyRef) customer?: PartyRef | null;
+  @Expose() @Type(() => ProductRef) product?: ProductRef | null;
+  @Expose() unitPrice?: string;
 }
 
 export class SalesReportResponse extends PageInfo {
@@ -192,8 +202,8 @@ export class ExpensesReportResponse {
 
 /**
  * Bags bought are open to `purchase.view` (the route needs it); what they cost needs
- * `product.cost.view` and is dropped on the server otherwise. `code`, `date` and `supplier` are only
- * on `groupBy=transaction`.
+ * `product.cost.view` and is dropped on the server otherwise. `code`, `date`, `supplier`, `product`
+ * and `unitPrice` are only on `groupBy=transaction`: one line per product of each purchase.
  */
 class PurchasesReportRow {
   @Expose() key!: string;
@@ -204,6 +214,8 @@ class PurchasesReportRow {
   @Expose() code?: string;
   @Expose() date?: string;
   @Expose() @Type(() => PartyRef) supplier?: PartyRef | null;
+  @Expose() @Type(() => ProductRef) product?: ProductRef | null;
+  @VisibleWith('product.cost.view') unitPrice?: string;
 }
 
 class PurchasesChange {

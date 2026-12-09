@@ -23,7 +23,7 @@ import {
   StockMovementsReportQueryDto,
   StockReportQueryDto,
 } from './dto/requests';
-import { customerRefs } from './report-helpers';
+import { customerRefs, productRefs } from './report-helpers';
 import { pageInfo, rowWindow, sliceWindow, type ReportPaging } from './report-window';
 
 const ZERO = new Prisma.Decimal(0);
@@ -64,40 +64,65 @@ export class ReportsService {
     });
 
     if (query.groupBy === 'transaction') {
-      // One line per delivery (the daily report): oldest first, the way the day happened.
-      const where = { status: 'active', deliveryDate: range } as const;
-      const [rows, total, totals] = await Promise.all([
-        db.delivery.findMany({
+      // One line per product of each delivery (the daily report), with that line's own price:
+      // oldest first, the way the day happened. The delivery's date and status live on the
+      // delivery, reached through the (business_id, delivery_id) key.
+      const where = {
+        status: 'active',
+        delivery: { status: 'active', deliveryDate: range },
+      } satisfies Prisma.DeliveryItemWhereInput;
+      const [lines, total, totals] = await Promise.all([
+        db.deliveryItem.findMany({
           where,
-          orderBy: [{ deliveryDate: 'asc' }, { code: 'asc' }],
+          orderBy: [
+            { delivery: { deliveryDate: 'asc' } },
+            { delivery: { code: 'asc' } },
+            { id: 'asc' },
+          ],
           ...rowWindow(query),
           select: {
             id: true,
-            code: true,
-            deliveryDate: true,
-            customerId: true,
-            totalQuantity: true,
-            totalAmount: true,
+            deliveryId: true,
+            productId: true,
+            quantity: true,
+            unitPrice: true,
+            lineTotal: true,
           },
         }),
-        db.delivery.count({ where }),
+        db.deliveryItem.count({ where }),
         this.totalsOfDeliveries(db, range),
       ]);
+      const [deliveries, productOf] = await Promise.all([
+        db.delivery.findMany({
+          where: { id: { in: [...new Set(lines.map((line) => line.deliveryId))] } },
+          select: { id: true, code: true, deliveryDate: true, customerId: true },
+        }),
+        productRefs(
+          db,
+          lines.map((line) => line.productId),
+        ),
+      ]);
+      const deliveryOf = new Map(deliveries.map((row) => [row.id, row]));
       const customerOf = await customerRefs(
         db,
-        rows.map((row) => row.customerId),
+        deliveries.map((row) => row.customerId),
       );
       return {
         ...this.salesResult(from, to, query, total, [], withOpening(totals), 'transaction'),
-        items: rows.map((row) => ({
-          key: row.id,
-          label: row.code,
-          code: row.code,
-          date: fromDbDate(row.deliveryDate),
-          customer: customerOf.get(row.customerId) ?? null,
-          quantity: row.totalQuantity.toString(),
-          amount: moneyString(row.totalAmount),
-        })),
+        items: lines.map((line) => {
+          const delivery = deliveryOf.get(line.deliveryId);
+          return {
+            key: line.id,
+            label: delivery?.code ?? '',
+            code: delivery?.code ?? '',
+            date: delivery ? fromDbDate(delivery.deliveryDate) : '',
+            customer: (delivery && customerOf.get(delivery.customerId)) ?? null,
+            product: productOf.get(line.productId) ?? null,
+            quantity: line.quantity.toString(),
+            unitPrice: moneyString(line.unitPrice),
+            amount: moneyString(line.lineTotal),
+          };
+        }),
       };
     }
 
@@ -422,7 +447,7 @@ export class ReportsService {
     const today = todayIn(config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const where: Prisma.CustomerWhereInput = { isActive: true, currentBalance: { not: 0 } };
-    const [rows, total, totals] = await Promise.all([
+    const [rows, total, dueTotals, advanceTotals] = await Promise.all([
       db.customer.findMany({
         where,
         orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
@@ -437,7 +462,14 @@ export class ReportsService {
         },
       }),
       db.customer.count({ where }),
-      db.customer.aggregate({ where, _sum: { currentBalance: true } }),
+      db.customer.aggregate({
+        where: { isActive: true, currentBalance: { gt: 0 } },
+        _sum: { currentBalance: true },
+      }),
+      db.customer.aggregate({
+        where: { isActive: true, currentBalance: { lt: 0 } },
+        _sum: { currentBalance: true },
+      }),
     ]);
     const buckets = await this.agingOfMany(db, rows, today);
     const items = rows.map((row, index) => {
@@ -458,13 +490,14 @@ export class ReportsService {
         },
       };
     });
-    // A point-in-time total over the customers (each started from their own opening balance).
-    // The owner-typed month-end dues are snapshots of the same debt, never added on top.
-    const netDue = totals._sum.currentBalance ?? ZERO;
+    // Point-in-time totals over the customers (each started from their own opening balance),
+    // summed apart: one customer's advance never hides another's due (the same rule as
+    // `accounts/summary` and the dashboard's due). The owner-typed month-end dues are snapshots
+    // of the same debt, never added on top.
     return {
       items,
-      totalDue: moneyString(netDue.greaterThan(0) ? netDue : ZERO),
-      totalAdvance: moneyString(netDue.lessThan(0) ? netDue.abs() : ZERO),
+      totalDue: moneyString(dueTotals._sum.currentBalance ?? ZERO),
+      totalAdvance: moneyString((advanceTotals._sum.currentBalance ?? ZERO).abs()),
       ...pageInfo(query, total),
     };
   }

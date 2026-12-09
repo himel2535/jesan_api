@@ -1931,13 +1931,13 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 | Route | `groupBy` | উত্তরের মূল ঘর |
 |---|---|---|
-| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer`), `totalQuantity`, `totalAmount`, `totalCount` (ডেলিভারি), `comparison` |
+| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer,product,unitPrice`), `totalQuantity`, `totalAmount`, `totalCount` (ডেলিভারি), `comparison` |
 | `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount`, `totalCount`, `comparison` |
 | `GET reports/dues?page=&all=` | — | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance` |
 | `GET reports/stock?page=&all=` | — | `items[].{code,currentStock,unitKey}` |
 | `GET reports/stock-movements?from=&to=&page=&all=` | — | `items[].{code,net,byKind[].{kind,quantity}}` |
 | `GET reports/expenses?groupBy=&from=&to=&page=&all=` | `category` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`, `totalCount`, `comparison`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ |
-| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?`, `comparison` |
+| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier,product,unitPrice?`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?`, `comparison` |
 | `GET reports/commission?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount`, `totalCount`, `comparison` |
 | `GET reports/combined?from=&to=` | — | `detail`, `totals`, `previous`, `change`, `rows[]`, `transactions?` (নিচে) |
 | `GET reports/daily-summary?date=` | — | `orders`, `deliveries`, `collections`, `expenses` (সবই `{count,amount}`), `cash` |
@@ -1964,6 +1964,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - `dues`, `stock`, `stock-movements`-এ তুলনা নেই (স্ন্যাপশট বা টাকার মোট নেই)।
 
 **প্রতিটা লেনদেন আলাদা লাইনে (`groupBy=transaction`)**: দৈনিক রিপোর্টের জন্য। প্রতিটা active রেকর্ড এক সারি, পুরনো থেকে নতুন (তারিখ, তারপর নম্বর)। `key` = রেকর্ডের id; বিক্রয়ে `label` = ডেলিভারির নম্বর, খরচে `label` = ধরনের নাম। `customer`/`supplier` = `{id,code,nameEn,nameBn}` (না পেলে `null`)। মোট (`total*`) অন্য `groupBy`-এর সঙ্গে একই, opening-balances মাসসহ।
+
+**বিক্রয় ও কেনায় `transaction` = প্রতিটা পণ্য-লাইন (২০২৬-১২-০৯ থেকে)**: একটা ডেলিভারি বা কেনায় যতগুলো পণ্য, ততগুলো সারি (একই `code`, `date`, `customer`/`supplier`), ক্রম তারিখ → নম্বর → লাইন। `key` = লাইনের id; `quantity`, `amount` = সেই লাইনের (`lineTotal`); `unitPrice` = লাইনের এককের দাম (টাকা, স্ট্রিং); `product` = `{id,code,nameEn,nameBn,unitKey}` (না পেলে `null`)। `total` (পাতাভাগ) = লাইনের সংখ্যা; `totalCount` আগের মতোই ডেলিভারি/কেনার সংখ্যা। কেনায় `unitPrice`-ও `amount`-এর মতো শুধু `product.cost.view` থাকলে, নইলে সার্ভারে বাদ।
 
 **প্রিন্ট (`all=true`)**: পাতাভাগ-করা প্রতিটা রিপোর্টে (`sales`, `collections`, `dues`, `stock`, `stock-movements`, `expenses?groupBy=transaction`, `purchases`, `commission`) `all=true` দিলে পুরো সময়ের সব সারি এক পাতায়: `page` উপেক্ষিত, উত্তরে `page: 1`, `pageSize: 2000` (সীমা), `total` = সারির সংখ্যা। ২০০০-এর বেশি সারি হলে কেটে দেওয়া নয়, 400 `REPORT_TOO_LARGE` (`field` নেই; `details: { limit: 2000, total }`) — ছোট সময় বেছে নিতে বলো। `all` শুধু `true` বা `false`; অন্য মানে 400 `VALIDATION_FAILED`।
 
@@ -2034,13 +2036,14 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
 - `dueAtEnd`: `to`-এর দিন শেষে গ্রাহকদের মোট বাকি — এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে (অগ্রিম থাকলে ঋণাত্মক হতে পারে)।
 - `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ কোনো সারি বা লাইনে নয় (দিন বা রেকর্ড নেই)। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
+- `detail=month`-এ প্রথম যে মাসে কোনো রেকর্ড বা opening-balances মাস আছে, তার আগের ফাঁকা মাসগুলো `rows`-এ আসে না (শেষ মাস সবসময় থাকে)। তাই "সব সময়" (`from=2000-01-01`) বছরের পর বছর ফাঁকা মাস দিয়ে শুরু হয় না; মোট বদলায় না।
 - `transaction`-এ প্রতিটা তালিকা সর্বোচ্চ ২০০০; কোনোটা বেশি হলে 400 `REPORT_TOO_LARGE` (`details.total` = সবচেয়ে লম্বা তালিকার সংখ্যা, অন্তত ২০০১)।
 
 **বিক্রয় রিপোর্ট** (`sales`): active ডেলিভারির পরিমাণ ও মূল্য, তারিখ/গ্রাহক/পণ্য/ক্যাটাগরি ধরে। `product`/`category`-তে পাতাভাগ মেমরিতে (গ্রুপের সংখ্যা সবসময় পণ্য/ক্যাটাগরির সংখ্যার মধ্যে)।
 
 **`sort`** শুধু `groupBy=customer`-এর জন্য (অন্য `groupBy`-তে উপেক্ষিত): `amount` (ডিফল্ট, আগের মতোই — ডেলিভারির মোট, সব এককসহ) অথবা `quantity` — "কোন গ্রাহক সবচেয়ে বেশি বস্তা কিনেছে" জাতীয় তালিকার জন্য। `sort=quantity`-তে `items[].quantity`/`amount` শুধু ব্যবসার নিজের ডিফল্ট এককের (`GET product-units`-এর `defaultUnitKey`, Akij-এ `bag`) লাইন-আইটেম থেকে, যাতে ভিন্ন একক একসাথে যোগ না হয়; `totalQuantity`/`totalAmount`-ও তখন সেই ফিল্টার করা যোগফল (সব `groupBy`/`sort`-এই `status: active` বাদে বাতিল ডেলিভারি/লাইন কখনো গোনা হয় না)।
 
-**বাকির তালিকা** (`dues`): active গ্রাহক, যার ব্যালেন্স শূন্য নয়, নামের ক্রমে। `dueAmount` ও `advanceAmount` আলাদা (একটা সময় একটাই শূন্য-বহির্ভূত)। `aging` (`d0To7`, `d8To30`, `d30Plus`): আদায় কোনো ডেলিভারিতে বরাদ্দ হয় না, তাই FIFO হিসাব — শুরুর বাকি সবচেয়ে পুরনো ধরে, গ্রাহকের খাতা পুরনো থেকে নতুন মিলিয়ে; তিন bucket-এর যোগ সবসময় `dueAmount`।
+**বাকির তালিকা** (`dues`): active গ্রাহক, যার ব্যালেন্স শূন্য নয়, নামের ক্রমে। `dueAmount` ও `advanceAmount` আলাদা (একটা সময় একটাই শূন্য-বহির্ভূত)। `totalDue` = সব active গ্রাহকের ধনাত্মক ব্যালেন্সের যোগ, `totalAdvance` = ঋণাত্মক ব্যালেন্সের যোগের পরম মান — আলাদা যোগ, নেট নয় (`accounts/summary` ও dashboard-এর `customerDue`-এর সঙ্গে একই)। `aging` (`d0To7`, `d8To30`, `d30Plus`): আদায় কোনো ডেলিভারিতে বরাদ্দ হয় না, তাই FIFO হিসাব — শুরুর বাকি সবচেয়ে পুরনো ধরে, গ্রাহকের খাতা পুরনো থেকে নতুন মিলিয়ে; তিন bucket-এর যোগ সবসময় `dueAmount`।
 
 ```json
 {
