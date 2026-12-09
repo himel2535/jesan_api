@@ -260,12 +260,13 @@ export class ExpenseChangeHandler implements ChangeHandler {
     tx: Prisma.TransactionClient,
     ctx: ChangeContext,
     id: string,
-    _current: LoadedRecord,
+    current: LoadedRecord,
     values: ChangeValues,
   ) {
     if (typeof values['categoryId'] === 'string') {
       await this.requireCategory(tx, ctx, values['categoryId'], 'categoryId');
     }
+    const state = this.stateOf(current);
     await tx.expense.update({
       where: { id },
       data: {
@@ -281,6 +282,24 @@ export class ExpenseChangeHandler implements ChangeHandler {
         updatedBy: ctx.actorUserId,
       },
     });
+    // The general ledger mirrors the expense, so a correction restates its entry (the same
+    // fix as for purchases, b6f33e8): amount, day and method, so the money leaves the old
+    // cash or bank bucket and counts in the new one.
+    if ('amount' in values || 'expenseDate' in values || 'method' in values) {
+      await this.ledger.restateByReference(
+        tx,
+        ctx.businessId,
+        ctx.actorUserId,
+        { referenceType: 'expense', referenceId: id },
+        {
+          type: 'expense',
+          direction: 'out',
+          amount: typeof values['amount'] === 'string' ? toDecimal(values['amount']) : state.amount,
+          method: String(values['method'] ?? current.values['method']),
+          entryDate: String(values['expenseDate'] ?? current.values['expenseDate']),
+        },
+      );
+    }
   }
 
   async applyVoid(

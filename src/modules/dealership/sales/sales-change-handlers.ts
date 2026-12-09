@@ -1207,6 +1207,25 @@ export class CollectionChangeHandler implements ChangeHandler {
         reason: ctx.reason || 'Collection corrected',
       },
     });
+    // The general ledger mirrors the collection (as for a purchase, b6f33e8): without this
+    // the Accounts summary and the dashboard's cash and bank keep the old amount, day and
+    // method while the cash book and the collections report (which read the collection
+    // itself) show the new ones. A new method moves the money to the other bucket.
+    if ('amount' in values || 'collectionDate' in values || 'method' in values) {
+      await this.ledger.restateByReference(
+        tx,
+        ctx.businessId,
+        ctx.actorUserId,
+        { referenceType: 'collection', referenceId: id },
+        {
+          type: 'collection',
+          direction: 'in',
+          amount,
+          method: String(values['method'] ?? current.values['method']),
+          entryDate: String(values['collectionDate'] ?? current.values['collectionDate']),
+        },
+      );
+    }
   }
 
   async applyVoid(

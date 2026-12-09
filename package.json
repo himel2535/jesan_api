@@ -34,7 +34,8 @@
     "db:seed:perf": "node prisma/seed-perf.mjs",
     "db:seed:perf:sales": "node prisma/seed-perf-sales.mjs",
     "db:seed:perf:expenses": "node prisma/seed-perf-expenses.mjs",
-    "inventory:fifo-backfill": "npm run build && node dist/modules/dealership/stock/fifo-backfill.js"
+    "inventory:fifo-backfill": "npm run build && node dist/modules/dealership/stock/fifo-backfill.js",
+    "ledger:backfill": "npm run build && node dist/modules/dealership/accounts/ledger-backfill.js"
   },
   "dependencies": {
     "@nestjs/common": "12.5.0",

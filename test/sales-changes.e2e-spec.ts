@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { todayIn } from '../src/core/common/business-time';
+import { addDays, todayIn } from '../src/core/common/business-time';
 import { hasDatabase } from './database';
 import {
   TestApp,
@@ -452,6 +452,14 @@ describe.skipIf(!hasDatabase)('voiding and correcting orders, deliveries and col
         currentBalance: '5500.00',
         collectedAmount: '4500.00',
       });
+      // The approved request also restated the ledger entry, method included.
+      const ledgerRows = await t.prisma.forBusiness(shop.id).businessLedgerEntry.findMany({
+        where: { referenceType: 'collection', referenceId: created.id, status: 'active' },
+        select: { amount: true, method: true },
+      });
+      expect(ledgerRows.map((row) => [row.amount.toFixed(2), row.method])).toEqual([
+        ['4500.00', 'bkash'],
+      ]);
       const detail = await get(
         t.server,
         path(`collections/${created.id}`),
@@ -469,6 +477,62 @@ describe.skipIf(!hasDatabase)('voiding and correcting orders, deliveries and col
         },
       ).expect(400);
       expect(unknown.body).toMatchObject({ code: 'COLLECTION_METHOD_UNKNOWN', field: 'method' });
+    });
+
+    it('a correction restates the ledger entry: Accounts, the dashboard and the cash book follow', async () => {
+      const { customerId } = await setup('1', '0');
+      const lastMonth = addDays(`${TODAY.slice(0, 7)}-01`, -3);
+      const lifetime = `from=2020-01-01&to=${TODAY}`;
+      const read = async () => {
+        const [summary, buckets, book, report] = await Promise.all([
+          get(t.server, path(`accounts/summary?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`dashboard/cashbook?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`cash-book?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`reports/collections?${lifetime}`), who('owner')).expect(200),
+        ]);
+        const b = buckets.body as { cash: { in: string }; bank: { in: string } };
+        return {
+          accountsIn: Number((summary.body as { totalIn: string }).totalIn),
+          cashIn: Number(b.cash.in),
+          bankIn: Number(b.bank.in),
+          bookIn: Number((book.body as { totals: { in: string } }).totals.in),
+          reportTotal: Number((report.body as { totalAmount: string }).totalAmount),
+        };
+      };
+      const created = (
+        await post('accountant', 'collections', {
+          customerId,
+          method: 'cash',
+          amount: '3000',
+        }).expect(201)
+      ).body as { id: string };
+      const before = await read();
+
+      await send(t.server, 'patch', path(`collections/${created.id}`), who('ownerRole'), {
+        amount: '3500',
+        method: 'bank',
+        collectionDate: lastMonth,
+        reason: 'Paid by bank last month, 3500',
+      }).expect(200);
+
+      const entries = await t.prisma.forBusiness(shop.id).businessLedgerEntry.findMany({
+        where: { referenceType: 'collection', referenceId: created.id },
+        select: { amount: true, method: true, entryDate: true, status: true },
+      });
+      // One row, restated in place: never a second entry for the same collection.
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.amount.toFixed(2)).toBe('3500.00');
+      expect(entries[0]?.method).toBe('bank');
+      expect(entries[0]?.entryDate.toISOString().slice(0, 10)).toBe(lastMonth);
+
+      const after = await read();
+      expect(after.accountsIn - before.accountsIn).toBe(500);
+      // The 3000 left the cash bucket; 3500 joined the bank bucket.
+      expect(after.cashIn - before.cashIn).toBe(-3000);
+      expect(after.bankIn - before.bankIn).toBe(3500);
+      expect(after.bookIn - before.bookIn).toBe(500);
+      expect(after.reportTotal - before.reportTotal).toBe(500);
+      expect(await customer(customerId)).toMatchObject({ collectedAmount: '3500.00' });
     });
   });
 });

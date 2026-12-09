@@ -62,24 +62,3 @@ export class CreateLedgerEntryDto {
   @MaxLength(500)
   note?: string;
 }
-
-export class CreateSupplierPaymentDto {
-  @IsString()
-  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
-  amount!: string;
-
-  @IsString()
-  @MaxLength(16)
-  method!: string;
-
-  /** Defaults to today in the business's time zone; at most 7 days back. */
-  @IsOptional()
-  @Matches(DATE_PATTERN, { message: `paymentDate ${DATE_MESSAGE}` })
-  paymentDate?: string;
-
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(500)
-  note?: string;
-}

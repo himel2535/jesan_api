@@ -61,6 +61,7 @@ import { InventoryCostingService } from './stock/inventory-costing.service';
 import { BatchesController } from './stock/batches.controller';
 import { BatchesService } from './stock/batches.service';
 import { FifoBackfillService } from './stock/fifo-backfill.service';
+import { LedgerBackfillService } from './accounts/ledger-backfill.service';
 import { StockController } from './stock/stock.controller';
 import { StockService } from './stock/stock.service';
 import { CollectionsService } from './sales/collections.service';
@@ -123,6 +124,7 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     StockService,
     BatchesService,
     FifoBackfillService,
+    LedgerBackfillService,
     ProductStockChangeHandler,
     CustomerAccounts,
     OrdersService,

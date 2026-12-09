@@ -8,6 +8,7 @@ import { DealershipContext } from '../master-data/master-data.context';
 import { fiscalOf, fiscalRange, periodOfFiscal } from '../fiscal-period';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { quantityString } from '../stock/stock-ledger';
+import { type DueSplit, duesAt } from './report-helpers';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -69,59 +70,44 @@ export class FiscalYearReportService {
     const from = `${String(fiscalYear)}-07-01`;
     const to = `${String(fiscalYear + 1)}-06-30`;
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
-    const afterYear = { gt: toDbDate(to) };
     const db = this.prisma.forBusiness(access.businessId);
 
-    const [
-      collections,
-      deliveries,
-      purchases,
-      expenses,
-      commissions,
-      openingRows,
-      latest,
-      customers,
-      deliveredAfter,
-      collectedAfter,
-    ] = await Promise.all([
-      db.collection.groupBy({
-        by: ['collectionDate'],
-        where: { status: 'active', collectionDate: range },
-        _sum: { amount: true },
-      }),
-      db.delivery.groupBy({
-        by: ['deliveryDate'],
-        where: { status: 'active', deliveryDate: range },
-        _sum: { totalAmount: true, totalQuantity: true },
-      }),
-      db.purchase.groupBy({
-        by: ['purchaseDate'],
-        where: { status: 'active', purchaseDate: range },
-        _sum: { totalAmount: true, totalQuantity: true },
-      }),
-      db.expense.groupBy({
-        by: ['expenseDate'],
-        where: { status: 'active', expenseDate: range },
-        _sum: { amount: true },
-      }),
-      db.businessLedgerEntry.groupBy({
-        by: ['entryDate'],
-        where: { status: 'active', type: 'commission_receipt', direction: 'in', entryDate: range },
-        _sum: { amount: true },
-      }),
-      // One extra month back, so the first month can be checked against the one before it.
-      this.openingBalances.rowsBetween(access.businessId, previousPeriod(bounds.from), bounds.to),
-      this.openingBalances.latestRow(access.businessId),
-      db.customer.aggregate({ _sum: { currentBalance: true } }),
-      db.delivery.aggregate({
-        where: { status: 'active', deliveryDate: afterYear },
-        _sum: { totalAmount: true },
-      }),
-      db.collection.aggregate({
-        where: { status: 'active', collectionDate: afterYear },
-        _sum: { amount: true },
-      }),
-    ]);
+    const [collections, deliveries, purchases, expenses, commissions, openingRows, latest] =
+      await Promise.all([
+        db.collection.groupBy({
+          by: ['collectionDate'],
+          where: { status: 'active', collectionDate: range },
+          _sum: { amount: true },
+        }),
+        db.delivery.groupBy({
+          by: ['deliveryDate'],
+          where: { status: 'active', deliveryDate: range },
+          _sum: { totalAmount: true, totalQuantity: true },
+        }),
+        db.purchase.groupBy({
+          by: ['purchaseDate'],
+          where: { status: 'active', purchaseDate: range },
+          _sum: { totalAmount: true, totalQuantity: true },
+        }),
+        db.expense.groupBy({
+          by: ['expenseDate'],
+          where: { status: 'active', expenseDate: range },
+          _sum: { amount: true },
+        }),
+        db.businessLedgerEntry.groupBy({
+          by: ['entryDate'],
+          where: {
+            status: 'active',
+            type: 'commission_receipt',
+            direction: 'in',
+            entryDate: range,
+          },
+          _sum: { amount: true },
+        }),
+        // One extra month back, so the first month can be checked against the one before it.
+        this.openingBalances.rowsBetween(access.businessId, previousPeriod(bounds.from), bounds.to),
+        this.openingBalances.latestRow(access.businessId),
+      ]);
 
     const months = new Map<number, Month>();
     for (let index = 0; index < 12; index += 1) {
@@ -187,17 +173,6 @@ export class FiscalYearReportService {
       month.commissionAmount = month.commissionAmount.add(row.commissionAmount);
     }
 
-    // What customers owe now, minus what happened to it after each month's end.
-    const owedNow = customers._sum.currentBalance ?? ZERO;
-    let afterNet = (deliveredAfter._sum.totalAmount ?? ZERO).sub(
-      collectedAfter._sum.amount ?? ZERO,
-    );
-    const softwareDue = new Map<number, Prisma.Decimal>();
-    for (const month of [...months.values()].reverse()) {
-      softwareDue.set(month.period, owedNow.sub(afterNet));
-      afterNet = afterNet.add(month.liveSales).sub(month.liveCollection);
-    }
-
     const sourceOf = (month: Month): 'opening' | 'live' | 'missing' | 'future' => {
       if (month.hasOpening) return 'opening';
       if (month.period > currentPeriod) return 'future';
@@ -205,23 +180,42 @@ export class FiscalYearReportService {
       return 'live';
     };
 
+    // Each live month's end: every customer's own balance then, due and advance summed apart, so
+    // one customer's advance never hides another's due.
+    const liveMonths = [...months.values()].filter((month) => sourceOf(month) === 'live');
+    const splits = await duesAt(
+      db,
+      liveMonths.map((month) => lastDayOf(month.period)),
+    );
+    const softwareDue = new Map(
+      liveMonths.map((month, index) => [
+        month.period,
+        splits[index] ?? { due: ZERO, advance: ZERO },
+      ]),
+    );
+
     const previous = typedBefore.get(previousPeriod(bounds.from));
     let previousDue: Prisma.Decimal | null = previous ? previous.dueAmount : null;
-    const dues: (Prisma.Decimal | null)[] = [];
+    const dues: ({ due: Prisma.Decimal; advance: Prisma.Decimal | null } | null)[] = [];
     const items = [...months.values()].map((month) => {
       const source = sourceOf(month);
-      const dueAtEnd =
+      // A typed month has only the owner's due; a live month has both, summed apart.
+      const split: DueSplit | null =
         source === 'opening'
-          ? month.typedDue
+          ? month.typedDue && { due: month.typedDue, advance: ZERO }
           : source === 'live'
             ? (softwareDue.get(month.period) ?? null)
             : null;
+      const dueAtEnd = split ? split.due : null;
+      const advanceAtEnd = split && source === 'live' ? split.advance : null;
+      // The month's own arithmetic works on what customers owe less what they paid ahead.
+      const netAtEnd = split ? split.due.sub(split.advance) : null;
       const dueCheck =
-        previousDue !== null && dueAtEnd !== null
-          ? previousDue.add(month.salesAmount).sub(month.collectionAmount).sub(dueAtEnd)
+        previousDue !== null && netAtEnd !== null
+          ? previousDue.add(month.salesAmount).sub(month.collectionAmount).sub(netAtEnd)
           : null;
-      previousDue = dueAtEnd;
-      dues.push(dueAtEnd);
+      previousDue = netAtEnd;
+      dues.push(split ? { due: split.due, advance: advanceAtEnd } : null);
       return {
         period: month.period,
         ...fiscalOf(month.period),
@@ -234,6 +228,7 @@ export class FiscalYearReportService {
         expenseAmount: moneyString(month.expenseAmount),
         commissionAmount: moneyString(month.commissionAmount),
         dueAtEnd: dueAtEnd === null ? null : moneyString(dueAtEnd),
+        advanceAtEnd: advanceAtEnd === null ? null : moneyString(advanceAtEnd),
         dueCheck: dueCheck === null ? null : moneyString(dueCheck),
       };
     });
@@ -249,7 +244,8 @@ export class FiscalYearReportService {
       collectionAmount: moneyString(sum((m) => m.collectionAmount)),
       expenseAmount: moneyString(sum((m) => m.expenseAmount)),
       commissionAmount: moneyString(sum((m) => m.commissionAmount)),
-      dueAtEnd: lastDue === null ? null : moneyString(lastDue),
+      dueAtEnd: lastDue === null ? null : moneyString(lastDue.due),
+      advanceAtEnd: lastDue?.advance ? moneyString(lastDue.advance) : null,
     };
 
     return {
@@ -271,25 +267,15 @@ export class FiscalYearReportService {
     latest: { period: number; dueAmount: Prisma.Decimal },
   ) {
     const db = this.prisma.forBusiness(access.businessId);
-    const after = { gt: toDbDate(lastDayOf(latest.period)) };
-    const [customers, delivered, collected] = await Promise.all([
-      db.customer.aggregate({ _sum: { currentBalance: true } }),
-      db.delivery.aggregate({
-        where: { status: 'active', deliveryDate: after },
-        _sum: { totalAmount: true },
-      }),
-      db.collection.aggregate({
-        where: { status: 'active', collectionDate: after },
-        _sum: { amount: true },
-      }),
-    ]);
-    const software = (customers._sum.currentBalance ?? ZERO)
-      .sub(delivered._sum.totalAmount ?? ZERO)
-      .add(collected._sum.amount ?? ZERO);
+    // The owner typed what customers owed; the software's figure is the same thing, each
+    // customer's own due summed, with their advance beside it rather than taken off it.
+    const [split] = await duesAt(db, [lastDayOf(latest.period)]);
+    const software = split?.due ?? ZERO;
     return {
       ...fiscalOf(latest.period),
       typedDue: moneyString(latest.dueAmount),
       softwareDue: moneyString(software),
+      softwareAdvance: moneyString(split?.advance ?? ZERO),
       difference: moneyString(latest.dueAmount.sub(software)),
     };
   }
