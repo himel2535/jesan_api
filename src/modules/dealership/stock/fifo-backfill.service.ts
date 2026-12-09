@@ -191,13 +191,17 @@ export class FifoBackfillService {
     const db = this.prisma.forBusiness(businessId);
     const run = await db.inventoryBackfillRun.findUniqueOrThrow({ where: { id: runId } });
     if (run.status !== 'committed') throw new Error(`Run ${runId} is ${run.status}, not committed`);
+    // A run from before this field existed stored `filledLines` as bare ids: such a line was
+    // always the pre-FIFO "never costed" case (costSource null, uncosted 0), the only shape the
+    // tool wrote before it could also reconcile a live delivery's own legacy allocation.
+    type FilledLine = string | { id: string; costSource: string | null; uncostedQuantity: string };
     const summary =
       (
         run.summary as {
           products?: {
             productId: string;
             poolsBefore: Record<string, string>;
-            filledLines: string[];
+            filledLines: FilledLine[];
           }[];
         }
       ).products ?? [];
@@ -244,10 +248,16 @@ export class FifoBackfillService {
       await tx.inventoryBatchEvent.deleteMany({ where: { backfillRunId: runId } });
       await tx.inventoryBatch.deleteMany({ where: { backfillRunId: runId } });
       for (const entry of summary) {
-        if (entry.filledLines.length > 0) {
-          await tx.deliveryItem.updateMany({
-            where: { id: { in: entry.filledLines } },
-            data: { unitCost: null, costAmount: null, uncostedQuantity: 0, costSource: null },
+        for (const filled of entry.filledLines) {
+          const isLegacyShape = typeof filled === 'string';
+          await tx.deliveryItem.update({
+            where: { id: isLegacyShape ? filled : filled.id },
+            data: {
+              unitCost: null,
+              costAmount: null,
+              uncostedQuantity: isLegacyShape ? 0 : new Prisma.Decimal(filled.uncostedQuantity),
+              costSource: isLegacyShape ? null : filled.costSource,
+            },
           });
         }
         await tx.product.update({
@@ -533,6 +543,7 @@ export class FifoBackfillService {
         status: true,
         costAmount: true,
         costSource: true,
+        uncostedQuantity: true,
       },
     });
     // Lines a live delivery already allocated before this product had any batches (a "legacy"
@@ -546,7 +557,11 @@ export class FifoBackfillService {
         })
       ).map((row) => row.deliveryItemId),
     );
-    const filled: string[] = [];
+    // What a filled line looked like just before: a line already live-delivered (unknown cost,
+    // `costSource: 'live'`, and its own uncosted quantity) is not the same "never costed"
+    // starting point as a true pre-FIFO moving-average line (`costSource: null`, uncosted 0) —
+    // rollback must put back whichever one it actually was.
+    const filled: { id: string; costSource: string | null; uncostedQuantity: string }[] = [];
     for (const line of lines) {
       const planned = plan.lines.find((entry) => entry.deliveryItemId === line.id);
       if (!planned) continue;
@@ -594,7 +609,11 @@ export class FifoBackfillService {
             costSource: 'backfill',
           },
         });
-        filled.push(line.id);
+        filled.push({
+          id: line.id,
+          costSource: line.costSource,
+          uncostedQuantity: line.uncostedQuantity.toString(),
+        });
       }
     }
 
