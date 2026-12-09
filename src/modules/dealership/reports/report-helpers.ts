@@ -35,6 +35,22 @@ export async function supplierRefs(db: ScopedDb, ids: string[]): Promise<Map<str
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** A product named on a report line: `PartyRef` plus the key of its unit. */
+export interface ProductRef extends PartyRef {
+  unitKey: string;
+}
+
+/** `{id, code, nameEn, nameBn, unitKey}` of each product named, from one read. */
+export async function productRefs(db: ScopedDb, ids: string[]): Promise<Map<string, ProductRef>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await db.product.findMany({
+    where: { id: { in: unique } },
+    select: { id: true, code: true, nameEn: true, nameBn: true, unitKey: true },
+  });
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
 /** `202607` → `2026-07`. */
 export function periodLabel(period: number): string {
   const text = String(period);

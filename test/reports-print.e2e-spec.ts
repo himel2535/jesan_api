@@ -213,7 +213,7 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
   });
 
   describe('one line per record (groupBy=transaction)', () => {
-    it('lists each delivery with its number, date and customer, same totals as by date', async () => {
+    it('lists each delivery line with its number, date, customer, product and price, same totals as by date', async () => {
       const lines = await read<SalesBody>(
         `reports/sales?groupBy=transaction&from=${TODAY}&to=${TODAY}`,
       );
@@ -223,8 +223,10 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       expect(lines.items[0]).toMatchObject({
         date: TODAY,
         quantity: '20',
+        unitPrice: '600.00',
         amount: '12000.00',
         customer: { nameEn: 'Print Shop' },
+        product: { nameEn: 'Print Cement' },
       });
       expect(lines.items[0]?.code).toBeTruthy();
       expect(lines.items[0]?.label).toBe(lines.items[0]?.code);
@@ -276,7 +278,15 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       const range = `from=${TODAY}&to=${TODAY}`;
       const lines = await read<PurchasesBody>(`reports/purchases?groupBy=transaction&${range}`);
       expect(lines.items).toHaveLength(2);
-      expect(lines.items[0]).toMatchObject({ quantity: '200', amount: '100000.00', date: TODAY });
+      // One line per product of each purchase, with that line's own price.
+      expect(lines.items[0]).toMatchObject({
+        quantity: '200',
+        unitPrice: '500.00',
+        amount: '100000.00',
+        date: TODAY,
+        product: { nameEn: 'Print Cement', unitKey: expect.any(String) as string },
+      });
+      expect(lines.items[1]).toMatchObject({ quantity: '100', unitPrice: '510.00' });
       expect(lines.items[0]?.['supplier']).toBeTruthy();
       expect(lines).toMatchObject({
         totalCount: 2,
@@ -298,7 +308,8 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       );
       expect(body.totalQuantity).toBe('300');
       expect('totalAmount' in body).toBe(false);
-      expect(body.items.every((row) => !('amount' in row))).toBe(true);
+      expect(body.items.every((row) => !('amount' in row) && !('unitPrice' in row))).toBe(true);
+      expect(body.items[0]?.['product']).toMatchObject({ nameEn: 'Print Cement' });
       const manager = await read<PurchasesBody>(
         `reports/purchases?from=${TODAY}&to=${TODAY}`,
         'manager',
@@ -442,6 +453,15 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       );
       expect(longer.detail).toBe('month');
       expect(longer.rows?.at(-1)).toMatchObject({ key: TODAY.slice(0, 7) });
+    });
+
+    it('starts a lifetime window at the first month with anything in it', async () => {
+      const lifetime = await read<CombinedBody>(`reports/combined?from=2000-01-01&to=${TODAY}`);
+      expect(lifetime.detail).toBe('month');
+      // The typed July 2019 is the first activity: no empty months from 2000 before it.
+      expect(lifetime.rows?.[0]).toMatchObject({ key: '2019-07', salesAmount: '2000.00' });
+      expect(lifetime.rows?.at(-1)).toMatchObject({ key: TODAY.slice(0, 7) });
+      expect(lifetime.totals['salesAmount']).toBe('14000.00');
     });
 
     it('a fiscal year has twelve month rows, the typed month in its own row only', async () => {

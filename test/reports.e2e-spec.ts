@@ -356,6 +356,51 @@ describe.skipIf(!hasDatabase)('reports', () => {
       ).body as SalesReportBody;
       const amountRowA = byAmount.items.find((row) => row.label.includes('Mixed Unit Buyer'));
       expect(amountRowA?.amount).toBe('80000.00'); // 50×600 + 5×10000, tons included
+
+      // groupBy=transaction: one line per product of each delivery, with its own price.
+      const lines = (
+        await get(
+          t.server,
+          unitsPath(`reports/sales?groupBy=transaction&from=${TODAY}&to=${TODAY}`),
+          who('owner'),
+        ).expect(200)
+      ).body as Omit<SalesReportBody, 'items'> & {
+        items: {
+          quantity: string;
+          amount: string;
+          product?: { nameEn: string };
+          unitPrice?: string;
+          code?: string;
+        }[];
+      };
+      expect(lines.total).toBe(3);
+      expect(
+        lines.items.map((row) => [row.product?.nameEn, row.quantity, row.unitPrice, row.amount]),
+      ).toEqual([
+        ['Cement Bag', '50', '600.00', '30000.00'],
+        ['Bulk Cement', '5', '10000.00', '50000.00'],
+        ['Cement Bag', '80', '600.00', '48000.00'],
+      ]);
+      expect(lines.items[0]?.code).toBe(lines.items[1]?.code);
+      expect(lines.totalAmount).toBe('128000.00');
+
+      const bought = (
+        await get(
+          t.server,
+          unitsPath(`reports/purchases?groupBy=transaction&from=${TODAY}&to=${TODAY}`),
+          who('owner'),
+        ).expect(200)
+      ).body as {
+        total: number;
+        totalCount: number;
+        items: { product?: { nameEn: string }; unitPrice?: string; amount?: string }[];
+      };
+      expect(bought.total).toBe(2);
+      expect(bought.totalCount).toBe(1);
+      expect(bought.items.map((row) => [row.product?.nameEn, row.unitPrice, row.amount])).toEqual([
+        ['Cement Bag', '500.00', '250000.00'],
+        ['Bulk Cement', '9000.00', '450000.00'],
+      ]);
     });
   });
 
@@ -395,6 +440,41 @@ describe.skipIf(!hasDatabase)('reports', () => {
       Number(buckets?.d8To30 ?? '0') +
       Number(buckets?.d30Plus ?? '0');
     expect(total).toBeCloseTo(9000, 2);
+  });
+
+  it('dues report totals due and advance apart, never netted', async () => {
+    // A customer who paid ahead: 3000 collected against nothing delivered.
+    const ahead = (
+      (
+        await send(t.server, 'post', path('customers'), who('owner'), {
+          nameEn: 'Advance Shop',
+          phone: newPhone(),
+        }).expect(201)
+      ).body as { id: string }
+    ).id;
+    await post('owner', 'collections', {
+      customerId: ahead,
+      method: 'cash',
+      amount: '3000',
+    }).expect(201);
+    const body = (await get(t.server, path('reports/dues?all=true'), who('owner')).expect(200))
+      .body as DuesReportBody;
+    expect(body.items.find((item) => item.id === ahead)).toMatchObject({
+      dueAmount: '0.00',
+      advanceAmount: '3000.00',
+    });
+    // The totals are the sums of the columns (every row is on this one page).
+    const sum = (pick: (row: DuesReportBody['items'][number]) => string) =>
+      body.items.reduce((total, row) => total + Math.round(Number(pick(row)) * 100), 0);
+    expect(Math.round(Number(body.totalDue) * 100)).toBe(sum((row) => row.dueAmount));
+    expect(Math.round(Number(body.totalAdvance) * 100)).toBe(sum((row) => row.advanceAmount));
+    expect(Number(body.totalDue)).toBeGreaterThanOrEqual(9000);
+    expect(Number(body.totalAdvance)).toBeGreaterThanOrEqual(3000);
+
+    // Accounts says the same.
+    const accounts = (await get(t.server, path('accounts/summary'), who('owner')).expect(200))
+      .body as { totalDue: string; totalAdvance: string };
+    expect(accounts).toMatchObject({ totalDue: body.totalDue, totalAdvance: body.totalAdvance });
   });
 
   it('stock report lists current stock, and stock-movements summarizes by kind', async () => {

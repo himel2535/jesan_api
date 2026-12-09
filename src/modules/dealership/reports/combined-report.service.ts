@@ -55,6 +55,17 @@ const emptyBucket = (): Bucket => ({
 });
 
 /** How much detail a window gets: every record, one row a day, or one row a month. */
+/**
+ * Removes the months before the first one with any record (or typed Opening Balance month); the
+ * last month always stays, so a window with nothing in it still has one row.
+ */
+export function dropLeadingEmpty<T>(rows: Map<string, T>, touched: Set<string>): void {
+  const keys = [...rows.keys()];
+  const first = keys.findIndex((key) => touched.has(key));
+  const keep = first === -1 ? keys.length - 1 : first;
+  for (const key of keys.slice(0, keep)) rows.delete(key);
+}
+
 export function combinedDetail(from: string, to: string): Detail {
   const days = daysBetween(from, to) + 1;
   if (days <= COMBINED_TRANSACTION_DAYS) return 'transaction';
@@ -179,17 +190,24 @@ export class CombinedReportService {
     ]);
 
     // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps. A
-    // short window (`transaction`) has its day rows too, for the trend line.
+    // short window (`transaction`) has its day rows too, for the trend line. Months before the
+    // first one with anything in it are dropped at the end, so a lifetime window ("All time", from
+    // 2000-01-01) starts where the business does instead of with years of empty months.
     const keys = detail === 'month' ? periodsBetween(from, to).map(periodLabel) : daysOf(from, to);
     const rows = new Map(keys.map((key) => [key, emptyBucket()]));
+    const touched = new Set<string>();
     const total = emptyBucket();
     const keyOf = (date: Date) =>
       detail === 'month' ? periodLabel(periodOfDb(date)) : fromDbDate(date);
     const add = (date: Date | null, apply: (bucket: Bucket) => void) => {
       apply(total);
       if (date === null) return;
-      const bucket = rows.get(keyOf(date));
-      if (bucket) apply(bucket);
+      const key = keyOf(date);
+      const bucket = rows.get(key);
+      if (bucket) {
+        apply(bucket);
+        touched.add(key);
+      }
     };
 
     for (const row of deliveries) {
@@ -234,9 +252,13 @@ export class CombinedReportService {
       apply(total);
       if (detail === 'month') {
         const bucket = rows.get(periodLabel(row.period));
-        if (bucket) apply(bucket);
+        if (bucket) {
+          apply(bucket);
+          touched.add(periodLabel(row.period));
+        }
       }
     }
+    if (detail === 'month') dropLeadingEmpty(rows, touched);
 
     const categories = await db.expenseCategory.findMany({
       where: { id: { in: expenseCategories.map((row) => row.categoryId) } },

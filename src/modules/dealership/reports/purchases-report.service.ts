@@ -13,7 +13,7 @@ import { resolveDateRange } from '../business-dates';
 import { DealershipContext } from '../master-data/master-data.context';
 import { quantityString } from '../stock/stock-ledger';
 import { PurchasesReportQueryDto } from './dto/requests';
-import { periodLabel, periodOfDb, supplierRefs, ZERO } from './report-helpers';
+import { periodLabel, periodOfDb, productRefs, supplierRefs, ZERO } from './report-helpers';
 import { pageInfo, rowWindow, sliceWindow } from './report-window';
 
 interface Sums {
@@ -23,7 +23,7 @@ interface Sums {
 }
 
 /**
- * What was bought in a window: per purchase (`transaction`), per day, per month, per supplier or
+ * What was bought in a window: per purchase line (`transaction`), per day, per month, per supplier or
  * per product, over active purchases only. Bags bought need `purchase.view` (the route asks for
  * it); every amount is the purchase price, so it is dropped on the server without
  * `product.cost.view`. For the same reason the supplier and product groups are ordered by bags,
@@ -82,35 +82,57 @@ export class PurchasesReportService {
     });
 
     if (query.groupBy === 'transaction') {
-      const rows = await db.purchase.findMany({
-        where,
-        orderBy: [{ purchaseDate: 'asc' }, { code: 'asc' }],
-        ...rowWindow(query),
-        select: {
-          id: true,
-          code: true,
-          purchaseDate: true,
-          supplierId: true,
-          totalQuantity: true,
-          totalAmount: true,
-        },
-      });
+      // One line per product of each purchase, with that line's own price. A line carries its
+      // purchase's date and status (as the by-product view reads them).
+      const lineWhere = { status: 'active', purchaseDate: range } as const;
+      const [lines, lineCount] = await Promise.all([
+        db.purchaseItem.findMany({
+          where: lineWhere,
+          orderBy: [{ purchaseDate: 'asc' }, { purchase: { code: 'asc' } }, { id: 'asc' }],
+          ...rowWindow(query),
+          select: {
+            id: true,
+            purchaseId: true,
+            productId: true,
+            quantity: true,
+            unitPrice: true,
+            lineTotal: true,
+          },
+        }),
+        db.purchaseItem.count({ where: lineWhere }),
+      ]);
+      const [purchases, productOf] = await Promise.all([
+        db.purchase.findMany({
+          where: { id: { in: [...new Set(lines.map((line) => line.purchaseId))] } },
+          select: { id: true, code: true, purchaseDate: true, supplierId: true },
+        }),
+        productRefs(
+          db,
+          lines.map((line) => line.productId),
+        ),
+      ]);
+      const purchaseOf = new Map(purchases.map((row) => [row.id, row]));
       const supplierOf = await supplierRefs(
         db,
-        rows.map((row) => row.supplierId),
+        purchases.map((row) => row.supplierId),
       );
       return answer(
-        rows.map((row) => ({
-          key: row.id,
-          label: row.code,
-          count: 1,
-          quantity: quantityString(row.totalQuantity),
-          amount: moneyString(row.totalAmount),
-          code: row.code,
-          date: fromDbDate(row.purchaseDate),
-          supplier: supplierOf.get(row.supplierId) ?? null,
-        })),
-        live._count,
+        lines.map((line) => {
+          const purchase = purchaseOf.get(line.purchaseId);
+          return {
+            key: line.id,
+            label: purchase?.code ?? '',
+            count: 1,
+            quantity: quantityString(line.quantity),
+            unitPrice: moneyString(line.unitPrice),
+            amount: moneyString(line.lineTotal),
+            code: purchase?.code ?? '',
+            date: purchase ? fromDbDate(purchase.purchaseDate) : '',
+            supplier: (purchase && supplierOf.get(purchase.supplierId)) ?? null,
+            product: productOf.get(line.productId) ?? null,
+          };
+        }),
+        lineCount,
       );
     }
 
