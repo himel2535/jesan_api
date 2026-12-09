@@ -298,10 +298,22 @@ class CombinedKeyAmount {
   @Expose() amount!: string;
 }
 
+/** What the whole difference between net profit and net cash flow is made of. */
+class CombinedProfitBridge {
+  @Expose() creditSales!: string;
+  @Expose() stockBuildUp!: string;
+  @Expose() manualNet!: string;
+}
+
 class CombinedProfit {
+  @Expose() sales!: string;
   @Expose() cogs!: string;
   @Expose() grossProfit!: string;
+  @Expose() expenses!: string;
+  @Expose() commission!: string;
   @Expose() netProfit!: string;
+  @Expose() cashFlowNet!: string;
+  @Expose() @Type(() => CombinedProfitBridge) bridge!: CombinedProfitBridge;
   @Expose() costComplete!: boolean;
 }
 
