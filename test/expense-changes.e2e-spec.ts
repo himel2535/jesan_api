@@ -124,7 +124,7 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
       const created = await expense();
       const fixed = (
         await send(t.server, 'patch', path(`expenses/${created.id}`), who('owner'), {
-          amount: '5500.25',
+          amount: '5500',
           method: 'bank',
           categoryId: rent,
           note: 'Rent, not salary',
@@ -134,7 +134,7 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
         }).expect(200)
       ).body as ExpenseBody;
       expect(fixed).toMatchObject({
-        amount: '5500.25',
+        amount: '5500.00',
         method: 'bank',
         note: 'Rent, not salary',
         proofNote: 'Receipt 88',

@@ -284,7 +284,7 @@ export class SalesOrderChangeHandler implements ChangeHandler {
           if (typeof value !== 'string' || !MONEY_PATTERN.test(value)) {
             throw badRequest(
               'UNIT_PRICE_INVALID',
-              'unitPrice must be an amount like "570.50" (as a string)',
+              'unitPrice must be a whole Taka amount like "570" (as a string)',
               field,
             );
           }

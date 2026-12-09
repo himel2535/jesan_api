@@ -14,7 +14,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { MONEY_PATTERN } from '../../../../core/common/money';
+import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -25,7 +25,6 @@ export const SIGNED_QUANTITY_PATTERN = /^-?\d{1,11}(\.\d{1,3})?$/;
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_PURCHASE_LINES = 50;
 
-const MONEY_MESSAGE = 'must be an amount like "570" or "570.50" (as a string)';
 const QUANTITY_MESSAGE = 'must be a quantity like "50" (as a string)';
 const DATE_MESSAGE = 'must be a date like "2026-11-18"';
 

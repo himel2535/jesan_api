@@ -460,7 +460,7 @@ describe.skipIf(!hasDatabase)('voiding and correcting purchases', () => {
       const pcc = await newProduct();
       const purchase = await buy([
         { productId: opc, quantity: '500', unitPrice: '570' },
-        { productId: pcc, quantity: '200', unitPrice: '545.50' },
+        { productId: pcc, quantity: '200', unitPrice: '545' },
       ]);
       const created = await requestChange('manager', {
         entityType: 'purchase',
@@ -474,8 +474,8 @@ describe.skipIf(!hasDatabase)('voiding and correcting purchases', () => {
         expect.objectContaining({ key: `stock.${opc}`, before: '500', after: '490', delta: '-10' }),
       ]);
       expect(impact.find((line) => line.key === 'purchase.totalAmount')).toMatchObject({
-        before: '394100.00',
-        after: '388400.00',
+        before: '394000.00',
+        after: '388300.00',
       });
       await decide('owner', (created.body as RequestBody).id, 'approve').expect(200);
       expect((await product(opc)).stock).toBe('490');

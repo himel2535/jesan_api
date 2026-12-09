@@ -78,9 +78,12 @@ const detailSelect = {
 type ListRow = Prisma.PurchaseGetPayload<{ select: typeof listSelect }>;
 type DetailRow = Prisma.PurchaseGetPayload<{ select: typeof detailSelect }>;
 
-/** Line total: quantity × unit price, rounded half up to 2 places (same as the CHECK). */
+/**
+ * Line total: quantity × unit price, rounded half up to whole Taka (owner, 2026-12-08).
+ * The CHECK also accepts the older 2-place rounding, so earlier lines stay valid.
+ */
 export function lineTotalOf(quantity: Prisma.Decimal, unitPrice: Prisma.Decimal): Prisma.Decimal {
-  return quantity.mul(unitPrice).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  return quantity.mul(unitPrice).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 /** Does the quantity fit the unit (whole bags, or up to `decimals` places)? */

@@ -38,7 +38,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 | প্রমাণীকরণ | সব route ডিফল্টে লগইন লাগে; শুধু health ও `login`/`refresh`/`logout` খোলা |
 | ব্যবসার route | `/b/:businessSlug/...`, যেমন `/b/akij-cement/users` |
 | তালিকা | প্রতি পাতায় ১০টা, `?page=1` থেকে শুরু; উত্তর `{ items, page, pageSize, total }` |
-| টাকা | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং (`"570"` বা `"570.50"`), সংখ্যা নয় |
+| টাকা | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং, সংখ্যা নয়। পাঠানো টাকা **পূর্ণ টাকা** (`"570"`, বা `"570.00"`); পয়সা (`"570.50"`) 400 `VALIDATION_FAILED` (মালিক, ২০২৬-১২-০৮)। আগের রেকর্ডে পয়সা থাকলে তা যেমন আছে তেমনই আসে |
 
 - request body-তে অঘোষিত কোনো ফিল্ড পাঠালে 400 (`property x should not exist`)।
 - টাকা কখনো JavaScript-এর `number` হিসেবে হিসাব করবেন না (দশমিকের ভুল হয়); দেখানোর জন্য স্ট্রিংটাই ফরম্যাট করুন।
@@ -864,7 +864,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 → 201 (`"code": "C-00006"`, `"phone": "+8801000000099"`)। বাকি ও সীমাসহ (`customer.due.view` লাগে):
 
 ```json
-{ "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500.50", "creditLimit": "50000" }
+{ "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500", "creditLimit": "50000" }
 ```
 
 `PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address`, `area` (`customer.manage`; `null` বা `""` দিলে খালি); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
@@ -913,7 +913,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 - **তারিখ** `YYYY-MM-DD`, ব্যবসার নিজের সময়-অঞ্চলে (ডিফল্ট Asia/Dhaka): রাত ১২টার পরে Dhaka-তে নতুন দিন, সার্ভারের ঘড়ি যা-ই বলুক।
 - **পরিমাণ** স্ট্রিং, দশমিকের শূন্য বাদ দিয়ে: `"500"`, `"12.5"`। বস্তা পূর্ণসংখ্যা। কত দশমিক চলে তা পণ্যের একক ঠিক করে (`GET product-units`-এর `decimals`)।
-- **টাকা** স্ট্রিং, দুই দশমিকে (`"570.00"`)। লাইন-মোট = বস্তা × দাম, দুই দশমিকে **half up** রাউন্ড (যেমন `0.005` → `0.01`)। ডাটাবেসের CHECK-ও একই নিয়মে মেলায়।
+- **টাকা** স্ট্রিং, দুই দশমিকে (`"570.00"`)। লাইন-মোট = পরিমাণ × দাম, **পূর্ণ টাকায় half up** রাউন্ড (যেমন `2.5 × 1333 = 3332.5` → `"3333.00"`, `0.005 × 1` → `"0.00"`)। ডাটাবেসের CHECK পূর্ণ টাকা অথবা (২০২৬-১২-০৯-এর আগের লাইনের জন্য) দুই দশমিকের রাউন্ড মানে। কেনা, অর্ডার ও ডেলিভারির লাইনে একই নিয়ম।
 - **কেনা-দাম** (লাইনের `unitPrice`, `lineTotal`, কেনার `totalAmount`, স্টকে `lastPurchasePrice` ও `lastPurchasedAt`) শুধু `product.cost.view` থাকলে উত্তরে আসে; না থাকলে ফিল্ডগুলো থাকেই না। বস্তার সংখ্যা সবাই দেখেন।
 - **স্টক কখনো শূন্যের নিচে নামে না।** নামাতে চাইলে 409 `STOCK_INSUFFICIENT`, সাথে `details: { productId, available, required }`।
 - কিছুই মোছা যায় না: কেনা **বাতিল** (void) হয়। স্টকের প্রতিটা বদল শুধু-যোগ-হয় খাতায় (`movements`) থাকে।
@@ -928,7 +928,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "note": "Truck 12",
   "items": [
     { "productId": "01a1efa4-085a-7532-a66e-540998a1c2b1", "quantity": "500", "unitPrice": "570" },
-    { "productId": "01a1efa4-0861-7465-81f3-11c47699ba70", "quantity": "200", "unitPrice": "545.50" }
+    { "productId": "01a1efa4-0861-7465-81f3-11c47699ba70", "quantity": "200", "unitPrice": "545" }
   ]
 }
 ```
@@ -953,7 +953,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "paymentMethod": "cash",
   "itemCount": 2,
   "totalQuantity": "700",
-  "totalAmount": "394100.00",
+  "totalAmount": "394000.00",
   "status": "active",
   "supplierReference": "AK-CHALLAN-5521",
   "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
@@ -972,8 +972,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
       "id": "01a1efa4-1f93-701a-a8a7-6e5dc92aaa59",
       "product": { "id": "01a1efa4-0861-7465-81f3-11c47699ba70", "code": "P-0003", "nameEn": "Sample PCC 50kg", "nameBn": "নমুনা পিসিসি ৫০ কেজি", "unitKey": "bag" },
       "quantity": "200",
-      "unitPrice": "545.50",
-      "lineTotal": "109100.00"
+      "unitPrice": "545.00",
+      "lineTotal": "109000.00"
     }
   ],
   "voidedAt": null,
@@ -1012,7 +1012,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
       "paymentMethod": "cash",
       "itemCount": 2,
       "totalQuantity": "700",
-      "totalAmount": "394100.00",
+      "totalAmount": "394000.00",
       "status": "active",
       "supplierReference": "AK-CHALLAN-5521",
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
@@ -1092,7 +1092,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 ```json
 [
   { "key": "stock.01a1efa4-085a-7532-a66e-540998a1c2b1", "label": "Stock P-0001", "before": "497", "after": "487", "delta": "-10", "unit": "bag" },
-  { "key": "purchase.totalAmount", "label": "Purchase total", "before": "394100.00", "after": "388400.00", "delta": "-5700.00" },
+  { "key": "purchase.totalAmount", "label": "Purchase total", "before": "394000.00", "after": "388300.00", "delta": "-5700.00" },
   { "key": "purchaseCounter.2026-11", "label": "Bags bought in 2026-11", "delta": "-10" }
 ]
 ```
@@ -2458,7 +2458,7 @@ form-এর কাঠামোর ত্রুটি (`message` আগের ম
 | সমস্যা | কখন আসে | উদাহরণ |
 |---|---|---|
 | `REQUIRED` | ঘরটা বাধ্যতামূলক কিন্তু খালি বা নেই | `NAME_EN_REQUIRED`, `REASON_REQUIRED`, `NOTE_REQUIRED` |
-| `INVALID` | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570.50"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID` |
+| `INVALID` | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID` |
 | `TOO_SHORT` | নির্দিষ্ট অক্ষরের চেয়ে ছোট | `REASON_TOO_SHORT` (৩), `NOTE_TOO_SHORT` (৩) |
 | `TOO_LONG` | নির্দিষ্ট অক্ষরের চেয়ে বড় | `NAME_EN_TOO_LONG` (১২০), `REASON_TOO_LONG` (৫০০) |
 | `TOO_SMALL` | সংখ্যা সর্বনিম্নের নিচে | `PAGE_TOO_SMALL` |

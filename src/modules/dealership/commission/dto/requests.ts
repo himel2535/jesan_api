@@ -10,7 +10,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { MONEY_PATTERN } from '../../../../core/common/money';
+import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
 
 const trim = ({ value }: { value: unknown }): unknown =>
@@ -18,7 +18,6 @@ const trim = ({ value }: { value: unknown }): unknown =>
 
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const MONEY_MESSAGE = 'must be an amount like "570" or "570.50" (as a string)';
 const DATE_MESSAGE = 'must be a date like "2026-11-18"';
 
 export class EntryListQueryDto {
