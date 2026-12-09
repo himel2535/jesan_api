@@ -255,6 +255,11 @@ export class DashboardService {
    * (each customer starts from their own opening balance); the owner-typed month-end
    * due figures are snapshots too and are never added to it.
    *
+   * Because net profit and the Accounts page's net cash flow answer two different questions,
+   * this also returns `cashFlowNet` (the same figure the Accounts page shows) and the `bridge`
+   * that turns one into the other, so the gap between them is always explained on screen
+   * rather than read as a contradiction.
+   *
    * A window that reaches back before the platform also folds in the owner-typed
    * opening-balance months inside it: their sales, purchase, expense and commission
    * join the live totals, and (having no delivery lines or FIFO cost) their slice of
@@ -306,9 +311,9 @@ export class DashboardService {
       }),
       // Cost of goods sold: the frozen snapshot on every line delivered in the
       // window. A line's delivery decides the period, not when it was costed.
-      db.deliveryItem.findMany({
+      db.deliveryItem.aggregate({
         where: { status: 'active', delivery: { status: 'active', deliveryDate: range } },
-        select: { costAmount: true, uncostedQuantity: true },
+        _sum: { costAmount: true, uncostedQuantity: true },
       }),
       db.inventoryCostCorrection.aggregate({
         where: { correctionDate: range },
@@ -344,14 +349,15 @@ export class DashboardService {
     const commissionReceived = amountOf('commission_receipt', 'in').add(openingFlows.commission);
     const collection = amountOf('collection', 'in').add(openingFlows.collection);
     const totalPurchase = (purchases._sum.totalAmount ?? ZERO).add(openingFlows.purchase);
-    const cogs = snapshots
-      .reduce((sum, line) => sum.add(line.costAmount ?? ZERO), ZERO)
-      .add(corrections._sum.cogsDelta ?? ZERO);
+    // A line with no cost snapshot adds nothing (SQL SUM skips nulls, as `?? ZERO` did per
+    // line): those bags are counted in `uncostedQuantityDelivered` and flagged by
+    // `costComplete`, never priced at zero behind the owner's back.
+    const cogs = (snapshots._sum.costAmount ?? ZERO).add(corrections._sum.cogsDelta ?? ZERO);
     // Pre-platform months have no delivery-line cost snapshots, so their slice of
     // gross/net profit is approximated using that month's own purchase figure as
     // its cost, instead of true FIFO cost of goods sold.
     const openingGross = openingFlows.sales.sub(openingFlows.purchase);
-    const uncostedDelivered = snapshots.reduce((sum, line) => sum.add(line.uncostedQuantity), ZERO);
+    const uncostedDelivered = snapshots._sum.uncostedQuantity ?? ZERO;
     // Bags on hand with no known cost: everything not held in a costed batch (found bags, and
     // stock from before batches existed).
     const onHand = products.reduce((sum, row) => sum.add(row.currentStock), ZERO);
@@ -359,6 +365,26 @@ export class DashboardService {
     const productsWithUnknownCost = products.filter((row) =>
       row.currentStock.greaterThan(row.costedQuantity),
     ).length;
+
+    const liveSales = deliveries._sum.totalAmount ?? ZERO;
+    const grossProfit = liveSales.sub(cogs).add(openingGross);
+    const netProfit = grossProfit.sub(expenses).add(commissionReceived);
+    // The bridge from profit to cash, so the two headline figures can never look like a
+    // contradiction. Three differences, each one a real thing the owner can point at:
+    //   creditSales   bags sold but not yet paid for (sales the cash has not arrived for)
+    //   stockBuildUp  money paid for bags still in the warehouse (paid out, not yet a cost)
+    //   manualNet     cash moved by hand that profit knows nothing about
+    // Identity, held by a test: netProfit − creditSales − stockBuildUp − manualNet is exactly
+    // `cashFlowNet`, and `cashFlowNet` is exactly `accounts/summary.net` over the same window
+    // (the owner-typed months' purchase cancels: it is this period's cost and its cash out).
+    // The purchase and supplier-payment figures come from the ledger, like the Accounts page,
+    // not from the purchases table that feeds the `totalPurchase` card above.
+    const creditSales = sales.sub(collection);
+    const stockBuildUp = amountOf('purchase', 'out')
+      .add(amountOf('supplier_payment', 'out'))
+      .sub(cogs);
+    const manualNet = amountOf('manual', 'out').sub(amountOf('manual', 'in'));
+    const cashFlowNet = netProfit.sub(creditSales).sub(stockBuildUp).sub(manualNet);
 
     return {
       from,
@@ -372,17 +398,18 @@ export class DashboardService {
       currentStockQuantity: (stock._sum.currentStock ?? ZERO).toFixed(3),
       currentStockValue: moneyString((stock._sum.costedValue ?? ZERO).toDecimalPlaces(2)),
       cogs: moneyString(cogs.toDecimalPlaces(2)),
-      grossProfit: moneyString(
-        (deliveries._sum.totalAmount ?? ZERO).sub(cogs).add(openingGross).toDecimalPlaces(2),
-      ),
-      netProfit: moneyString(
-        (deliveries._sum.totalAmount ?? ZERO)
-          .sub(cogs)
-          .add(openingGross)
-          .sub(expenses)
-          .add(commissionReceived)
-          .toDecimalPlaces(2),
-      ),
+      grossProfit: moneyString(grossProfit.toDecimalPlaces(2)),
+      netProfit: moneyString(netProfit.toDecimalPlaces(2)),
+      // Net cash flow over the same window: the Accounts page's `net`, repeated here so the
+      // report can show profit and cash side by side instead of leaving the owner to wonder
+      // which of two very different numbers is "the" result.
+      cashFlowNet: moneyString(cashFlowNet.toDecimalPlaces(2)),
+      // What the whole difference between those two is made of (they add up exactly).
+      bridge: {
+        creditSales: moneyString(creditSales.toDecimalPlaces(2)),
+        stockBuildUp: moneyString(stockBuildUp.toDecimalPlaces(2)),
+        manualNet: moneyString(manualNet.toDecimalPlaces(2)),
+      },
       // Non-zero means cost of goods sold is understated by an unknown amount,
       // so the dashboard warns rather than presenting the profit as complete.
       uncostedQuantityDelivered: uncostedDelivered.toFixed(3),

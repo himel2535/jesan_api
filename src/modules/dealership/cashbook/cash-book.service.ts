@@ -5,6 +5,7 @@ import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange } from '../business-dates';
+import { bucketOf } from '../dashboard/dashboard.helpers';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
@@ -12,17 +13,54 @@ import { CashBookQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
 
-interface MethodSum {
+/** The `byMethod` key for money with no method of its own (a commission receipt carries none). */
+const UNASSIGNED = 'unassigned';
+
+interface LedgerSum {
   date: string;
-  method: string;
+  type: string;
+  method: string | null;
+  direction: string;
   amount: Prisma.Decimal;
 }
 
+/** One day's money, split by what moved it. `otherIn`/`otherOut` hold any type not named here. */
+interface DayAmounts {
+  collections: Prisma.Decimal;
+  commission: Prisma.Decimal;
+  expenses: Prisma.Decimal;
+  purchases: Prisma.Decimal;
+  otherIn: Prisma.Decimal;
+  otherOut: Prisma.Decimal;
+  in: Prisma.Decimal;
+  out: Prisma.Decimal;
+}
+
+function emptyDay(): DayAmounts {
+  return {
+    collections: ZERO,
+    commission: ZERO,
+    expenses: ZERO,
+    purchases: ZERO,
+    otherIn: ZERO,
+    otherOut: ZERO,
+    in: ZERO,
+    out: ZERO,
+  };
+}
+
 /**
- * The daily cash book: nothing is a second source of truth. Every figure is a
- * sum over the real rows (collections, expenses, cash purchases); voided rows
- * never count (their `status` is not 'active'). The business's own time zone
- * decides where one day ends and the next begins (`business-dates.ts`).
+ * The daily cash book: nothing is a second source of truth. Every figure is a sum over the
+ * business ledger (`business_ledger_entries`), the one append-only place every money movement
+ * is written to — collections, expenses, purchases, commission receipts, supplier payments and
+ * manual entries alike. Voided rows never count (`status` is not 'active'). The business's own
+ * time zone decides where one day ends and the next begins (`business-dates.ts`).
+ *
+ * Reading the ledger (instead of the collection/expense/purchase tables, as this did until
+ * 2026-12-09) is what makes the cash book agree to the taka with `accounts/summary` and
+ * `dashboard/cashbook`: those two always read the ledger, so commission receipts and manual
+ * entries used to be counted there and silently dropped here, even though the owner-typed
+ * opening-balance months added their commission on both sides.
  */
 @Injectable()
 export class CashBookService {
@@ -38,50 +76,17 @@ export class CashBookService {
     const db = this.prisma.forBusiness(access.businessId);
     const cashMethods = new Set(config.cashMethodKeys);
 
-    const [
-      collectionsBefore,
-      expensesBefore,
-      purchasesBefore,
-      collections,
-      expenses,
-      purchases,
-      openingBeforeFlows,
-      openingRangeFlows,
-    ] = await Promise.all([
-      db.collection.aggregate({
-        where: { status: 'active', collectionDate: { lt: toDbDate(from) } },
+    const [entries, entriesBefore, openingBeforeFlows, openingRangeFlows] = await Promise.all([
+      // One grouped read covers the day rows, the method table and the totals.
+      db.businessLedgerEntry.groupBy({
+        by: ['entryDate', 'type', 'method', 'direction'],
+        where: { status: 'active', entryDate: { gte: toDbDate(from), lte: toDbDate(to) } },
         _sum: { amount: true },
       }),
-      db.expense.aggregate({
-        where: { status: 'active', expenseDate: { lt: toDbDate(from) } },
+      db.businessLedgerEntry.groupBy({
+        by: ['direction'],
+        where: { status: 'active', entryDate: { lt: toDbDate(from) } },
         _sum: { amount: true },
-      }),
-      db.purchase.aggregate({
-        where: {
-          status: 'active',
-          purchaseDate: { lt: toDbDate(from) },
-          paymentMethod: { in: config.cashMethodKeys },
-        },
-        _sum: { totalAmount: true },
-      }),
-      db.collection.groupBy({
-        by: ['collectionDate', 'method'],
-        where: { status: 'active', collectionDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-        _sum: { amount: true },
-      }),
-      db.expense.groupBy({
-        by: ['expenseDate', 'method'],
-        where: { status: 'active', expenseDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-        _sum: { amount: true },
-      }),
-      db.purchase.groupBy({
-        by: ['purchaseDate', 'paymentMethod'],
-        where: {
-          status: 'active',
-          purchaseDate: { gte: toDbDate(from), lte: toDbDate(to) },
-          paymentMethod: { in: config.cashMethodKeys },
-        },
-        _sum: { totalAmount: true },
       }),
       // Owner-typed pre-platform months fold in as a lump: before `from` into the
       // opening figure, and inside `[from, to]` into the range totals below. Their
@@ -92,6 +97,14 @@ export class CashBookService {
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
 
+    const rows: LedgerSum[] = entries.map((row) => ({
+      date: fromDbDate(row.entryDate),
+      type: row.type,
+      method: row.method,
+      direction: row.direction,
+      amount: row._sum.amount ?? ZERO,
+    }));
+
     const openingBeforeNet = openingBeforeFlows.collection
       .add(openingBeforeFlows.commission)
       .sub(openingBeforeFlows.purchase)
@@ -99,53 +112,20 @@ export class CashBookService {
     const openingRangeIn = openingRangeFlows.collection.add(openingRangeFlows.commission);
     const openingRangeOut = openingRangeFlows.purchase.add(openingRangeFlows.expense);
 
-    const openingBalance = (collectionsBefore._sum.amount ?? ZERO)
-      .sub(expensesBefore._sum.amount ?? ZERO)
-      .sub(purchasesBefore._sum.totalAmount ?? ZERO)
-      .add(openingBeforeNet);
-
-    const collectionSums: MethodSum[] = collections.map((row) => ({
-      date: fromDbDate(row.collectionDate),
-      method: row.method,
-      amount: row._sum.amount ?? ZERO,
-    }));
-    const expenseSums: MethodSum[] = expenses.map((row) => ({
-      date: fromDbDate(row.expenseDate),
-      method: row.method,
-      amount: row._sum.amount ?? ZERO,
-    }));
-    const purchaseSums: MethodSum[] = purchases.map((row) => ({
-      date: fromDbDate(row.purchaseDate),
-      method: row.paymentMethod,
-      amount: row._sum.totalAmount ?? ZERO,
-    }));
+    const ledgerBefore = (direction: string) =>
+      entriesBefore.find((row) => row.direction === direction)?._sum.amount ?? ZERO;
+    const openingBalance = ledgerBefore('in').sub(ledgerBefore('out')).add(openingBeforeNet);
 
     // Per-day totals (one row per day in the range that had activity).
-    const days = new Map<
-      string,
-      { collections: Prisma.Decimal; expenses: Prisma.Decimal; purchases: Prisma.Decimal }
-    >();
+    const days = new Map<string, DayAmounts>();
     const dayOf = (date: string) => {
       let row = days.get(date);
       if (!row) {
-        row = { collections: ZERO, expenses: ZERO, purchases: ZERO };
+        row = emptyDay();
         days.set(date, row);
       }
       return row;
     };
-    for (const row of collectionSums) {
-      const day = dayOf(row.date);
-      day.collections = day.collections.add(row.amount);
-    }
-    for (const row of expenseSums) {
-      const day = dayOf(row.date);
-      day.expenses = day.expenses.add(row.amount);
-    }
-    for (const row of purchaseSums) {
-      const day = dayOf(row.date);
-      day.purchases = day.purchases.add(row.amount);
-    }
-
     // Per-method totals across the whole range.
     const methods = new Map<string, { in: Prisma.Decimal; out: Prisma.Decimal }>();
     const methodOf = (key: string) => {
@@ -156,14 +136,27 @@ export class CashBookService {
       }
       return row;
     };
-    for (const row of collectionSums)
-      methodOf(row.method).in = methodOf(row.method).in.add(row.amount);
-    for (const row of expenseSums)
-      methodOf(row.method).out = methodOf(row.method).out.add(row.amount);
-    for (const row of purchaseSums)
-      methodOf(row.method).out = methodOf(row.method).out.add(row.amount);
+
+    for (const row of rows) {
+      const day = dayOf(row.date);
+      const method = methodOf(row.method ?? UNASSIGNED);
+      if (row.direction === 'in') {
+        day.in = day.in.add(row.amount);
+        method.in = method.in.add(row.amount);
+        if (row.type === 'collection') day.collections = day.collections.add(row.amount);
+        else if (row.type === 'commission_receipt') day.commission = day.commission.add(row.amount);
+        else day.otherIn = day.otherIn.add(row.amount);
+      } else {
+        day.out = day.out.add(row.amount);
+        method.out = method.out.add(row.amount);
+        if (row.type === 'expense') day.expenses = day.expenses.add(row.amount);
+        else if (row.type === 'purchase') day.purchases = day.purchases.add(row.amount);
+        else day.otherOut = day.otherOut.add(row.amount);
+      }
+    }
     // Every configured method appears even with no activity, so the frontend
-    // never has to guess the business's method list.
+    // never has to guess the business's method list. `unassigned` is not a configured
+    // method, so it only appears when money with no method actually moved.
     for (const method of [...config.collectionMethods, ...config.expenseMethods]) methodOf(method);
 
     const sortedDates = [...days.keys()].sort();
@@ -176,39 +169,51 @@ export class CashBookService {
     for (const date of sortedDates) {
       if (pageDates.includes(date)) break;
       const day = dayOf(date);
-      running = running.add(day.collections).sub(day.expenses).sub(day.purchases);
+      running = running.add(day.in).sub(day.out);
     }
     const dayRows = pageDates.map((date) => {
       const day = dayOf(date);
       const opening = running;
-      const inAmount = day.collections;
-      const outAmount = day.expenses.add(day.purchases);
-      running = running.add(inAmount).sub(outAmount);
+      running = running.add(day.in).sub(day.out);
       return {
         date,
         opening: moneyString(opening),
         collections: moneyString(day.collections),
+        commission: moneyString(day.commission),
         expenses: moneyString(day.expenses),
         purchases: moneyString(day.purchases),
-        in: moneyString(inAmount),
-        out: moneyString(outAmount),
+        otherIn: moneyString(day.otherIn),
+        otherOut: moneyString(day.otherOut),
+        in: moneyString(day.in),
+        out: moneyString(day.out),
         closing: moneyString(running),
       };
     });
 
-    const totalCollections = collectionsSum(collectionSums);
-    const totalExpenses = collectionsSum(expenseSums);
-    const totalPurchases = collectionsSum(purchaseSums);
+    const sumOf = (predicate: (row: LedgerSum) => boolean) =>
+      rows.filter(predicate).reduce((total, row) => total.add(row.amount), ZERO);
+    const typeTotal = (type: string, direction: string) =>
+      sumOf((row) => row.type === type && row.direction === direction);
+
+    const totalCollections = typeTotal('collection', 'in');
+    const totalCommission = typeTotal('commission_receipt', 'in');
+    const totalExpenses = typeTotal('expense', 'out');
+    const totalPurchases = typeTotal('purchase', 'out');
+    const totalSupplierPayments = typeTotal('supplier_payment', 'out');
+    const totalManualIn = typeTotal('manual', 'in');
+    const totalManualOut = typeTotal('manual', 'out');
     // The lump pre-platform collection+commission/purchase+expense for months inside this
     // range join the totals and the closing balance, but (having no day) never a day row.
-    const totalIn = totalCollections.add(openingRangeIn);
-    const totalOut = totalExpenses.add(totalPurchases).add(openingRangeOut);
+    const totalIn = sumOf((row) => row.direction === 'in').add(openingRangeIn);
+    const totalOut = sumOf((row) => row.direction === 'out').add(openingRangeOut);
     // From the whole range, never from the page's running balance (which stops at the page's
     // last day, so it was short on every page but the last).
     const closingBalance = openingBalance.add(totalIn).sub(totalOut);
-    const cashIn = sumWhere(collectionSums, (row) => cashMethods.has(row.method));
-    const cashExpenseOut = sumWhere(expenseSums, (row) => cashMethods.has(row.method));
-    const cashOut = cashExpenseOut.add(totalPurchases); // purchases were already filtered to cash methods
+    // Only money whose method is one of the business's cash methods: a receipt with no method
+    // (commission) and the typed months are neither cash nor bank, so neither is counted here.
+    const isCashRow = (row: LedgerSum) => bucketOf(row.method, cashMethods) === 'cash';
+    const cashIn = sumOf((row) => row.direction === 'in' && isCashRow(row));
+    const cashOut = sumOf((row) => row.direction === 'out' && isCashRow(row));
 
     return {
       from,
@@ -217,8 +222,12 @@ export class CashBookService {
       closingBalance: moneyString(closingBalance),
       totals: {
         collections: moneyString(totalCollections),
+        commission: moneyString(totalCommission),
         expenses: moneyString(totalExpenses),
         purchases: moneyString(totalPurchases),
+        supplierPayments: moneyString(totalSupplierPayments),
+        manualIn: moneyString(totalManualIn),
+        manualOut: moneyString(totalManualOut),
         in: moneyString(totalIn),
         out: moneyString(totalOut),
         net: moneyString(totalIn.sub(totalOut)),
@@ -251,12 +260,4 @@ export class CashBookService {
       total,
     };
   }
-}
-
-function collectionsSum(rows: MethodSum[]): Prisma.Decimal {
-  return rows.reduce((total, row) => total.add(row.amount), ZERO);
-}
-
-function sumWhere(rows: MethodSum[], predicate: (row: MethodSum) => boolean): Prisma.Decimal {
-  return rows.filter(predicate).reduce((total, row) => total.add(row.amount), ZERO);
 }

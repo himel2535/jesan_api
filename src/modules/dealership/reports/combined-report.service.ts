@@ -317,11 +317,19 @@ export class CombinedReportService {
       // Summed apart: one customer's advance never hides another's due.
       dueAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd.due),
       advanceAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd.advance),
+      // Every number of the profit calculation comes from this one call, so the report can
+      // print the working ("sales − cost of goods sold = gross profit") and have it add up,
+      // and can set net profit beside net cash flow instead of leaving the two to disagree.
       profit: finance
         ? {
+            sales: finance.sales,
             cogs: finance.cogs,
             grossProfit: finance.grossProfit,
+            expenses: finance.expenses,
+            commission: finance.commissionReceived,
             netProfit: finance.netProfit,
+            cashFlowNet: finance.cashFlowNet,
+            bridge: finance.bridge,
             costComplete: finance.costComplete,
           }
         : undefined,

@@ -23,6 +23,16 @@ export class CashbookResponse {
   @Expose() availableCashAndBank!: string;
 }
 
+/** What the whole difference between net profit and net cash flow is made of. */
+class ProfitCashBridge {
+  /** Delivered but not yet paid for: sales − collection. */
+  @Expose() creditSales!: string;
+  /** Paid for bags still in the warehouse: purchases + supplier payments − cost of goods sold. */
+  @Expose() stockBuildUp!: string;
+  /** Cash moved by hand on the Accounts page, out minus in; profit knows nothing of it. */
+  @Expose() manualNet!: string;
+}
+
 export class FinanceSummaryResponse {
   @Expose() from!: string;
   @Expose() to!: string;
@@ -46,6 +56,14 @@ export class FinanceSummaryResponse {
   @VisibleWith('profit.view') grossProfit!: string;
   /** sales − cogs − expenses + commissionReceived. */
   @VisibleWith('profit.view') netProfit!: string;
+  /**
+   * Money in − money out over the same window: the very figure the Accounts page shows as
+   * its net. Repeated here so profit and cash can be shown side by side, because the two
+   * answer different questions and their difference is not an error.
+   */
+  @VisibleWith('profit.view') cashFlowNet!: string;
+  /** netProfit − creditSales − stockBuildUp − manualNet = cashFlowNet, exactly. */
+  @VisibleWith('profit.view') @Type(() => ProfitCashBridge) bridge!: ProfitCashBridge;
   /** Bags delivered in the window with no cost basis; above zero, cogs is understated. */
   @VisibleWith('profit.view') uncostedQuantityDelivered!: string;
   @VisibleWith('profit.view') uncostedQuantityOnHand!: string;
