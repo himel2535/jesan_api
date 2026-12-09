@@ -449,11 +449,13 @@ describe.skipIf(!hasDatabase)('FIFO backfill', () => {
       expect(after[0]?.kind).toBe('original');
       expect(after[0]?.costAmount).toBeNull();
       expect(after[0]?.revenueAmount.toString()).toBe('9000');
+      // Not the pre-FIFO "never costed" shape (costSource null, uncosted 0): this line was
+      // live-delivered, so its own uncosted quantity and 'live' source must come back too.
       expect(await w.line(third.id)).toEqual({
         unitCost: null,
         costAmount: null,
-        uncosted: '0',
-        costSource: null,
+        uncosted: '10',
+        costSource: 'live',
       });
     });
 
