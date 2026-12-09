@@ -145,6 +145,77 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
       expect(fixed.category.nameEn).toBe('Rent');
     });
 
+    it('restates the ledger entry: Accounts, the dashboard buckets and the cash book follow', async () => {
+      const lastMonth = addDays(`${TODAY.slice(0, 7)}-01`, -3);
+      const lifetime = `from=2020-01-01&to=${TODAY}`;
+      const read = async () => {
+        const [summary, buckets, book, report] = await Promise.all([
+          get(t.server, path(`accounts/summary?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`dashboard/cashbook?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`cash-book?${lifetime}`), who('owner')).expect(200),
+          get(t.server, path(`reports/expenses?${lifetime}`), who('owner')).expect(200),
+        ]);
+        const s = summary.body as { totalOut: string };
+        const b = buckets.body as { cash: { out: string }; bank: { out: string } };
+        const c = book.body as { totals: { out: string } };
+        const r = report.body as { totalAmount: string };
+        return {
+          accountsOut: Number(s.totalOut),
+          cashOut: Number(b.cash.out),
+          bankOut: Number(b.bank.out),
+          bookOut: Number(c.totals.out),
+          reportTotal: Number(r.totalAmount),
+        };
+      };
+      const created = await expense({ amount: '5000', method: 'cash' });
+      const before = await read();
+
+      await send(t.server, 'patch', path(`expenses/${created.id}`), who('owner'), {
+        amount: '6200',
+        method: 'bank',
+        expenseDate: lastMonth,
+        reason: 'Paid by bank, last month, and 6200',
+      }).expect(200);
+
+      const entries = await t.prisma.forBusiness(shop.id).businessLedgerEntry.findMany({
+        where: { referenceType: 'expense', referenceId: created.id },
+        select: { amount: true, method: true, entryDate: true, status: true },
+      });
+      // One row, restated in place: never a second entry for the same expense.
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.amount.toFixed(2)).toBe('6200.00');
+      expect(entries[0]?.method).toBe('bank');
+      expect(entries[0]?.entryDate.toISOString().slice(0, 10)).toBe(lastMonth);
+      expect(entries[0]?.status).toBe('active');
+
+      const after = await read();
+      expect(after.accountsOut - before.accountsOut).toBe(1200);
+      // The 5000 left the cash bucket; 6200 joined the bank bucket.
+      expect(after.cashOut - before.cashOut).toBe(-5000);
+      expect(after.bankOut - before.bankOut).toBe(6200);
+      expect(after.bookOut - before.bookOut).toBe(1200);
+      expect(after.reportTotal - before.reportTotal).toBe(1200);
+    });
+
+    it('appends the missing ledger entry when an expense from before the ledger is corrected', async () => {
+      const created = await expense({ amount: '900' });
+      const db = t.prisma.forBusiness(shop.id);
+      await db.businessLedgerEntry.deleteMany({
+        where: { referenceType: 'expense', referenceId: created.id },
+      });
+      await send(t.server, 'patch', path(`expenses/${created.id}`), who('owner'), {
+        method: 'bank',
+        reason: 'It went by bank',
+      }).expect(200);
+      const entries = await db.businessLedgerEntry.findMany({
+        where: { referenceType: 'expense', referenceId: created.id },
+        select: { amount: true, method: true, direction: true },
+      });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({ method: 'bank', direction: 'out' });
+      expect(entries[0]?.amount.toFixed(2)).toBe('900.00');
+    });
+
     it('voids with a reason and refuses a second void or a later correction', async () => {
       const created = await expense();
       const voided = (
@@ -232,6 +303,12 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
 
       await approve('owner', asked.id).expect(200);
       expect(await expenseNow(created.id)).toMatchObject({ amount: '6500.00', version: 2 });
+      // An approved request restates the ledger the same way a direct change does.
+      const entries = await t.prisma.forBusiness(shop.id).businessLedgerEntry.findMany({
+        where: { referenceType: 'expense', referenceId: created.id, status: 'active' },
+        select: { amount: true },
+      });
+      expect(entries.map((row) => row.amount.toFixed(2))).toEqual(['6500.00']);
     });
 
     it('shows the impact of a void and applies it once approved', async () => {

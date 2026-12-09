@@ -233,7 +233,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/accounts/summary?from=&to=` | হ্যাঁ | `ledger.view` | 200 |
 | GET | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=` | হ্যাঁ | `ledger.view` | 200 |
 | POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
-| POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | 201 (একই `Idempotency-Key`: 200) |
+| POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
 | GET | `/b/:businessSlug/dashboard/cashbook?from=&to=` | হ্যাঁ | `cashbook.view` | 200 |
 | GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`) | 200 |
 | GET | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ | `profit.view` (owner-only) | 200 |
@@ -1912,6 +1912,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "days": [
     { "date": "2026-11-19", "opening": "17800.00", "collections": "700.00", "expenses": "0.00", "purchases": "0.00", "in": "700.00", "out": "0.00", "closing": "18500.00" }
   ],
+  "openingFlows": null,
   "page": 1, "pageSize": 10, "total": 12
 }
 ```
@@ -1919,13 +1920,27 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - `days` শুধু কিছু ঘটেছে এমন দিনগুলো, পুরনো থেকে নতুন; পাতাভাগ দিনের উপর (১০টা)।
 - `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা।
 - বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না।
-- **opening-balances-এর মাসগুলো**: `from`-এর আগের মাসগুলোর `collectionAmount`+`commissionAmount`−`purchaseAmount`−`expenseAmount` lump হয়ে `openingBalance`-এ বসে; `[from, to]`-এর ভেতরের মাসগুলোর একই যোগফল `totals.in`/`totals.out`/`net` আর `closingBalance`-এ যুক্ত হয়, কিন্তু `days[]`/`byMethod`-এর কোনো সারিতে নয় (মাসভিত্তিক তথ্য, কোনো নির্দিষ্ট দিন বা পদ্ধতি নেই, তাই `days`/`byMethod`-এর যোগফল পুরো `totals`-এর সাথে ঠিক না মিলতে পারে)। `cashIn`/`cashOut` অপরিবর্তিত (নগদ/ব্যাংক কোনটা, তা জানা নেই)।
+- **opening-balances-এর মাসগুলো**: `from`-এর আগের মাসগুলোর `collectionAmount`+`commissionAmount`−`purchaseAmount`−`expenseAmount` lump হয়ে `openingBalance`-এ বসে; `[from, to]`-এর ভেতরের মাসগুলোর একই যোগফল `totals.in`/`totals.out`/`net` আর `closingBalance`-এ যুক্ত হয়, কিন্তু `days[]`/`byMethod`-এর কোনো সারিতে নয় (মাসভিত্তিক তথ্য, কোনো নির্দিষ্ট দিন বা পদ্ধতি নেই)। সেগুলো আলাদা সারি **`openingFlows: { in, out, net }`**-এ আসে (নতুন ২০২৬-১২-০৯; না থাকলে `null`), তাই সব পাতার `days` + `openingFlows` = `totals.in`/`totals.out`।
+- `closingBalance` = `openingBalance + totals.in − totals.out`, যেকোনো পাতায় একই (**সংশোধন ২০২৬-১২-০৯:** আগে এটা পাতার শেষ দিনের চলমান ব্যালেন্স থেকে আসত, তাই শেষ পাতা ছাড়া অন্য পাতায় কম/বেশি দেখাত)। `cashIn`/`cashOut` অপরিবর্তিত (নগদ/ব্যাংক কোনটা, তা জানা নেই)।
 
 ### রিপোর্ট
 
 সব শুধু-পড়া, `report.view`। তারিখ-সীমা না দিলে চলতি মাস; রেঞ্জের প্রস্থে কোনো সীমা নেই, lifetime (all-time) total চাইলে একটা পুরনো `from` দিয়ে পুরো ইতিহাস আনা যায়। কোনো রিপোর্টে কেনা-দাম, লাভ বা কমিশন নেই — কেনার মোট টাকার যোগফল লাগলে `GET purchases/summary?from=&to=` (অংশ ৫, `purchase.view` + `product.cost.view`), `reports/*`-এ নয়।
 
 `[from, to]`-এর ভেতরে পড়া opening-balances মাসগুলোর সংখ্যা `reports/sales` (`totalQuantity`/`totalAmount`, কোনো `items` সারিতে নয়, কারণ তারিখ/গ্রাহক/পণ্য/বিভাগ নেই), `reports/expenses` (`groupBy=category` হলে শুধু `totalAmount`-এ; `groupBy=month` হলে ওই মাসের নিজের `items` সারিতেও, কারণ সারির `key` একই `YYYYMM`), আর `reports/collections`-এর `totalAmount`-এ (`collectionAmount`, কোনো `items` সারিতে নয়, কারণ দিন বা পদ্ধতি নেই) যুক্ত হয়। `reports/dues`-এ টাইপ করা `dueAmount` যোগ হয় না (মাস-শেষের স্ন্যাপশট; `totalDue` শুধু গ্রাহকদের এখনকার ব্যালেন্সের যোগফল)।
+
+**শুরুর হিসাবের সারি (`opening`, নতুন ২০২৬-১২-০৯):** যেখানে টাইপ করা মাস মোটে যোগ হয় কিন্তু কোনো `items` সারিতে বসতে পারে না, সেখানে উত্তরে `opening` ঘর আসে: `{ "amount": "2000.00", "quantity": "20" }` (`quantity` শুধু `sales` ও `purchases`-এ), টাইপ করা মাস না থাকলে `null`। নিয়ম: **সব পাতার `items` + `opening` = মোট** (`totalAmount`, `totalQuantity`)। সংখ্যা (`totalCount`) শুধু সফটওয়্যারের রেকর্ড, তাই `opening`-এ count নেই। প্রতিটা পাতায় একই `opening` আসে; frontend শুধু প্রথম পাতায় একটা "Opening Balance" সারি দেখায়।
+
+| Route | `opening` কোথায় |
+|---|---|
+| `reports/sales` | সব `groupBy` |
+| `reports/collections` | সব `groupBy` |
+| `reports/expenses` | `transaction`, `category`; `month`-এ `null` (টাইপ করা মাস নিজের মাসের সারিতেই) |
+| `reports/purchases` | `month` ছাড়া সব; `amount` শুধু `product.cost.view`-এ |
+| `reports/commission` | `transaction`, `date`; `month`-এ `null` |
+| `reports/combined` | `openingRow` (`rows[]`-এর একই রূপ, `key: "opening"`) `day`/`transaction`-এ; `month`-এ `null` |
+| `cash-book` | `openingFlows: { in, out, net }` |
+| `accounts/summary` | `byType`-এর `opening_balance` লাইন |
 
 **ব্যতিক্রম:** `reports/fiscal-year`, `reports/purchases`, `reports/commission` ও `reports/combined` (নিচে) এই অংশের "কোনো রিপোর্টে কেনা-দাম বা কমিশন নেই" নিয়মের বাইরে — কিন্তু প্রতিটা ঘর তার নিজের অনুমতিতে সার্ভারে লুকানো, আর `purchases`/`commission` route নিজেই সেই অনুমতি চায়।
 
@@ -2029,13 +2044,13 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` (আর `previous`/`change`-এর একই নামের ঘর) | `purchase.view` |
 | `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর) | `product.cost.view` |
 | `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর) | `commission.view` |
-| `dueAtEnd` | `customer.due.view` |
+| `dueAtEnd`, `advanceAtEnd` | `customer.due.view` |
 | `profit` (`cogs`, `grossProfit`, `netProfit`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব) | `profit.view` |
 | `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব) | `cashbook.view` |
 
 - `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
-- `dueAtEnd`: `to`-এর দিন শেষে গ্রাহকদের মোট বাকি — এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে (অগ্রিম থাকলে ঋণাত্মক হতে পারে)।
-- `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ কোনো সারি বা লাইনে নয় (দিন বা রেকর্ড নেই)। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
+- `dueAtEnd` / `advanceAtEnd` (**বদলেছে ২০২৬-১২-০৯**): `to`-এর দিন শেষে প্রতিটা গ্রাহকের নিজের ব্যালেন্স (এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে), তারপর ধনাত্মকগুলোর যোগফল `dueAtEnd` আর ঋণাত্মকগুলোর (পরম মান) যোগফল `advanceAtEnd`। একজনের অগ্রিম আরেকজনের বাকি কাটে না। আগে সব গ্রাহকের ব্যালেন্স একসাথে নেট হতো, ফলে বাকি কম দেখাত আর অগ্রিম থাকলে ঋণাত্মকও হতে পারত।
+- `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ `openingRow`-এ (একটা আলাদা সারি, `key: "opening"`), যাতে `rows` + `openingRow` = `totals`। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
 - `detail=month`-এ প্রথম যে মাসে কোনো রেকর্ড বা opening-balances মাস আছে, তার আগের ফাঁকা মাসগুলো `rows`-এ আসে না (শেষ মাস সবসময় থাকে)। তাই "সব সময়" (`from=2000-01-01`) বছরের পর বছর ফাঁকা মাস দিয়ে শুরু হয় না; মোট বদলায় না।
 - `transaction`-এ প্রতিটা তালিকা সর্বোচ্চ ২০০০; কোনোটা বেশি হলে 400 `REPORT_TOO_LARGE` (`details.total` = সবচেয়ে লম্বা তালিকার সংখ্যা, অন্তত ২০০১)।
 
@@ -2080,7 +2095,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 ### সারাংশ
 
-**`GET accounts/summary?from=&to=`** (`ledger.view`): না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ) — `byType` এই যোগফল দেখায় না, শুধু আসল ledger এন্ট্রি টাইপ-ভিত্তিক। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
+**`GET accounts/summary?from=&to=`** (`ledger.view`): না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ)। এই টাইপ করা অংশ `byType`-এর শেষ লাইন `opening_balance`-এ আলাদা দেখায় (**নতুন, ২০২৬-১২-০৯**), তাই `byType`-এর সব `in` যোগ করলে `totalIn` আর সব `out` যোগ করলে `totalOut` হয়। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
 
 ```json
 {
@@ -2093,12 +2108,13 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     { "type": "purchase", "in": "0.00", "out": "1000.00" },
     { "type": "commission_receipt", "in": "0.00", "out": "0.00" },
     { "type": "manual", "in": "0.00", "out": "0.00" },
-    { "type": "supplier_payment", "in": "0.00", "out": "0.00" }
+    { "type": "supplier_payment", "in": "0.00", "out": "0.00" },
+    { "type": "opening_balance", "in": "0.00", "out": "0.00" }
   ]
 }
 ```
 
-- `byType`-এ ব্যবসার সবরকম ধরন সবসময় থাকে, কোনো এন্ট্রি না থাকলেও (`"0.00"`)।
+- `byType`-এ ব্যবসার সবরকম ধরন সবসময় থাকে, কোনো এন্ট্রি না থাকলেও (`"0.00"`)। `opening_balance` কোনো ledger এন্ট্রির ধরন নয় (`accounts/ledger`-এর `type` ফিল্টারে নেই): শুধু টাইপ করা মাসগুলোর যোগফল।
 - বাতিল (`status: "void"`) হওয়া এন্ট্রি কখনো গোনা হয় না।
 
 ### খাতা (ledger)
@@ -2133,17 +2149,11 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - `method` ঐচ্ছিক; দিলে ব্যবসার `collectionMethods`-এর একটা হতে হবে।
 - একই `Idempotency-Key` দ্বিতীয়বার: 200, নতুন সারি তৈরি হয় না।
 
-### সরবরাহকারীর পেমেন্ট
+### সরবরাহকারীর পেমেন্ট (বন্ধ, ২০২৬-১২-০৯)
 
-**`POST accounts/payments`** (`payment.create`; হিসাবরক্ষক)। **`Idempotency-Key` header বাধ্যতামূলক।**
+**`POST accounts/payments`** (`payment.create`) **এখন বন্ধ:** কিছু না পড়ে বা না লিখে সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` দেয় (`payment.create` না থাকলে আগের মতোই সাধারণ 403 `FORBIDDEN`)।
 
-```json
-{ "amount": "9000.00", "method": "bank", "paymentDate": "2026-11-20", "note": "Cement Ltd চালান #112" }
-```
-
-- `type` সবসময় `"supplier_payment"`, `direction` সবসময় `"out"`।
-- `method` বাধ্যতামূলক, ব্যবসার `collectionMethods`-এর একটা হতে হবে।
-- `paymentDate` না দিলে আজ; ভবিষ্যৎ নয়; সর্বোচ্চ ৭ দিন আগে, ছাড় নেই।
+কারণ: কেনা সবসময় সাথে সাথে নগদ/ব্যাংকে পরিশোধ হয়, তাই কেনা সেভ হলেই তার পুরো টাকা খাতায় `out` হিসেবে বসে। এই পেমেন্ট কোনো কেনার সঙ্গে যুক্ত ছিল না, ফলে একই কেনার টাকা দ্বিতীয়বার `out` হয়ে Accounts ও Dashboard-এ দুবার কাটত। আগের `supplier_payment` সারি (যদি থাকে) `accounts/ledger`-এ আগের মতোই পড়া যায় ও গোনা হয়; `npm run ledger:backfill` সেগুলো তালিকায় দেখায়।
 
 ### স্বয়ংক্রিয় এন্ট্রি
 
@@ -2158,7 +2168,9 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 আদায়/খরচ/কেনা বাতিল হলে সংশ্লিষ্ট এন্ট্রি `status: "void"` হয়ে যায় (নতুন উল্টো এন্ট্রি নয়)।
 
-কেনা **সংশোধন** হলে (দাম বা পরিমাণ বদল) তার এন্ট্রির `amount` একই সারিতে হালনাগাদ হয়, নতুন সারি তৈরি হয় না; কেনার তারিখ বদলালে `entryDate`-ও সঙ্গে যায়, যাতে এন্ট্রি কেনার নিজের মাসেই গোনা হয়। আগে এটা হতো না — সংশোধিত কেনায় `accounts/summary` ও `accounts/ledger` পুরনো টাকাই দেখাত, যদিও ক্যাশ বই (যা কেনার সারি সরাসরি গোনে) নতুন টাকা দেখাত।
+কেনা, আদায় ও খরচ **সংশোধন** হলে (সরাসরি বা অনুমোদিত অনুরোধে) তার এন্ট্রির `amount`, `method` ও `entryDate` একই সারিতে হালনাগাদ হয়, নতুন সারি তৈরি হয় না: তারিখ বদলালে এন্ট্রি দলিলের নিজের মাসে যায়, পদ্ধতি বদলালে টাকা `dashboard/cashbook`-এর পুরনো বালতি (নগদ/ব্যাংক) থেকে বেরিয়ে নতুনটায় যায়। সক্রিয় এন্ট্রি না থাকলে (ledger চালুর আগের দলিল) একটা যোগ হয়। **আদায় ও খরচে এটা ২০২৬-১২-০৯ থেকে**; আগে সংশোধিত আদায়/খরচে `accounts/summary`, `accounts/ledger` ও `dashboard/cashbook` পুরনো টাকা, তারিখ ও পদ্ধতিই দেখাত, যদিও ক্যাশ বই ও রিপোর্ট নতুন মান দেখাত।
+
+পুরনো ডেটা মেলাতে `npm run ledger:backfill -- --business <slug>` (ডিফল্ট dry-run, কিছু লেখে না): এন্ট্রি-ছাড়া দলিলের এন্ট্রি যোগ করে, পুরনো মান থাকা এন্ট্রি হালনাগাদ করে; `--commit --fingerprint <মান>`-এ লেখে, `--rollback <run id>`-এ যোগ করা সারি বাতিল করে। বিস্তারিত `DECISIONS.md`-এ। আগে এটা হতো না — সংশোধিত কেনায় `accounts/summary` ও `accounts/ledger` পুরনো টাকাই দেখাত, যদিও ক্যাশ বই (যা কেনার সারি সরাসরি গোনে) নতুন টাকা দেখাত।
 
 ### ত্রুটি
 
@@ -2168,7 +2180,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | 400 | `AMOUNT_TOO_SMALL` (`amount`) | টাকা শূন্য বা তার কম |
 | 400 | `LEDGER_ENTRY_METHOD_UNKNOWN` (`method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
 | 400 | `ENTRY_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| 400 | `PAYMENT_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `paymentDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
+| 400 | `PAYMENT_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `paymentDate`) | পেমেন্ট বন্ধ থাকায় এখন আর আসে না |
+| 403 | `SUPPLIER_PAYMENT_NOT_ALLOWED` | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ |
 | 400 | `FROM_INVALID` / `TO_INVALID` (`from` / `to`) | তারিখ আসল নয়, বা `to` < `from` |
 
 ---
@@ -2407,13 +2420,13 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     "salesAmount": "140000.00", "salesQuantity": "480",
     "collectionAmount": "118000.00", "expenseAmount": "9000.00",
     "commissionAmount": "3500.00",
-    "dueAtEnd": "22000.00", "dueCheck": null
+    "dueAtEnd": "22000.00", "advanceAtEnd": null, "dueCheck": null
   }],
   "totals": {
     "purchaseAmount": "125000.00", "purchaseQuantity": "500",
     "salesAmount": "140000.00", "salesQuantity": "480",
     "collectionAmount": "118000.00", "expenseAmount": "9000.00",
-    "commissionAmount": "3500.00", "dueAtEnd": "22000.00"
+    "commissionAmount": "3500.00", "dueAtEnd": "22000.00", "advanceAtEnd": null
   },
   "previousTotals": {
     "fiscalYear": 2025, "from": "2025-07-01", "to": "2026-06-30",
@@ -2425,16 +2438,16 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     "purchaseAmount": "-91.7", "purchaseQuantity": "-91.7", "salesAmount": "-91.8", "salesQuantity": "-91.7",
     "collectionAmount": "-92.6", "expenseAmount": "-91.0", "commissionAmount": "-91.3"
   },
-  "goLiveCheck": { "fiscalYear": 2026, "month": 11, "typedDue": "30000.00", "softwareDue": "28500.00", "difference": "1500.00" }
+  "goLiveCheck": { "fiscalYear": 2026, "month": 11, "typedDue": "30000.00", "softwareDue": "28500.00", "softwareAdvance": "4000.00", "difference": "1500.00" }
 }
 ```
 
 - **`previousTotals` ও `change`** (মালিক, ২০২৬-১২-০৮): আগের অর্থবছরের একই মোট (`dueAtEnd` বাদে, ওটা স্ন্যাপশট), আর প্রতিটার শতাংশে বদল (এক দশমিক, half up; আগেরটা শূন্য হলে `null`)। গোপন ঘরের নিয়ম `totals`-এর মতোই।
 
-- **মাস-শেষের বাকি (`dueAtEnd`) যোগফল নয়, স্ন্যাপশট।** `opening` মাসে মালিকের লেখা `dueAmount`। `live` মাসে সফটওয়্যারের হিসাব: সব গ্রাহকের এখনকার ব্যালেন্সের যোগফল থেকে ওই মাসের পরের সব ডেলিভারি বাদ আর সব আদায় যোগ (তাই "বাকি" ঘরের অন্য সব সংখ্যার সঙ্গে একই উৎস)। `missing`/`future` মাসে `null`। `totals.dueAtEnd` = শেষ যে মাসের বাকি আছে সেটা।
-- **`dueCheck`** = আগের মাসের বাকি + এই মাসের বিক্রি − এই মাসের আদায় − এই মাসের বাকি। খাতা মিললে `"0.00"`; অন্যথায় ব্যবধান (টাকায়) যা টাইপে ভুল বা বাদ পড়া আদায়/বিক্রি ধরিয়ে দেয়। আগের মাসের বাকি অজানা হলে (যেমন প্রথম টাইপ করা মাস) `null`।
-- **`goLiveCheck`** (সফটওয়্যার চালুর সংযোগস্থল): সবচেয়ে নতুন টাইপ করা মাসের `typedDue` বনাম ওই মাস-শেষে সফটওয়্যারের গ্রাহক-ব্যালেন্স যা বলে (`softwareDue`), আর `difference = typedDue − softwareDue`। `"0.00"` মানে প্রতিটা গ্রাহকের `openingBalance` খাতার সঙ্গে মিলেছে। কোনো সারি টাইপ না করা থাকলে `null`।
-- **গোপন ঘর (সার্ভারে বাদ, `null` নয়):** `purchaseAmount` শুধু `product.cost.view`, `purchaseQuantity` শুধু `purchase.view`, `commissionAmount` শুধু `commission.view` (owner-only), `dueAtEnd`/`dueCheck`/`goLiveCheck` শুধু `customer.due.view` থাকলে।
+- **মাস-শেষের বাকি (`dueAtEnd`) যোগফল নয়, স্ন্যাপশট।** `opening` মাসে মালিকের লেখা `dueAmount`। `live` মাসে সফটওয়্যারের হিসাব: প্রতিটা গ্রাহকের এখনকার ব্যালেন্স থেকে ওই মাসের পরের তার ডেলিভারি বাদ আর আদায় যোগ, তারপর ধনাত্মকগুলোর যোগফল `dueAtEnd` আর ঋণাত্মকগুলোর (পরম মান) যোগফল `advanceAtEnd` (**বদলেছে ২০২৬-১২-০৯:** আগে সব গ্রাহক একসাথে নেট হতো, ফলে একজনের অগ্রিম আরেকজনের বাকি কেটে দিত)। `opening` মাসে `advanceAtEnd` `null` (মালিক শুধু বাকি লেখেন); `missing`/`future` মাসে দুটোই `null`। `totals.dueAtEnd`/`advanceAtEnd` = শেষ যে মাসের বাকি আছে সেটার।
+- **`dueCheck`** = আগের মাসের বাকি + এই মাসের বিক্রি − এই মাসের আদায় − এই মাসের বাকি; `live` মাসে "বাকি" এখানে `dueAtEnd − advanceAtEnd` (খাতার হিসাব নিট ব্যালেন্সেই মেলে)। খাতা মিললে `"0.00"`; অন্যথায় ব্যবধান (টাকায়) যা টাইপে ভুল বা বাদ পড়া আদায়/বিক্রি ধরিয়ে দেয়। আগের মাসের বাকি অজানা হলে (যেমন প্রথম টাইপ করা মাস) `null`।
+- **`goLiveCheck`** (সফটওয়্যার চালুর সংযোগস্থল): সবচেয়ে নতুন টাইপ করা মাসের `typedDue` বনাম ওই মাস-শেষে সফটওয়্যারের গ্রাহকদের বাকি (`softwareDue`, প্রতিটা গ্রাহকের ধনাত্মক ব্যালেন্সের যোগফল; অগ্রিম আলাদা `softwareAdvance`-এ, বাকি থেকে কাটা নয়), আর `difference = typedDue − softwareDue`। `"0.00"` মানে প্রতিটা গ্রাহকের `openingBalance` খাতার সঙ্গে মিলেছে। কোনো সারি টাইপ না করা থাকলে `null`।
+- **গোপন ঘর (সার্ভারে বাদ, `null` নয়):** `purchaseAmount` শুধু `product.cost.view`, `purchaseQuantity` শুধু `purchase.view`, `commissionAmount` শুধু `commission.view` (owner-only), `dueAtEnd`/`advanceAtEnd`/`dueCheck`/`goLiveCheck` শুধু `customer.due.view` থাকলে।
 
 ### ত্রুটি
 
@@ -2631,10 +2644,11 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `EXPENSE_CATEGORY_NOT_FOUND` | 404 | - | ধরন নেই বা অন্য ব্যবসার |
 | `EXPENSE_ALREADY_VOID` | 409 | - | বাতিল খরচে আবার বদল বা বাতিলের চেষ্টা |
 | **হিসাব** (অংশ ১৪) | | | |
-| `IDEMPOTENCY_KEY_REQUIRED` | 400 | `Idempotency-Key` | `accounts/entries` বা `accounts/payments`-এ header নেই |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | `Idempotency-Key` | `accounts/entries`-এ header নেই (আগে `accounts/payments`-এও) |
 | `LEDGER_ENTRY_METHOD_UNKNOWN` | 400 | `method` | পদ্ধতি ব্যবসার তালিকায় নেই |
 | `ENTRY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `entryDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
+| `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | **আর আসে না** (পেমেন্ট বন্ধ); আগে: তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
+| `SUPPLIER_PAYMENT_NOT_ALLOWED` | 403 | - | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ, কারণ কেনাতেই টাকা খাতায় বের হয় |
 | **শুরুর হিসাব** (অংশ ১৪-খ) | | | |
 | `OPENING_BALANCE_NOT_FOUND` | 404 | - | শুরুর হিসাবের সারি নেই বা অন্য ব্যবসার |
 | `OPENING_BALANCE_DUPLICATE` | 409 | - | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |

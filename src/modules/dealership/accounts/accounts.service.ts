@@ -11,7 +11,7 @@ import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { BusinessLedgerService, LedgerEntryType } from './business-ledger.service';
-import { CreateLedgerEntryDto, CreateSupplierPaymentDto, LedgerListQueryDto } from './dto/requests';
+import { CreateLedgerEntryDto, LedgerListQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -24,7 +24,7 @@ const LEDGER_TYPES: LedgerEntryType[] = [
   'supplier_payment',
 ];
 
-/** A manual entry or supplier payment may be dated at most this many days back. */
+/** A manual entry may be dated at most this many days back. */
 const ENTRIES_BACKDATE_LIMIT_DAYS = 7;
 
 function isUniqueViolation(error: unknown, hint: string): boolean {
@@ -73,8 +73,8 @@ function toResponse(row: Row) {
 
 /**
  * The business-level general ledger: a KPI summary, the raw list, and the
- * only two entry points that let a person add a row directly (a manual
- * entry, or a supplier payment). Every other row is auto-entered by its own
+ * only entry point that lets a person add a row directly (a manual entry;
+ * supplier payments are turned off, see the controller). Every other row is auto-entered by its own
  * module (collections, expenses, purchases, commission receipts) through
  * `BusinessLedgerService`, which this service also uses for its own writes.
  */
@@ -135,11 +135,16 @@ export class AccountsService {
       net: moneyString(totalIn.sub(totalOut)),
       totalDue: moneyString(dueTotals._sum.currentBalance ?? ZERO),
       totalAdvance: moneyString((advanceTotals._sum.currentBalance ?? ZERO).abs()),
-      byType: LEDGER_TYPES.map((type) => ({
-        type,
-        in: moneyString(inByType.get(type) ?? ZERO),
-        out: moneyString(outByType.get(type) ?? ZERO),
-      })),
+      // The typed months have no ledger rows, so they are a line of their own: the lines add
+      // up to `totalIn` / `totalOut`.
+      byType: [
+        ...LEDGER_TYPES.map((type) => ({
+          type,
+          in: moneyString(inByType.get(type) ?? ZERO),
+          out: moneyString(outByType.get(type) ?? ZERO),
+        })),
+        { type: 'opening_balance', in: moneyString(openingIn), out: moneyString(openingOut) },
+      ],
     };
   }
 
@@ -214,72 +219,6 @@ export class AccountsService {
             entityType: 'business_ledger_entry',
             entityId: entryId,
             changes: { direction: dto.direction, amount: moneyString(amount), entryDate },
-            ip: actor.ip ?? null,
-          },
-          tx,
-        );
-        return entryId;
-      });
-      return { created: true, entry: await this.get(access, id) };
-    } catch (error) {
-      if (idempotencyKey && isUniqueViolation(error, 'idempotency')) {
-        const existing = await this.findByKey(access, actor, idempotencyKey);
-        if (existing) return { created: false, entry: existing };
-      }
-      throw error;
-    }
-  }
-
-  async createPayment(
-    access: BusinessAccess,
-    dto: CreateSupplierPaymentDto,
-    actor: Actor,
-    idempotencyKey: string,
-  ) {
-    const db = this.prisma.forBusiness(access.businessId);
-    const existing = await this.findByKey(access, actor, idempotencyKey);
-    if (existing) return { created: false, entry: existing };
-    const config = await this.context.config(access.businessId);
-    const amount = toDecimal(dto.amount);
-    if (!amount.greaterThan(0)) {
-      throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'amount');
-    }
-    if (!config.collectionMethods.includes(dto.method)) {
-      throw badRequest(
-        'LEDGER_ENTRY_METHOD_UNKNOWN',
-        'Not one of this business’s methods',
-        'method',
-      );
-    }
-    const paymentDate = checkBusinessDate(dto.paymentDate, {
-      timezone: config.timezone,
-      backdateLimitDays: ENTRIES_BACKDATE_LIMIT_DAYS,
-      mayBackdate: false,
-      subject: 'PAYMENT_DATE',
-      field: 'paymentDate',
-    });
-
-    try {
-      const id = await db.$transaction(async (tx) => {
-        const entryId = await this.ledger.append(tx, access.businessId, actor.userId, {
-          type: 'supplier_payment',
-          direction: 'out',
-          amount,
-          method: dto.method,
-          entryDate: paymentDate,
-          note: dto.note || null,
-          idempotencyKey,
-        });
-        // amount was already checked above zero, so a row was always written.
-        if (!entryId) throw new Error('unreachable: amount was checked above zero');
-        await this.audit.record(
-          {
-            businessId: access.businessId,
-            actorUserId: actor.userId,
-            action: 'business_ledger_entry.created',
-            entityType: 'business_ledger_entry',
-            entityId: entryId,
-            changes: { direction: 'out', amount: moneyString(amount), paymentDate },
             ip: actor.ip ?? null,
           },
           tx,

@@ -2,17 +2,13 @@ import { Body, Controller, Get, Headers, Post, Query, Req, Res } from '@nestjs/c
 import type { Response } from 'express';
 import { requiredIdempotencyKeyOf } from '../../../core/common/idempotency';
 import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
+import { forbidden } from '../../../core/errors';
 import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import { Actor } from '../master-data/master-data.common';
 import { AccountsService } from './accounts.service';
-import {
-  AccountsSummaryQueryDto,
-  CreateLedgerEntryDto,
-  CreateSupplierPaymentDto,
-  LedgerListQueryDto,
-} from './dto/requests';
+import { AccountsSummaryQueryDto, CreateLedgerEntryDto, LedgerListQueryDto } from './dto/requests';
 import { AccountsSummaryResponse, LedgerEntryResponse, LedgerListResponse } from './dto/responses';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
@@ -59,25 +55,18 @@ export class AccountsController {
     return result.entry;
   }
 
-  /** Required `Idempotency-Key`: the same key again returns the same payment (200). */
+  /**
+   * Turned off (owner's decision, 2026-12-09). A purchase is always paid on the spot and
+   * already writes its money-out entry, and a supplier payment is linked to no purchase, so
+   * paying for a purchase here would take the same money out twice. Refused before anything
+   * is read or written; old `supplier_payment` rows stay readable in the ledger.
+   */
   @Post('payments')
   @RequirePermission('payment.create')
-  @SerializeWith(LedgerEntryResponse)
-  async createPayment(
-    @CurrentAccess() access: BusinessAccess,
-    @CurrentAuth() auth: AuthContext,
-    @Body() body: CreateSupplierPaymentDto,
-    @Headers('idempotency-key') key: string | undefined,
-    @Req() request: AppRequest,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.accounts.createPayment(
-      access,
-      body,
-      actorOf(auth, request),
-      requiredIdempotencyKeyOf(key),
+  createPayment(): never {
+    throw forbidden(
+      'SUPPLIER_PAYMENT_NOT_ALLOWED',
+      'Supplier payments are turned off: a purchase already records the money paid',
     );
-    response.status(result.created ? 201 : 200);
-    return result.entry;
   }
 }

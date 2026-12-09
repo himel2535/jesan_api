@@ -13,7 +13,14 @@ import { resolveDateRange } from '../business-dates';
 import { DealershipContext } from '../master-data/master-data.context';
 import { quantityString } from '../stock/stock-ledger';
 import { PurchasesReportQueryDto } from './dto/requests';
-import { periodLabel, periodOfDb, productRefs, supplierRefs, ZERO } from './report-helpers';
+import {
+  openingRow,
+  periodLabel,
+  periodOfDb,
+  productRefs,
+  supplierRefs,
+  ZERO,
+} from './report-helpers';
 import { pageInfo, rowWindow, sliceWindow } from './report-window';
 
 interface Sums {
@@ -72,12 +79,22 @@ export class PurchasesReportService {
         ),
       ),
     };
+    // Typed months have no supplier, product or day: by month each is its own row already; in
+    // every other grouping they stand in `opening`, so the rows add up to the totals.
+    const opening =
+      query.groupBy === 'month'
+        ? null
+        : openingRow(
+            openingRows.reduce((sum, row) => sum.add(row.purchaseAmount), ZERO),
+            openingRows.reduce((sum, row) => sum.add(row.purchaseQuantity), ZERO),
+          );
     const answer = (items: unknown[], total: number) => ({
       from,
       to,
       groupBy: query.groupBy,
       items,
       ...totals,
+      opening,
       ...pageInfo(query, total),
     });
 

@@ -13,7 +13,10 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { daysBetween, resolveDateRange } from '../business-dates';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CashBookService } from '../cashbook/cash-book.service';
-import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
+import {
+  OpeningBalancesService,
+  type OpeningFlowTotals,
+} from '../opening-balances/opening-balances.service';
 import {
   CollectionsReportQueryDto,
   DailySummaryQueryDto,
@@ -23,7 +26,7 @@ import {
   StockMovementsReportQueryDto,
   StockReportQueryDto,
 } from './dto/requests';
-import { customerRefs, productRefs } from './report-helpers';
+import { customerRefs, openingRow, productRefs } from './report-helpers';
 import { pageInfo, rowWindow, sliceWindow, type ReportPaging } from './report-window';
 
 const ZERO = new Prisma.Decimal(0);
@@ -53,11 +56,23 @@ export class ReportsService {
   async sales(access: BusinessAccess, query: SalesReportQueryDto) {
     const config = await this.context.config(access.businessId);
     const { from, to } = resolveDateRange(query, config.timezone);
+    // Owner-typed pre-platform months have no date, customer, product or category, so they
+    // join the report's totals and stand in a row of their own (`opening`): the rows and that
+    // row add up to the totals.
+    const openingFlows = await this.openingBalances.flowTotalsInRange(access.businessId, from, to);
+    const result = await this.salesRows(access, query, { from, to, config }, openingFlows);
+    return { ...result, opening: openingRow(openingFlows.sales, openingFlows.salesQuantity) };
+  }
+
+  private async salesRows(
+    access: BusinessAccess,
+    query: SalesReportQueryDto,
+    window: { from: string; to: string; config: { defaultUnitKey: string } },
+    openingFlows: OpeningFlowTotals,
+  ) {
+    const { from, to, config } = window;
     const db = this.prisma.forBusiness(access.businessId);
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
-    // Owner-typed pre-platform months have no date, customer, product or
-    // category, so they can only ever join the report's totals, never a row.
-    const openingFlows = await this.openingBalances.flowTotalsInRange(access.businessId, from, to);
     const withOpening = (totals: { quantity: Prisma.Decimal; amount: Prisma.Decimal }) => ({
       quantity: totals.quantity.add(openingFlows.salesQuantity),
       amount: totals.amount.add(openingFlows.sales),
@@ -348,9 +363,10 @@ export class ReportsService {
       db.collection.aggregate({ where, _sum: { amount: true } }),
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
-    // Owner-typed pre-platform months (whose 1st is in the range) join the grand total only: they
-    // have no day or method, so no `items` row carries them.
+    // Owner-typed pre-platform months (whose 1st is in the range) have no day or method, so no
+    // `items` row carries them: they join the grand total and stand in `opening`.
     const totalAmount = (liveTotal._sum.amount ?? ZERO).add(openingFlows.collection);
+    const opening = openingRow(openingFlows.collection);
 
     if (query.groupBy === 'transaction') {
       const [rows, total] = await Promise.all([
@@ -387,6 +403,7 @@ export class ReportsService {
           method: row.method,
         })),
         totalAmount: moneyString(totalAmount),
+        opening,
         ...pageInfo(query, total),
       };
     }
@@ -413,6 +430,7 @@ export class ReportsService {
           amount: moneyString(row._sum.amount ?? ZERO),
         })),
         totalAmount: moneyString(totalAmount),
+        opening,
         ...pageInfo(query, total.length),
       };
     }
@@ -438,6 +456,7 @@ export class ReportsService {
         amount: moneyString(row._sum.amount ?? ZERO),
       })),
       totalAmount: moneyString(totalAmount),
+      opening,
       ...pageInfo(query, total.length),
     };
   }
@@ -612,6 +631,9 @@ export class ReportsService {
       select: { period: true, expenseAmount: true },
     });
     const openingTotal = sumOf(openingRows.map((row) => row.expenseAmount));
+    // By transaction or kind no row can carry them, so they stand in `opening`; by month each
+    // typed month is its own row already, so `opening` is null there.
+    const opening = openingRow(openingTotal);
 
     if (query.groupBy === 'transaction') {
       // One line per expense: the only expense view that pages, since a window can hold many.
@@ -654,6 +676,7 @@ export class ReportsService {
           note: row.note,
         })),
         totalAmount: moneyString((sum._sum.amount ?? ZERO).add(openingTotal)),
+        opening,
         ...pageInfo(query, total),
       };
     }
@@ -684,6 +707,7 @@ export class ReportsService {
         groupBy: query.groupBy,
         items,
         totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount)).add(openingTotal)),
+        opening,
       };
     }
 
@@ -723,6 +747,7 @@ export class ReportsService {
       groupBy: query.groupBy,
       items,
       totalAmount: moneyString(sumOf(rows.map((row) => row._sum.amount)).add(openingTotal)),
+      opening: null,
     };
   }
 

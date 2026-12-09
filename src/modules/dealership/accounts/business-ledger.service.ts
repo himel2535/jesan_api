@@ -56,7 +56,8 @@ export class BusinessLedgerService {
 
   /**
    * Restates the active entry of a source document after it was corrected: the
-   * amount, and the date when the document moved to another day, so the entry
+   * amount, the method (so the money moves between the cash and bank buckets
+   * with it), and the date when the document moved to another day, so the entry
    * keeps counting in the document's own month. Updates the row in place rather
    * than adding a second one — the entry mirrors one document, so a correction
    * is not a new money movement. Appends one when none is active, for documents
@@ -76,7 +77,11 @@ export class BusinessLedgerService {
         referenceId: reference.referenceId,
         status: 'active',
       },
-      data: { amount: entry.amount, entryDate: toDbDate(entry.entryDate) },
+      data: {
+        amount: entry.amount,
+        method: entry.method ?? null,
+        entryDate: toDbDate(entry.entryDate),
+      },
     });
     if (count === 0) {
       await this.append(tx, businessId, actorUserId, {

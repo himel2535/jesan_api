@@ -33,6 +33,13 @@ class CashBookDay {
   @Expose() closing!: string;
 }
 
+/** The typed opening-balance months inside the range, which have no day of their own. */
+class CashBookOpeningFlows {
+  @Expose() in!: string;
+  @Expose() out!: string;
+  @Expose() net!: string;
+}
+
 export class CashBookResponse {
   @Expose() from!: string;
   @Expose() to!: string;
@@ -43,6 +50,8 @@ export class CashBookResponse {
   @Expose() @Type(() => CashBookMethodRow) byMethod!: CashBookMethodRow[];
   /** Only the days something happened, oldest first. */
   @Expose() @Type(() => CashBookDay) days!: CashBookDay[];
+  /** All days plus this row equal `totals.in` / `totals.out`; null when the range has none. */
+  @Expose() @Type(() => CashBookOpeningFlows) openingFlows!: CashBookOpeningFlows | null;
   @Expose() page!: number;
   @Expose() pageSize!: number;
   @Expose() total!: number;

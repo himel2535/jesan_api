@@ -203,7 +203,9 @@ export class CashBookService {
     // range join the totals and the closing balance, but (having no day) never a day row.
     const totalIn = totalCollections.add(openingRangeIn);
     const totalOut = totalExpenses.add(totalPurchases).add(openingRangeOut);
-    const closingBalance = running.add(openingRangeIn).sub(openingRangeOut);
+    // From the whole range, never from the page's running balance (which stops at the page's
+    // last day, so it was short on every page but the last).
+    const closingBalance = openingBalance.add(totalIn).sub(totalOut);
     const cashIn = sumWhere(collectionSums, (row) => cashMethods.has(row.method));
     const cashExpenseOut = sumWhere(expenseSums, (row) => cashMethods.has(row.method));
     const cashOut = cashExpenseOut.add(totalPurchases); // purchases were already filtered to cash methods
@@ -234,6 +236,16 @@ export class CashBookService {
           net: moneyString(sums.in.sub(sums.out)),
         })),
       days: dayRows,
+      // The typed months inside the range as a row of their own (they have no day): the day
+      // rows plus this row add up to `totals.in` / `totals.out`. Null when there are none.
+      openingFlows:
+        openingRangeIn.isZero() && openingRangeOut.isZero()
+          ? null
+          : {
+              in: moneyString(openingRangeIn),
+              out: moneyString(openingRangeOut),
+              net: moneyString(openingRangeIn.sub(openingRangeOut)),
+            },
       page,
       pageSize: PAGE_SIZE,
       total,

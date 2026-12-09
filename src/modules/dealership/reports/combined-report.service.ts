@@ -22,6 +22,7 @@ import {
   periodsBetween,
   supplierRefs,
   ZERO,
+  duesAt,
   type ScopedDb,
 } from './report-helpers';
 import { changeOf, periodFigures, previousWindow } from './report-comparison';
@@ -83,6 +84,20 @@ export function combinedDetail(from: string, to: string): Detail {
  * Months typed in Opening Balance (their 1st inside the window) join the totals, and their own
  * month row when the window is shown by month; they have no day and no records.
  */
+/** One row of the sheet, as the API sends it. */
+function rowOf(key: string, bucket: Bucket) {
+  return {
+    key,
+    salesAmount: moneyString(bucket.salesAmount),
+    salesQuantity: quantityString(bucket.salesQuantity),
+    collectionAmount: moneyString(bucket.collectionAmount),
+    expenseAmount: moneyString(bucket.expenseAmount),
+    purchaseQuantity: quantityString(bucket.purchaseQuantity),
+    purchaseAmount: moneyString(bucket.purchaseAmount),
+    commissionAmount: moneyString(bucket.commissionAmount),
+  };
+}
+
 @Injectable()
 export class CombinedReportService {
   constructor(
@@ -177,7 +192,7 @@ export class CombinedReportService {
           commissionAmount: true,
         },
       }),
-      can('customer.due.view') ? this.dueAtEndOf(db, to) : none,
+      can('customer.due.view') ? duesAt(db, [to]).then(([split]) => split ?? null) : none,
       can('profit.view') ? this.dashboard.financeSummary(access, { from, to }) : none,
       can('cashbook.view') ? this.dashboard.cashbook(access, { from, to }) : none,
       periodFigures(db, earlier, {
@@ -197,6 +212,7 @@ export class CombinedReportService {
     const rows = new Map(keys.map((key) => [key, emptyBucket()]));
     const touched = new Set<string>();
     const total = emptyBucket();
+    const opening = emptyBucket();
     const keyOf = (date: Date) =>
       detail === 'month' ? periodLabel(periodOfDb(date)) : fromDbDate(date);
     const add = (date: Date | null, apply: (bucket: Bucket) => void) => {
@@ -256,6 +272,9 @@ export class CombinedReportService {
           apply(bucket);
           touched.add(periodLabel(row.period));
         }
+      } else {
+        // A typed month has no day: by day it stands in a row of its own, so the rows add up.
+        apply(opening);
       }
     }
     if (detail === 'month') dropLeadingEmpty(rows, touched);
@@ -295,7 +314,9 @@ export class CombinedReportService {
       purchaseAmount: moneyString(total.purchaseAmount),
       commissionAmount: moneyString(total.commissionAmount),
       commissionCount: count(commissions),
-      dueAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd),
+      // Summed apart: one customer's advance never hides another's due.
+      dueAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd.due),
+      advanceAtEnd: dueAtEnd === null ? undefined : moneyString(dueAtEnd.advance),
       profit: finance
         ? {
             cogs: finance.cogs,
@@ -333,39 +354,11 @@ export class CombinedReportService {
         detail === 'transaction'
           ? await this.transactions(db, range, seesPurchases, seesCommission)
           : undefined,
-      rows: [...rows.entries()].map(([key, bucket]) => ({
-        key,
-        salesAmount: moneyString(bucket.salesAmount),
-        salesQuantity: quantityString(bucket.salesQuantity),
-        collectionAmount: moneyString(bucket.collectionAmount),
-        expenseAmount: moneyString(bucket.expenseAmount),
-        purchaseQuantity: quantityString(bucket.purchaseQuantity),
-        purchaseAmount: moneyString(bucket.purchaseAmount),
-        commissionAmount: moneyString(bucket.commissionAmount),
-      })),
+      rows: [...rows.entries()].map(([key, bucket]) => rowOf(key, bucket)),
+      // By day (or transaction) the typed months inside the window; null by month (each typed
+      // month is its own row there) or when the window holds none.
+      openingRow: detail !== 'month' && openingRows.length > 0 ? rowOf('opening', opening) : null,
     };
-  }
-
-  /**
-   * What customers owed at the end of `to`, from the same customer balances as every other due:
-   * what they owe now, less every delivery and plus every collection dated after `to`.
-   */
-  private async dueAtEndOf(db: ScopedDb, to: string): Promise<Prisma.Decimal> {
-    const after = { gt: toDbDate(to) };
-    const [customers, delivered, collected] = await Promise.all([
-      db.customer.aggregate({ _sum: { currentBalance: true } }),
-      db.delivery.aggregate({
-        where: { status: 'active', deliveryDate: after },
-        _sum: { totalAmount: true },
-      }),
-      db.collection.aggregate({
-        where: { status: 'active', collectionDate: after },
-        _sum: { amount: true },
-      }),
-    ]);
-    return (customers._sum.currentBalance ?? ZERO)
-      .sub(delivered._sum.totalAmount ?? ZERO)
-      .add(collected._sum.amount ?? ZERO);
   }
 
   /** Every record of a short window, oldest first; each list is capped like a printed report. */

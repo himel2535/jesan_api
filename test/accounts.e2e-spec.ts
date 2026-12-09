@@ -395,52 +395,38 @@ describe.skipIf(!hasDatabase)('accounts (business ledger)', () => {
     });
   });
 
-  describe('supplier payments', () => {
-    it('records a payment with a required Idempotency-Key, saving once per key', async () => {
-      const key = `pay-${String(Date.now())}`;
-      const first = await post(
-        'accountant',
-        'accounts/payments',
-        { amount: '900', method: 'bank', note: 'Cement Ltd invoice' },
-        { 'Idempotency-Key': key },
-      ).expect(201);
-      const again = await post(
-        'accountant',
-        'accounts/payments',
-        { amount: '900', method: 'bank', note: 'Cement Ltd invoice' },
-        { 'Idempotency-Key': key },
-      ).expect(200);
-      expect((again.body as LedgerEntryBody).id).toBe((first.body as LedgerEntryBody).id);
-      expect(first.body).toMatchObject({
-        type: 'supplier_payment',
-        direction: 'out',
-        amount: '900.00',
-        method: 'bank',
-      });
-
-      const missingKey = (
-        await post('accountant', 'accounts/payments', { amount: '10', method: 'cash' }).expect(400)
-      ).body as ErrorBody;
-      expect(missingKey.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
-    });
-
-    it('refuses too far back and from someone without payment.create', async () => {
-      const old = (
+  describe('supplier payments (turned off)', () => {
+    it('refuses every payment before writing anything: a purchase already took the money out', async () => {
+      const db = t.prisma.forBusiness(shop.id);
+      const before = await db.businessLedgerEntry.count({ where: { type: 'supplier_payment' } });
+      const refused = (
         await post(
           'accountant',
           'accounts/payments',
-          { amount: '10', method: 'cash', paymentDate: addDays(TODAY, -8) },
-          { 'Idempotency-Key': `p-${String(Date.now())}-1` },
-        ).expect(400)
+          { amount: '900', method: 'bank', note: 'Cement Ltd invoice' },
+          { 'Idempotency-Key': `pay-${String(Date.now())}` },
+        ).expect(403)
       ).body as ErrorBody;
-      expect(old).toMatchObject({ code: 'PAYMENT_DATE_TOO_OLD', field: 'paymentDate' });
+      expect(refused.code).toBe('SUPPLIER_PAYMENT_NOT_ALLOWED');
+      // No body or header is even looked at.
+      const bare = (await post('accountant', 'accounts/payments', {}).expect(403))
+        .body as ErrorBody;
+      expect(bare.code).toBe('SUPPLIER_PAYMENT_NOT_ALLOWED');
+      expect(await db.businessLedgerEntry.count({ where: { type: 'supplier_payment' } })).toBe(
+        before,
+      );
+    });
 
-      await post(
-        'manager',
-        'accounts/payments',
-        { amount: '10', method: 'cash' },
-        { 'Idempotency-Key': `p-${String(Date.now())}-2` },
-      ).expect(403);
+    it('still refuses someone without payment.create with the plain permission error', async () => {
+      const refused = (
+        await post(
+          'manager',
+          'accounts/payments',
+          { amount: '10', method: 'cash' },
+          { 'Idempotency-Key': `p-${String(Date.now())}-2` },
+        ).expect(403)
+      ).body as ErrorBody;
+      expect(refused.code).not.toBe('SUPPLIER_PAYMENT_NOT_ALLOWED');
     });
   });
 });

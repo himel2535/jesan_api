@@ -12,7 +12,7 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange } from '../business-dates';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CommissionReportQueryDto } from './dto/requests';
-import { periodLabel, periodOfDb, ZERO } from './report-helpers';
+import { openingRow, periodLabel, periodOfDb, ZERO } from './report-helpers';
 import { pageInfo, rowWindow, sliceWindow } from './report-window';
 
 /**
@@ -43,12 +43,19 @@ export class CommissionReportService {
     const totalAmount = moneyString(
       openingRows.reduce((sum, row) => sum.add(row.commissionAmount), live._sum.amount ?? ZERO),
     );
+    // Typed months have no day: by month each is its own row already; by transaction or date
+    // they stand in `opening`, so the rows add up to the total.
+    const opening =
+      query.groupBy === 'month'
+        ? null
+        : openingRow(openingRows.reduce((sum, row) => sum.add(row.commissionAmount), ZERO));
     const answer = (items: unknown[], total: number) => ({
       from,
       to,
       groupBy: query.groupBy,
       items,
       totalAmount,
+      opening,
       ...pageInfo(query, total),
     });
 

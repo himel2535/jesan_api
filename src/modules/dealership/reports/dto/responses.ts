@@ -60,6 +60,22 @@ class SalesReportRow {
   @Expose() unitPrice?: string;
 }
 
+/**
+ * The owner-typed opening-balance months inside the window, as one row of their own (they have
+ * no day, customer, product, method or kind for any other row to carry them). `null` when the
+ * window holds none. Every page's rows (all pages together) plus this row equal the totals.
+ */
+export class OpeningRowResponse {
+  @Expose() amount!: string;
+  @Expose() quantity?: string;
+}
+
+/** As `OpeningRowResponse`, with the purchase money hidden without `product.cost.view`. */
+export class PurchasesOpeningRowResponse {
+  @VisibleWith('product.cost.view') amount!: string;
+  @Expose() quantity?: string;
+}
+
 export class SalesReportResponse extends PageInfo {
   @Expose() from!: string;
   @Expose() to!: string;
@@ -67,6 +83,7 @@ export class SalesReportResponse extends PageInfo {
   @Expose() @Type(() => SalesReportRow) items!: SalesReportRow[];
   @Expose() totalQuantity!: string;
   @Expose() totalAmount!: string;
+  @Expose() @Type(() => OpeningRowResponse) opening!: OpeningRowResponse | null;
   /** Active deliveries in the window. */
   @Expose() totalCount!: number;
   @Expose() @Type(() => SalesComparison) comparison!: SalesComparison;
@@ -102,6 +119,7 @@ export class CollectionsReportResponse extends PageInfo {
   @Expose() groupBy!: string;
   @Expose() @Type(() => CollectionsReportRow) items!: CollectionsReportRow[];
   @Expose() totalAmount!: string;
+  @Expose() @Type(() => OpeningRowResponse) opening!: OpeningRowResponse | null;
   @Expose() totalCount!: number;
   @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
 }
@@ -191,6 +209,8 @@ export class ExpensesReportResponse {
   @Expose() groupBy!: string;
   @Expose() @Type(() => ExpensesReportRow) items!: ExpensesReportRow[];
   @Expose() totalAmount!: string;
+  /** Null by month: each typed month is that month's own row. */
+  @Expose() @Type(() => OpeningRowResponse) opening!: OpeningRowResponse | null;
   @Expose() totalCount!: number;
   @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
   @Expose() page?: number;
@@ -239,6 +259,10 @@ export class PurchasesReportResponse extends PageInfo {
   @Expose() totalCount!: number;
   @Expose() totalQuantity!: string;
   @VisibleWith('product.cost.view') totalAmount!: string;
+  /** Null by month: each typed month is that month's own row. */
+  @Expose()
+  @Type(() => PurchasesOpeningRowResponse)
+  opening!: PurchasesOpeningRowResponse | null;
   @Expose() @Type(() => PurchasesComparison) comparison!: PurchasesComparison;
 }
 
@@ -259,6 +283,8 @@ export class CommissionReportResponse extends PageInfo {
   @Expose() groupBy!: string;
   @Expose() @Type(() => CommissionReportRow) items!: CommissionReportRow[];
   @Expose() totalAmount!: string;
+  /** Null by month: each typed month is that month's own row. */
+  @Expose() @Type(() => OpeningRowResponse) opening!: OpeningRowResponse | null;
   @Expose() totalCount!: number;
   @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
 }
@@ -301,7 +327,10 @@ export class CombinedTotalsResponse {
   @VisibleWith('product.cost.view') purchaseAmount!: string;
   @VisibleWith('commission.view') commissionAmount!: string;
   @VisibleWith('commission.view') commissionCount!: number;
+  /** Customers' due at the end of `to`, each customer's own positive balance summed. */
   @VisibleWith('customer.due.view') dueAtEnd!: string;
+  /** Customers' advance at the end of `to`, summed apart from the due (never netted). */
+  @VisibleWith('customer.due.view') advanceAtEnd!: string;
   @VisibleWith('profit.view') @Type(() => CombinedProfit) profit!: CombinedProfit;
   @VisibleWith('cashbook.view') @Type(() => CombinedCash) cash!: CombinedCash;
 }
@@ -420,6 +449,11 @@ export class CombinedReportResponse {
   @Expose() @Type(() => CombinedPreviousResponse) previous!: CombinedPreviousResponse;
   @Expose() @Type(() => CombinedChangeResponse) change!: CombinedChangeResponse;
   @Expose() @Type(() => CombinedRowResponse) rows!: CombinedRowResponse[];
+  /**
+   * By day or transaction: the typed opening-balance months inside the window as one row (key
+   * `opening`), so `rows` plus this row add up to `totals`. Null by month or when there are none.
+   */
+  @Expose() @Type(() => CombinedRowResponse) openingRow!: CombinedRowResponse | null;
   @Expose() @Type(() => CombinedTransactionsResponse) transactions?: CombinedTransactionsResponse;
 }
 
@@ -466,7 +500,10 @@ export class FiscalYearMonthResponse {
   @Expose() collectionAmount!: string;
   @Expose() expenseAmount!: string;
   @VisibleWith('commission.view') commissionAmount!: string;
+  /** Live months: each customer's own due summed. Typed months: the owner's due. */
   @VisibleWith('customer.due.view') dueAtEnd!: string | null;
+  /** Live months only: customers' advance, summed apart from the due (never netted). */
+  @VisibleWith('customer.due.view') advanceAtEnd!: string | null;
   @VisibleWith('customer.due.view') dueCheck!: string | null;
 }
 
@@ -479,6 +516,7 @@ export class FiscalYearTotalsResponse {
   @Expose() expenseAmount!: string;
   @VisibleWith('commission.view') commissionAmount!: string;
   @VisibleWith('customer.due.view') dueAtEnd!: string | null;
+  @VisibleWith('customer.due.view') advanceAtEnd!: string | null;
 }
 
 /** The fiscal year before, with the same gates as `totals` (no due: it is a snapshot). */
@@ -510,6 +548,8 @@ export class FiscalYearGoLiveResponse {
   @Expose() month!: number;
   @Expose() typedDue!: string;
   @Expose() softwareDue!: string;
+  /** Customers' advance at the same month's end, shown beside the due, never taken off it. */
+  @Expose() softwareAdvance!: string;
   @Expose() difference!: string;
 }
 
