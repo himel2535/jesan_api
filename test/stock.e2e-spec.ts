@@ -107,14 +107,14 @@ describe.skipIf(!hasDatabase)('stock', () => {
 
   it('lists stock per product; the salesman sees quantities, never prices', async () => {
     const opc = await newProduct('Stock List OPC');
-    await buy(opc, '120', '571.50');
+    await buy(opc, '120', '571');
     const forManager = await get(
       t.server,
       path('stock?search=stock%20list'),
       who('manager'),
     ).expect(200);
     const item = (forManager.body as { items: StockItem[] }).items[0];
-    expect(item).toMatchObject({ id: opc, currentStock: '120', lastPurchasePrice: '571.50' });
+    expect(item).toMatchObject({ id: opc, currentStock: '120', lastPurchasePrice: '571.00' });
     const forSalesman = await get(
       t.server,
       path('stock?search=stock%20list'),
@@ -124,7 +124,7 @@ describe.skipIf(!hasDatabase)('stock', () => {
     expect(seen?.currentStock).toBe('120');
     expect(seen).not.toHaveProperty('lastPurchasePrice');
     expect(seen).not.toHaveProperty('lastPurchasedAt');
-    expect(JSON.stringify(forSalesman.body)).not.toContain('571.50');
+    expect(JSON.stringify(forSalesman.body)).not.toContain('571.00');
     await get(t.server, path('stock'), who('accountant')).expect(403);
   });
 

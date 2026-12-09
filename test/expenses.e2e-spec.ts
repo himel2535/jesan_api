@@ -251,13 +251,13 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
   describe('creating an expense', () => {
     it('numbers it from the business config and keeps money a string', async () => {
       const created = await expense('accountant', {
-        amount: '5450.50',
+        amount: '5450',
         note: 'November salary',
         proofNote: 'Voucher 12, file A',
       });
       expect(created.code).toMatch(/^EXP-\d{4}$/);
       expect(created).toMatchObject({
-        amount: '5450.50',
+        amount: '5450.00',
         method: 'cash',
         expenseDate: TODAY,
         status: 'active',
@@ -273,14 +273,22 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
         await post(
           'rodManager',
           'expenses',
-          { categoryId: rodKinds[0]?.id, method: 'bank', amount: '12.3' },
+          { categoryId: rodKinds[0]?.id, method: 'bank', amount: '12.00' },
           {},
           rods.slug,
         ).expect(201)
       ).body as ExpenseBody;
       expect(rodExpense.code).toMatch(/^RE-\d{4}$/);
-      // Money always has two places, whatever decimals the units allow.
-      expect(rodExpense.amount).toBe('12.30');
+      // Money always leaves with two places, whatever decimals the units allow.
+      expect(rodExpense.amount).toBe('12.00');
+      // Whole Taka only: paisa is refused.
+      await post(
+        'rodManager',
+        'expenses',
+        { categoryId: rodKinds[0]?.id, method: 'bank', amount: '12.30' },
+        {},
+        rods.slug,
+      ).expect(400);
       const tooPrecise = (
         await post(
           'rodManager',

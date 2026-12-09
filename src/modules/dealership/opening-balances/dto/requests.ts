@@ -1,11 +1,10 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
-import { MONEY_PATTERN } from '../../../../core/common/money';
+import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { QUANTITY_PATTERN } from '../../purchases/dto/requests';
 import { ReasonDto } from '../../expenses/dto/requests';
 import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
 
-const MONEY_MESSAGE = 'must be an amount like "570" or "570.50" (as a string)';
 const QUANTITY_MESSAGE = 'must be a quantity like "500" or "500.250" (as a string)';
 
 export class OpeningBalanceListQueryDto {

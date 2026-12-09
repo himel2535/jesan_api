@@ -164,7 +164,7 @@ describe.skipIf(!hasDatabase)('purchases', () => {
       const pcc = await newProduct();
       const response = await buy('manager', [
         { productId: opc, quantity: '500', unitPrice: '570' },
-        { productId: pcc, quantity: '200', unitPrice: '545.50' },
+        { productId: pcc, quantity: '200', unitPrice: '545' },
       ]).expect(201);
       const body = response.body as PurchaseBody;
       expect(body).toMatchObject({
@@ -172,13 +172,13 @@ describe.skipIf(!hasDatabase)('purchases', () => {
         purchaseDate: TODAY,
         status: 'active',
         totalQuantity: '700',
-        totalAmount: '394100.00',
+        totalAmount: '394000.00',
         itemCount: 2,
         supplier: { code: expect.any(String) as string },
       });
       expect(body.items.map((line) => [line.quantity, line.unitPrice, line.lineTotal])).toEqual([
         ['500', '570.00', '285000.00'],
-        ['200', '545.50', '109100.00'],
+        ['200', '545.00', '109000.00'],
       ]);
 
       expect(await stockOf(opc)).toEqual({
@@ -200,7 +200,7 @@ describe.skipIf(!hasDatabase)('purchases', () => {
       await expectConsistent();
     });
 
-    it('rounds line totals half up, the same as the database CHECK', async () => {
+    it('rounds line totals half up to whole Taka; older 2-place lines still pass the CHECK', async () => {
       const kgShop = await data.createBusiness('buy-kg', {
         units: [{ key: 'kg', nameEn: 'Kilogram', nameBn: 'কেজি', decimals: 3 }],
         defaultUnit: 'kg',
@@ -216,13 +216,16 @@ describe.skipIf(!hasDatabase)('purchases', () => {
         ).body as { id: string }
       ).id;
       const rod = await newProduct(kgShop.slug, category);
-      // 0.005 kg × 1.00 = 0.005 → 0.01; 1.235 × 0.10 = 0.1235 → 0.12; 2.5 × 0.03 = 0.075 → 0.08
+      // 0.005 kg × 1 = 0.005 → 0; 0.5 × 1 → 1; 1.235 × 10 = 12.35 → 12;
+      // 2.5 × 1333 = 3332.5 → 3333; 12.345 × 99 = 1222.155 → 1222
       const cases: [string, string, string][] = [
-        ['0.005', '1', '0.01'],
-        ['1.235', '0.10', '0.12'],
-        ['2.5', '0.03', '0.08'],
-        ['12.345', '99.99', '1234.38'],
+        ['0.005', '1', '0.00'],
+        ['0.5', '1', '1.00'],
+        ['1.235', '10', '12.00'],
+        ['2.5', '1333', '3333.00'],
+        ['12.345', '99', '1222.00'],
       ];
+      let last: PurchaseBody | undefined;
       for (const [quantity, unitPrice, expected] of cases) {
         const response = await buy(
           'owner',
@@ -231,8 +234,26 @@ describe.skipIf(!hasDatabase)('purchases', () => {
           {},
           kgShop.slug,
         ).expect(201);
-        expect((response.body as PurchaseBody).items[0]?.lineTotal).toBe(expected);
+        last = response.body as PurchaseBody;
+        expect(last.items[0]?.lineTotal).toBe(expected);
       }
+      // Paisa in the price is refused.
+      await buy(
+        'owner',
+        [{ productId: rod, quantity: '1', unitPrice: '0.10' }],
+        {},
+        {},
+        kgShop.slug,
+      ).expect(400);
+      // A line saved before whole Taka (rounded to 2 places) still passes the CHECK;
+      // anything else is refused by the database.
+      const lineId = last?.items[0]?.id ?? '';
+      const items = t.prisma.forBusiness(kgShop.id).purchaseItem;
+      await items.update({ where: { id: lineId }, data: { lineTotal: '1222.16' } });
+      await expect(
+        items.update({ where: { id: lineId }, data: { lineTotal: '1222.50' } }),
+      ).rejects.toThrow();
+      await items.update({ where: { id: lineId }, data: { lineTotal: '1222' } });
       await buy(
         'owner',
         [{ productId: rod, quantity: '0.0001', unitPrice: '1' }],
@@ -440,7 +461,7 @@ describe.skipIf(!hasDatabase)('purchases', () => {
     it('hides prices and totals from viewers without product.cost.view', async () => {
       const opc = await newProduct();
       const created = (
-        await buy('manager', [{ productId: opc, quantity: '3', unitPrice: '571.25' }]).expect(201)
+        await buy('manager', [{ productId: opc, quantity: '3', unitPrice: '571' }]).expect(201)
       ).body as PurchaseBody;
       // Give the salesman purchase.view only.
       const matrix = await get(t.server, path('roles/permissions'), who('owner')).expect(200);
@@ -459,7 +480,7 @@ describe.skipIf(!hasDatabase)('purchases', () => {
       expect(body).not.toHaveProperty('totalAmount');
       expect(body.items[0]).not.toHaveProperty('unitPrice');
       expect(body.items[0]).not.toHaveProperty('lineTotal');
-      expect(JSON.stringify(detail.body)).not.toContain('571.25');
+      expect(JSON.stringify(detail.body)).not.toContain('571.00');
       const list = await get(t.server, path('purchases'), who('salesman')).expect(200);
       expect(JSON.stringify(list.body)).not.toContain('totalAmount');
       await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {

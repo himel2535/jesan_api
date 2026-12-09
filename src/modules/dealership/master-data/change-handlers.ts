@@ -43,7 +43,7 @@ function money(value: unknown, field: string, signed = false): string {
   if (typeof value !== 'string' || !pattern.test(value)) {
     throw badRequest(
       `${codeSubject(field)}_INVALID`,
-      `${field} must be an amount like "570.50" (as a string)`,
+      `${field} must be a whole Taka amount like "570" (as a string)`,
       `proposedChange.${field}`,
     );
   }

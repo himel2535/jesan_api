@@ -38,7 +38,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 | প্রমাণীকরণ | সব route ডিফল্টে লগইন লাগে; শুধু health ও `login`/`refresh`/`logout` খোলা |
 | ব্যবসার route | `/b/:businessSlug/...`, যেমন `/b/akij-cement/users` |
 | তালিকা | প্রতি পাতায় ১০টা, `?page=1` থেকে শুরু; উত্তর `{ items, page, pageSize, total }` |
-| টাকা | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং (`"570"` বা `"570.50"`), সংখ্যা নয় |
+| টাকা | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং, সংখ্যা নয়। পাঠানো টাকা **পূর্ণ টাকা** (`"570"`, বা `"570.00"`); পয়সা (`"570.50"`) 400 `VALIDATION_FAILED` (মালিক, ২০২৬-১২-০৮)। আগের রেকর্ডে পয়সা থাকলে তা যেমন আছে তেমনই আসে |
 
 - request body-তে অঘোষিত কোনো ফিল্ড পাঠালে 400 (`property x should not exist`)।
 - টাকা কখনো JavaScript-এর `number` হিসেবে হিসাব করবেন না (দশমিকের ভুল হয়); দেখানোর জন্য স্ট্রিংটাই ফরম্যাট করুন।
@@ -864,7 +864,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 → 201 (`"code": "C-00006"`, `"phone": "+8801000000099"`)। বাকি ও সীমাসহ (`customer.due.view` লাগে):
 
 ```json
-{ "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500.50", "creditLimit": "50000" }
+{ "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500", "creditLimit": "50000" }
 ```
 
 `PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address`, `area` (`customer.manage`; `null` বা `""` দিলে খালি); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
@@ -913,7 +913,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 - **তারিখ** `YYYY-MM-DD`, ব্যবসার নিজের সময়-অঞ্চলে (ডিফল্ট Asia/Dhaka): রাত ১২টার পরে Dhaka-তে নতুন দিন, সার্ভারের ঘড়ি যা-ই বলুক।
 - **পরিমাণ** স্ট্রিং, দশমিকের শূন্য বাদ দিয়ে: `"500"`, `"12.5"`। বস্তা পূর্ণসংখ্যা। কত দশমিক চলে তা পণ্যের একক ঠিক করে (`GET product-units`-এর `decimals`)।
-- **টাকা** স্ট্রিং, দুই দশমিকে (`"570.00"`)। লাইন-মোট = বস্তা × দাম, দুই দশমিকে **half up** রাউন্ড (যেমন `0.005` → `0.01`)। ডাটাবেসের CHECK-ও একই নিয়মে মেলায়।
+- **টাকা** স্ট্রিং, দুই দশমিকে (`"570.00"`)। লাইন-মোট = পরিমাণ × দাম, **পূর্ণ টাকায় half up** রাউন্ড (যেমন `2.5 × 1333 = 3332.5` → `"3333.00"`, `0.005 × 1` → `"0.00"`)। ডাটাবেসের CHECK পূর্ণ টাকা অথবা (২০২৬-১২-০৯-এর আগের লাইনের জন্য) দুই দশমিকের রাউন্ড মানে। কেনা, অর্ডার ও ডেলিভারির লাইনে একই নিয়ম।
 - **কেনা-দাম** (লাইনের `unitPrice`, `lineTotal`, কেনার `totalAmount`, স্টকে `lastPurchasePrice` ও `lastPurchasedAt`) শুধু `product.cost.view` থাকলে উত্তরে আসে; না থাকলে ফিল্ডগুলো থাকেই না। বস্তার সংখ্যা সবাই দেখেন।
 - **স্টক কখনো শূন্যের নিচে নামে না।** নামাতে চাইলে 409 `STOCK_INSUFFICIENT`, সাথে `details: { productId, available, required }`।
 - কিছুই মোছা যায় না: কেনা **বাতিল** (void) হয়। স্টকের প্রতিটা বদল শুধু-যোগ-হয় খাতায় (`movements`) থাকে।
@@ -928,7 +928,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "note": "Truck 12",
   "items": [
     { "productId": "01a1efa4-085a-7532-a66e-540998a1c2b1", "quantity": "500", "unitPrice": "570" },
-    { "productId": "01a1efa4-0861-7465-81f3-11c47699ba70", "quantity": "200", "unitPrice": "545.50" }
+    { "productId": "01a1efa4-0861-7465-81f3-11c47699ba70", "quantity": "200", "unitPrice": "545" }
   ]
 }
 ```
@@ -953,7 +953,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "paymentMethod": "cash",
   "itemCount": 2,
   "totalQuantity": "700",
-  "totalAmount": "394100.00",
+  "totalAmount": "394000.00",
   "status": "active",
   "supplierReference": "AK-CHALLAN-5521",
   "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
@@ -972,8 +972,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
       "id": "01a1efa4-1f93-701a-a8a7-6e5dc92aaa59",
       "product": { "id": "01a1efa4-0861-7465-81f3-11c47699ba70", "code": "P-0003", "nameEn": "Sample PCC 50kg", "nameBn": "নমুনা পিসিসি ৫০ কেজি", "unitKey": "bag" },
       "quantity": "200",
-      "unitPrice": "545.50",
-      "lineTotal": "109100.00"
+      "unitPrice": "545.00",
+      "lineTotal": "109000.00"
     }
   ],
   "voidedAt": null,
@@ -1012,7 +1012,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
       "paymentMethod": "cash",
       "itemCount": 2,
       "totalQuantity": "700",
-      "totalAmount": "394100.00",
+      "totalAmount": "394000.00",
       "status": "active",
       "supplierReference": "AK-CHALLAN-5521",
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
@@ -1092,7 +1092,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 ```json
 [
   { "key": "stock.01a1efa4-085a-7532-a66e-540998a1c2b1", "label": "Stock P-0001", "before": "497", "after": "487", "delta": "-10", "unit": "bag" },
-  { "key": "purchase.totalAmount", "label": "Purchase total", "before": "394100.00", "after": "388400.00", "delta": "-5700.00" },
+  { "key": "purchase.totalAmount", "label": "Purchase total", "before": "394000.00", "after": "388300.00", "delta": "-5700.00" },
   { "key": "purchaseCounter.2026-11", "label": "Bags bought in 2026-11", "delta": "-10" }
 ]
 ```
@@ -1931,16 +1931,37 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 | Route | `groupBy` | উত্তরের মূল ঘর |
 |---|---|---|
-| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer`), `totalQuantity`, `totalAmount` |
-| `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount` |
+| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer`), `totalQuantity`, `totalAmount`, `totalCount` (ডেলিভারি), `comparison` |
+| `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount`, `totalCount`, `comparison` |
 | `GET reports/dues?page=&all=` | — | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance` |
 | `GET reports/stock?page=&all=` | — | `items[].{code,currentStock,unitKey}` |
 | `GET reports/stock-movements?from=&to=&page=&all=` | — | `items[].{code,net,byKind[].{kind,quantity}}` |
-| `GET reports/expenses?groupBy=&from=&to=&page=&all=` | `category` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ |
-| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?` |
-| `GET reports/commission?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount` |
-| `GET reports/combined?from=&to=` | — | `detail`, `totals`, `rows[]` বা `transactions` (নিচে) |
+| `GET reports/expenses?groupBy=&from=&to=&page=&all=` | `category` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`, `totalCount`, `comparison`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ |
+| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?`, `comparison` |
+| `GET reports/commission?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount`, `totalCount`, `comparison` |
+| `GET reports/combined?from=&to=` | — | `detail`, `totals`, `previous`, `change`, `rows[]`, `transactions?` (নিচে) |
 | `GET reports/daily-summary?date=` | — | `orders`, `deliveries`, `collections`, `expenses` (সবই `{count,amount}`), `cash` |
+
+**আগের সময়ের সঙ্গে তুলনা (`comparison`, "vs last period")**: তারিখের প্রতিটা রিপোর্টে (`sales`, `collections`, `expenses`, `purchases`, `commission`; `combined` ও `fiscal-year`-এ নিচে আলাদা রূপে) মালিকের সিদ্ধান্তে (২০২৬-১২-০৮)। আগের সময় (`previousWindow`):
+
+- এক দিন → আগের দিন;
+- মাসের ১ তারিখ থেকে একই মাসের ভেতরে (চলতি মাস বা পুরো মাস) → আগের মাসের ১ তারিখ থেকে একই কয়টা দিন, সেই মাসের শেষ ছাড়িয়ে নয় (১–৯ ডিসেম্বর ↔ ১–৯ নভেম্বর; ১–৩১ মার্চ ↔ ১–২৮ ফেব্রুয়ারি);
+- ১ জুলাই থেকে একই অর্থবছরের ভেতরে → এক বছর আগের একই তারিখগুলো (২৯ ফেব্রুয়ারি → ২৮);
+- অন্য যেকোনো সময় → ঠিক ততদিন, `from`-এর আগের দিনে শেষ।
+
+```json
+"totalCount": 1,
+"comparison": {
+  "from": "2026-12-08", "to": "2026-12-08",
+  "totalAmount": "6000.00", "totalQuantity": "10", "totalCount": 1,
+  "change": { "totalAmount": "100.0", "totalQuantity": "100.0", "totalCount": "0.0" }
+}
+```
+
+- `comparison`-এ আগের সময়ের একই মোট (opening-balances মাসসহ, এই রিপোর্টের নিয়মেই) আর `change`: শতাংশে বদল, এক দশমিক, half up (`"12.5"`, `"-3.0"`); আগের সংখ্যা শূন্য হলে `null` (তুলনা নেই)। হিসাব সার্ভারে, শুধু aggregate দিয়ে (সারি পড়া নয়)।
+- ঘর: `sales` → `totalAmount`, `totalQuantity`, `totalCount`; `collections`, `expenses`, `commission` → `totalAmount`, `totalCount`; `purchases` → `totalCount`, `totalQuantity`, `totalAmount` (শেষেরটা `comparison` ও `change` দুই জায়গাতেই শুধু `product.cost.view`)।
+- নতুন `totalCount` (রিপোর্টের নিজের সময়ে): `sales`-এ active ডেলিভারি, `collections`-এ আদায়, `expenses`-এ খরচ, `commission`-এ প্রাপ্তির সংখ্যা (opening-balances মাস গোনায় নেই)। গ্রুপের মোটের (`total`, পাতাভাগ) সঙ্গে গুলিয়ে ফেলো না।
+- `dues`, `stock`, `stock-movements`-এ তুলনা নেই (স্ন্যাপশট বা টাকার মোট নেই)।
 
 **প্রতিটা লেনদেন আলাদা লাইনে (`groupBy=transaction`)**: দৈনিক রিপোর্টের জন্য। প্রতিটা active রেকর্ড এক সারি, পুরনো থেকে নতুন (তারিখ, তারপর নম্বর)। `key` = রেকর্ডের id; বিক্রয়ে `label` = ডেলিভারির নম্বর, খরচে `label` = ধরনের নাম। `customer`/`supplier` = `{id,code,nameEn,nameBn}` (না পেলে `null`)। মোট (`total*`) অন্য `groupBy`-এর সঙ্গে একই, opening-balances মাসসহ।
 
@@ -1954,7 +1975,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 | দিন (`from`–`to`, দুদিকই ধরে) | `detail` | কী আসে |
 |---|---|---|
-| ১–৭ | `transaction` | `transactions` (প্রতিটা রেকর্ড এক লাইনে); `rows` নেই |
+| ১–৭ | `transaction` | `transactions` (প্রতিটা রেকর্ড এক লাইনে), আর ট্রেন্ড-লাইনের জন্য `rows[]`: প্রতিটা দিন একটা |
 | ৮–৯২ | `day` | `rows[]`: প্রতিটা দিন একটা (`key` = `YYYY-MM-DD`), খালি দিনসহ, পুরনো আগে |
 | ৯৩+ | `month` | `rows[]`: প্রতিটা মাস একটা (`key` = `YYYY-MM`), খালি মাসসহ; অর্থবছরে ১২টা |
 
@@ -1973,6 +1994,20 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     "profit": { "cogs": "10000.00", "grossProfit": "2000.00", "netProfit": "2200.00", "costComplete": true },
     "cash": { "opening": "0.00", "in": "6000.00", "out": "151800.00", "closing": "-145800.00" }
   },
+  "previous": {
+    "from": "2026-12-07", "to": "2026-12-07",
+    "salesAmount": "6000.00", "salesQuantity": "10", "deliveryCount": 1,
+    "collectionAmount": "4000.00", "collectionCount": 1, "expenseAmount": "1000.00", "expenseCount": 1,
+    "purchaseCount": 1, "purchaseQuantity": "100", "purchaseAmount": "50000.00",
+    "commissionAmount": "500.00", "commissionCount": 1
+  },
+  "change": {
+    "salesAmount": "100.0", "salesQuantity": "100.0", "deliveryCount": "0.0",
+    "collectionAmount": "25.0", "collectionCount": "0.0", "expenseAmount": "-20.0", "expenseCount": "0.0",
+    "purchaseCount": "100.0", "purchaseQuantity": "200.0", "purchaseAmount": "202.0",
+    "commissionAmount": "100.0", "commissionCount": "0.0"
+  },
+  "rows": [{ "key": "2026-12-08", "salesAmount": "12000.00", "...": "..." }],
   "transactions": {
     "deliveries": [{ "id": "...", "code": "DEL-0001", "date": "2026-12-08", "customer": { "id": "...", "code": "C-00001", "nameEn": "Print Shop", "nameBn": null }, "quantity": "20", "amount": "12000.00" }],
     "collections": [{ "id": "...", "code": "COL-0001", "date": "2026-12-08", "customer": { "...": "..." }, "method": "cash", "amount": "5000.00" }],
@@ -1989,13 +2024,14 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 | ঘর | অনুমতি |
 |---|---|
-| `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` | `purchase.view` |
-| `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` | `product.cost.view` |
-| `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` | `commission.view` |
+| `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` (আর `previous`/`change`-এর একই নামের ঘর) | `purchase.view` |
+| `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর) | `product.cost.view` |
+| `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর) | `commission.view` |
 | `dueAtEnd` | `customer.due.view` |
 | `profit` (`cogs`, `grossProfit`, `netProfit`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব) | `profit.view` |
 | `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব) | `cashbook.view` |
 
+- `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
 - `dueAtEnd`: `to`-এর দিন শেষে গ্রাহকদের মোট বাকি — এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে (অগ্রিম থাকলে ঋণাত্মক হতে পারে)।
 - `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ কোনো সারি বা লাইনে নয় (দিন বা রেকর্ড নেই)। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
 - `transaction`-এ প্রতিটা তালিকা সর্বোচ্চ ২০০০; কোনোটা বেশি হলে 400 `REPORT_TOO_LARGE` (`details.total` = সবচেয়ে লম্বা তালিকার সংখ্যা, অন্তত ২০০১)।
@@ -2376,9 +2412,21 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
     "collectionAmount": "118000.00", "expenseAmount": "9000.00",
     "commissionAmount": "3500.00", "dueAtEnd": "22000.00"
   },
+  "previousTotals": {
+    "fiscalYear": 2025, "from": "2025-07-01", "to": "2026-06-30",
+    "purchaseAmount": "1500000.00", "purchaseQuantity": "6000",
+    "salesAmount": "1700000.00", "salesQuantity": "5800",
+    "collectionAmount": "1600000.00", "expenseAmount": "100000.00", "commissionAmount": "40000.00"
+  },
+  "change": {
+    "purchaseAmount": "-91.7", "purchaseQuantity": "-91.7", "salesAmount": "-91.8", "salesQuantity": "-91.7",
+    "collectionAmount": "-92.6", "expenseAmount": "-91.0", "commissionAmount": "-91.3"
+  },
   "goLiveCheck": { "fiscalYear": 2026, "month": 11, "typedDue": "30000.00", "softwareDue": "28500.00", "difference": "1500.00" }
 }
 ```
+
+- **`previousTotals` ও `change`** (মালিক, ২০২৬-১২-০৮): আগের অর্থবছরের একই মোট (`dueAtEnd` বাদে, ওটা স্ন্যাপশট), আর প্রতিটার শতাংশে বদল (এক দশমিক, half up; আগেরটা শূন্য হলে `null`)। গোপন ঘরের নিয়ম `totals`-এর মতোই।
 
 - **মাস-শেষের বাকি (`dueAtEnd`) যোগফল নয়, স্ন্যাপশট।** `opening` মাসে মালিকের লেখা `dueAmount`। `live` মাসে সফটওয়্যারের হিসাব: সব গ্রাহকের এখনকার ব্যালেন্সের যোগফল থেকে ওই মাসের পরের সব ডেলিভারি বাদ আর সব আদায় যোগ (তাই "বাকি" ঘরের অন্য সব সংখ্যার সঙ্গে একই উৎস)। `missing`/`future` মাসে `null`। `totals.dueAtEnd` = শেষ যে মাসের বাকি আছে সেটা।
 - **`dueCheck`** = আগের মাসের বাকি + এই মাসের বিক্রি − এই মাসের আদায় − এই মাসের বাকি। খাতা মিললে `"0.00"`; অন্যথায় ব্যবধান (টাকায়) যা টাইপে ভুল বা বাদ পড়া আদায়/বিক্রি ধরিয়ে দেয়। আগের মাসের বাকি অজানা হলে (যেমন প্রথম টাইপ করা মাস) `null`।
@@ -2458,7 +2506,7 @@ form-এর কাঠামোর ত্রুটি (`message` আগের ম
 | সমস্যা | কখন আসে | উদাহরণ |
 |---|---|---|
 | `REQUIRED` | ঘরটা বাধ্যতামূলক কিন্তু খালি বা নেই | `NAME_EN_REQUIRED`, `REASON_REQUIRED`, `NOTE_REQUIRED` |
-| `INVALID` | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570.50"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID` |
+| `INVALID` | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID` |
 | `TOO_SHORT` | নির্দিষ্ট অক্ষরের চেয়ে ছোট | `REASON_TOO_SHORT` (৩), `NOTE_TOO_SHORT` (৩) |
 | `TOO_LONG` | নির্দিষ্ট অক্ষরের চেয়ে বড় | `NAME_EN_TOO_LONG` (১২০), `REASON_TOO_LONG` (৫০০) |
 | `TOO_SMALL` | সংখ্যা সর্বনিম্নের নিচে | `PAGE_TOO_SMALL` |

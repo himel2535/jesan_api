@@ -14,13 +14,15 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { MONEY_PATTERN, SIGNED_MONEY_PATTERN } from '../../../../core/common/money';
+import {
+  MONEY_MESSAGE,
+  MONEY_PATTERN,
+  SIGNED_MONEY_MESSAGE,
+  SIGNED_MONEY_PATTERN,
+} from '../../../../core/common/money';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
-
-const MONEY_MESSAGE = 'must be an amount like "570" or "570.50" (as a string)';
-const SIGNED_MONEY_MESSAGE = 'must be an amount like "1500" or "-200.50" (as a string)';
 
 /** `?page=1&search=...&active=true|false|all` */
 export class ListQueryDto {

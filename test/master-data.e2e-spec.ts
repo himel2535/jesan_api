@@ -316,12 +316,12 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
     it('stores opening balance (advance allowed) and shows money only with customer.due.view', async () => {
       const created = (
         await createCustomer('Due Shop', {
-          openingBalance: '12500.5',
+          openingBalance: '12500',
           creditLimit: '50000',
         }).expect(201)
       ).body as CustomerBody;
-      expect(created.openingBalance).toBe('12500.50');
-      expect(created.currentBalance).toBe('12500.50');
+      expect(created.openingBalance).toBe('12500.00');
+      expect(created.currentBalance).toBe('12500.00');
       expect(created.creditLimit).toBe('50000.00');
 
       const advance = (
@@ -343,7 +343,9 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
         path(`customers/${created.id}`),
         who('accountant'),
       ).expect(200);
-      expect((asAccountant.body as CustomerBody).currentBalance).toBe('12500.50');
+      expect((asAccountant.body as CustomerBody).currentBalance).toBe('12500.00');
+      // Whole Taka only: paisa is refused.
+      await createCustomer('Paisa Shop', { openingBalance: '-12.50' }).expect(400);
     });
 
     it('keeps balance changes and deactivation for the owner level, and moves the current balance with the opening', async () => {

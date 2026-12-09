@@ -15,7 +15,29 @@ class PartyRef {
   @Expose() nameBn!: string | null;
 }
 
+/**
+ * "vs last period": the window before (`from`, `to`), its totals, and the change of each in
+ * percent with one decimal (`"12.5"`, `"-3.0"`), or `null` when the earlier figure is zero.
+ */
+class WindowRef {
+  @Expose() from!: string;
+  @Expose() to!: string;
+}
+
 // --- Sales report --------------------------------------------------------
+
+class SalesChange {
+  @Expose() totalAmount!: string | null;
+  @Expose() totalQuantity!: string | null;
+  @Expose() totalCount!: string | null;
+}
+
+class SalesComparison extends WindowRef {
+  @Expose() totalAmount!: string;
+  @Expose() totalQuantity!: string;
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => SalesChange) change!: SalesChange;
+}
 
 /** `code`, `date` and `customer` are only on `groupBy=transaction` (one line per delivery). */
 class SalesReportRow {
@@ -35,6 +57,9 @@ export class SalesReportResponse extends PageInfo {
   @Expose() @Type(() => SalesReportRow) items!: SalesReportRow[];
   @Expose() totalQuantity!: string;
   @Expose() totalAmount!: string;
+  /** Active deliveries in the window. */
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => SalesComparison) comparison!: SalesComparison;
 }
 
 // --- Collections report --------------------------------------------------
@@ -50,12 +75,25 @@ class CollectionsReportRow {
   @Expose() method?: string;
 }
 
+class AmountCountChange {
+  @Expose() totalAmount!: string | null;
+  @Expose() totalCount!: string | null;
+}
+
+class AmountCountComparison extends WindowRef {
+  @Expose() totalAmount!: string;
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => AmountCountChange) change!: AmountCountChange;
+}
+
 export class CollectionsReportResponse extends PageInfo {
   @Expose() from!: string;
   @Expose() to!: string;
   @Expose() groupBy!: string;
   @Expose() @Type(() => CollectionsReportRow) items!: CollectionsReportRow[];
   @Expose() totalAmount!: string;
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
 }
 
 // --- Dues report ----------------------------------------------------------
@@ -143,6 +181,8 @@ export class ExpensesReportResponse {
   @Expose() groupBy!: string;
   @Expose() @Type(() => ExpensesReportRow) items!: ExpensesReportRow[];
   @Expose() totalAmount!: string;
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
   @Expose() page?: number;
   @Expose() pageSize?: number;
   @Expose() total?: number;
@@ -166,6 +206,19 @@ class PurchasesReportRow {
   @Expose() @Type(() => PartyRef) supplier?: PartyRef | null;
 }
 
+class PurchasesChange {
+  @Expose() totalCount!: string | null;
+  @Expose() totalQuantity!: string | null;
+  @VisibleWith('product.cost.view') totalAmount!: string | null;
+}
+
+class PurchasesComparison extends WindowRef {
+  @Expose() totalCount!: number;
+  @Expose() totalQuantity!: string;
+  @VisibleWith('product.cost.view') totalAmount!: string;
+  @Expose() @Type(() => PurchasesChange) change!: PurchasesChange;
+}
+
 export class PurchasesReportResponse extends PageInfo {
   @Expose() from!: string;
   @Expose() to!: string;
@@ -174,6 +227,7 @@ export class PurchasesReportResponse extends PageInfo {
   @Expose() totalCount!: number;
   @Expose() totalQuantity!: string;
   @VisibleWith('product.cost.view') totalAmount!: string;
+  @Expose() @Type(() => PurchasesComparison) comparison!: PurchasesComparison;
 }
 
 // --- Commission report --------------------------------------------------------
@@ -193,6 +247,8 @@ export class CommissionReportResponse extends PageInfo {
   @Expose() groupBy!: string;
   @Expose() @Type(() => CommissionReportRow) items!: CommissionReportRow[];
   @Expose() totalAmount!: string;
+  @Expose() totalCount!: number;
+  @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;
 }
 
 // --- Combined report ------------------------------------------------------------
@@ -236,6 +292,38 @@ export class CombinedTotalsResponse {
   @VisibleWith('customer.due.view') dueAtEnd!: string;
   @VisibleWith('profit.view') @Type(() => CombinedProfit) profit!: CombinedProfit;
   @VisibleWith('cashbook.view') @Type(() => CombinedCash) cash!: CombinedCash;
+}
+
+/** The window before, with the same gates as `totals`. */
+export class CombinedPreviousResponse extends WindowRef {
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() deliveryCount!: number;
+  @Expose() collectionAmount!: string;
+  @Expose() collectionCount!: number;
+  @Expose() expenseAmount!: string;
+  @Expose() expenseCount!: number;
+  @VisibleWith('purchase.view') purchaseCount!: number;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+  @VisibleWith('commission.view') commissionCount!: number;
+}
+
+/** The change of each figure in percent (one decimal), `null` when the earlier one is zero. */
+export class CombinedChangeResponse {
+  @Expose() salesAmount!: string | null;
+  @Expose() salesQuantity!: string | null;
+  @Expose() deliveryCount!: string | null;
+  @Expose() collectionAmount!: string | null;
+  @Expose() collectionCount!: string | null;
+  @Expose() expenseAmount!: string | null;
+  @Expose() expenseCount!: string | null;
+  @VisibleWith('purchase.view') purchaseCount!: string | null;
+  @VisibleWith('purchase.view') purchaseQuantity!: string | null;
+  @VisibleWith('product.cost.view') purchaseAmount!: string | null;
+  @VisibleWith('commission.view') commissionAmount!: string | null;
+  @VisibleWith('commission.view') commissionCount!: string | null;
 }
 
 /** One day (`YYYY-MM-DD`) or one month (`YYYY-MM`). */
@@ -308,15 +396,18 @@ export class CombinedTransactionsResponse {
 
 /**
  * Everything of one window side by side. `detail` is `transaction` (up to 7 days: every record on
- * its own line, in `transactions`), `day` (8 to 92 days: one row per day in `rows`) or `month`
- * (longer: one row per month). Gated keys are dropped on the server.
+ * its own line, in `transactions`, and one row per day in `rows` for the trend line), `day`
+ * (8 to 92 days: one row per day in `rows`) or `month` (longer: one row per month). `previous`
+ * and `change` set the totals against the window before. Gated keys are dropped on the server.
  */
 export class CombinedReportResponse {
   @Expose() from!: string;
   @Expose() to!: string;
   @Expose() detail!: string;
   @Expose() @Type(() => CombinedTotalsResponse) totals!: CombinedTotalsResponse;
-  @Expose() @Type(() => CombinedRowResponse) rows?: CombinedRowResponse[];
+  @Expose() @Type(() => CombinedPreviousResponse) previous!: CombinedPreviousResponse;
+  @Expose() @Type(() => CombinedChangeResponse) change!: CombinedChangeResponse;
+  @Expose() @Type(() => CombinedRowResponse) rows!: CombinedRowResponse[];
   @Expose() @Type(() => CombinedTransactionsResponse) transactions?: CombinedTransactionsResponse;
 }
 
@@ -378,6 +469,30 @@ export class FiscalYearTotalsResponse {
   @VisibleWith('customer.due.view') dueAtEnd!: string | null;
 }
 
+/** The fiscal year before, with the same gates as `totals` (no due: it is a snapshot). */
+export class FiscalYearPreviousResponse {
+  @Expose() fiscalYear!: number;
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @VisibleWith('product.cost.view') purchaseAmount!: string;
+  @VisibleWith('purchase.view') purchaseQuantity!: string;
+  @Expose() salesAmount!: string;
+  @Expose() salesQuantity!: string;
+  @Expose() collectionAmount!: string;
+  @Expose() expenseAmount!: string;
+  @VisibleWith('commission.view') commissionAmount!: string;
+}
+
+export class FiscalYearChangeResponse {
+  @VisibleWith('product.cost.view') purchaseAmount!: string | null;
+  @VisibleWith('purchase.view') purchaseQuantity!: string | null;
+  @Expose() salesAmount!: string | null;
+  @Expose() salesQuantity!: string | null;
+  @Expose() collectionAmount!: string | null;
+  @Expose() expenseAmount!: string | null;
+  @VisibleWith('commission.view') commissionAmount!: string | null;
+}
+
 export class FiscalYearGoLiveResponse {
   @Expose() fiscalYear!: number;
   @Expose() month!: number;
@@ -392,6 +507,8 @@ export class FiscalYearReportResponse {
   @Expose() to!: string;
   @Expose() @Type(() => FiscalYearMonthResponse) months!: FiscalYearMonthResponse[];
   @Expose() @Type(() => FiscalYearTotalsResponse) totals!: FiscalYearTotalsResponse;
+  @Expose() @Type(() => FiscalYearPreviousResponse) previousTotals!: FiscalYearPreviousResponse;
+  @Expose() @Type(() => FiscalYearChangeResponse) change!: FiscalYearChangeResponse;
   @VisibleWith('customer.due.view')
   @Type(() => FiscalYearGoLiveResponse)
   goLiveCheck!: FiscalYearGoLiveResponse | null;

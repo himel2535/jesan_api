@@ -353,7 +353,10 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
     it('lists every record of a day, with each section the caller may see', async () => {
       const owner = await read<CombinedBody>(`reports/combined?from=${TODAY}&to=${TODAY}`);
       expect(owner.detail).toBe('transaction');
-      expect(owner.rows).toBeUndefined();
+      // One day row as well, for the trend line.
+      expect(owner.rows).toEqual([
+        expect.objectContaining({ key: TODAY, salesAmount: '12000.00' }),
+      ]);
       expect(owner.totals).toMatchObject({
         salesAmount: '12000.00',
         salesQuantity: '20',
@@ -421,6 +424,7 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
         `reports/combined?from=${addDays(TODAY, -6)}&to=${TODAY}`,
       );
       expect(week.detail).toBe('transaction');
+      expect(week.rows).toHaveLength(7);
       const eight = await read<CombinedBody>(
         `reports/combined?from=${addDays(TODAY, -7)}&to=${TODAY}`,
       );

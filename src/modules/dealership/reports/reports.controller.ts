@@ -33,7 +33,17 @@ import { CombinedReportService } from './combined-report.service';
 import { CommissionReportService } from './commission-report.service';
 import { FiscalYearReportService } from './fiscal-year.service';
 import { PurchasesReportService } from './purchases-report.service';
+import { ReportComparisonService } from './report-comparison';
 import { ReportsService } from './reports.service';
+
+/** The report and its "vs last period" figures, read together, as one answer. */
+async function withComparison<T extends object, C extends object>(
+  report: Promise<T>,
+  comparison: Promise<C>,
+): Promise<T & C> {
+  const [body, extra] = await Promise.all([report, comparison]);
+  return { ...body, ...extra };
+}
 
 /**
  * Every report here is read-only. The sales, collections, dues, stock and
@@ -44,6 +54,9 @@ import { ReportsService } from './reports.service';
  *
  * `?all=true` on a paged report is the printed sheet: every row on one page,
  * up to `REPORT_PRINT_LIMIT` (else 400 `REPORT_TOO_LARGE`).
+ *
+ * Every dated report also carries `comparison` ("vs last period"): the same totals over the window
+ * before (`previousWindow`) and the change of each in percent, read alongside the report.
  */
 @Controller('b/:businessSlug/reports')
 export class ReportsController {
@@ -53,20 +66,24 @@ export class ReportsController {
     private readonly purchasesReport: PurchasesReportService,
     private readonly commissionReport: CommissionReportService,
     private readonly combinedReport: CombinedReportService,
+    private readonly comparison: ReportComparisonService,
   ) {}
 
   @Get('sales')
   @RequirePermission('report.view')
   @SerializeWith(SalesReportResponse)
   sales(@CurrentAccess() access: BusinessAccess, @Query() query: SalesReportQueryDto) {
-    return this.reports.sales(access, query);
+    return withComparison(this.reports.sales(access, query), this.comparison.sales(access, query));
   }
 
   @Get('collections')
   @RequirePermission('report.view')
   @SerializeWith(CollectionsReportResponse)
   collections(@CurrentAccess() access: BusinessAccess, @Query() query: CollectionsReportQueryDto) {
-    return this.reports.collections(access, query);
+    return withComparison(
+      this.reports.collections(access, query),
+      this.comparison.collections(access, query),
+    );
   }
 
   @Get('dues')
@@ -97,7 +114,10 @@ export class ReportsController {
   @RequirePermission('report.view')
   @SerializeWith(ExpensesReportResponse)
   expenses(@CurrentAccess() access: BusinessAccess, @Query() query: ExpensesReportQueryDto) {
-    return this.reports.expenses(access, query);
+    return withComparison(
+      this.reports.expenses(access, query),
+      this.comparison.expenses(access, query),
+    );
   }
 
   @Get('daily-summary')
@@ -116,7 +136,10 @@ export class ReportsController {
   @RequirePermission('report.view')
   @SerializeWith(FiscalYearReportResponse)
   fiscalYearReport(@CurrentAccess() access: BusinessAccess, @Query() query: FiscalYearQueryDto) {
-    return this.fiscalYear.read(access, query);
+    return withComparison(
+      this.fiscalYear.read(access, query),
+      this.comparison.fiscalYear(access, query),
+    );
   }
 
   /** What was bought. Bags need `purchase.view`; the amounts also `product.cost.view`. */
@@ -124,7 +147,10 @@ export class ReportsController {
   @RequirePermission('report.view', 'purchase.view')
   @SerializeWith(PurchasesReportResponse)
   purchases(@CurrentAccess() access: BusinessAccess, @Query() query: PurchasesReportQueryDto) {
-    return this.purchasesReport.read(access, query);
+    return withComparison(
+      this.purchasesReport.read(access, query),
+      this.comparison.purchases(access, query),
+    );
   }
 
   /** Commission received (owner-only, `commission.view`). */
@@ -132,7 +158,10 @@ export class ReportsController {
   @RequirePermission('report.view', 'commission.view')
   @SerializeWith(CommissionReportResponse)
   commission(@CurrentAccess() access: BusinessAccess, @Query() query: CommissionReportQueryDto) {
-    return this.commissionReport.read(access, query);
+    return withComparison(
+      this.commissionReport.read(access, query),
+      this.comparison.commission(access, query),
+    );
   }
 
   /** Sales, purchases, collections, expenses and commission of one window side by side. */

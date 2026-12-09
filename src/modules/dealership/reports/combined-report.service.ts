@@ -24,6 +24,7 @@ import {
   ZERO,
   type ScopedDb,
 } from './report-helpers';
+import { changeOf, periodFigures, previousWindow } from './report-comparison';
 import { REPORT_PRINT_LIMIT, reportTooLarge } from './report-window';
 
 /** Up to this many days the combined report lists every record on its own line. */
@@ -89,6 +90,7 @@ export class CombinedReportService {
     const seesPurchases = can('purchase.view');
     const seesCommission = can('commission.view');
     const none = Promise.resolve(null);
+    const earlier = previousWindow(from, to);
 
     const [
       deliveries,
@@ -102,6 +104,7 @@ export class CombinedReportService {
       dueAtEnd,
       finance,
       cashbook,
+      before,
     ] = await Promise.all([
       db.delivery.groupBy({
         by: ['deliveryDate'],
@@ -166,15 +169,18 @@ export class CombinedReportService {
       can('customer.due.view') ? this.dueAtEndOf(db, to) : none,
       can('profit.view') ? this.dashboard.financeSummary(access, { from, to }) : none,
       can('cashbook.view') ? this.dashboard.cashbook(access, { from, to }) : none,
+      periodFigures(db, earlier, {
+        sales: true,
+        collections: true,
+        expenses: true,
+        purchases: seesPurchases,
+        commission: seesCommission,
+      }),
     ]);
 
-    // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps.
-    const keys =
-      detail === 'month'
-        ? periodsBetween(from, to).map(periodLabel)
-        : detail === 'day'
-          ? daysOf(from, to)
-          : [];
+    // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps. A
+    // short window (`transaction`) has its day rows too, for the trend line.
+    const keys = detail === 'month' ? periodsBetween(from, to).map(periodLabel) : daysOf(from, to);
     const rows = new Map(keys.map((key) => [key, emptyBucket()]));
     const total = emptyBucket();
     const keyOf = (date: Date) =>
@@ -279,20 +285,32 @@ export class CombinedReportService {
       cash: cashbook ? cashOf(cashbook) : undefined,
     };
 
-    if (detail === 'transaction') {
-      return {
-        from,
-        to,
-        detail,
-        totals,
-        transactions: await this.transactions(db, range, seesPurchases, seesCommission),
-      };
-    }
+    const comparison = changeOf({
+      salesAmount: [total.salesAmount, before.salesAmount, 'money'],
+      salesQuantity: [total.salesQuantity, before.salesQuantity, 'quantity'],
+      deliveryCount: [totals.deliveryCount, before.deliveryCount, 'count'],
+      collectionAmount: [total.collectionAmount, before.collectionAmount, 'money'],
+      collectionCount: [totals.collectionCount, before.collectionCount, 'count'],
+      expenseAmount: [total.expenseAmount, before.expenseAmount, 'money'],
+      expenseCount: [totals.expenseCount, before.expenseCount, 'count'],
+      purchaseCount: [totals.purchaseCount, before.purchaseCount, 'count'],
+      purchaseQuantity: [total.purchaseQuantity, before.purchaseQuantity, 'quantity'],
+      purchaseAmount: [total.purchaseAmount, before.purchaseAmount, 'money'],
+      commissionAmount: [total.commissionAmount, before.commissionAmount, 'money'],
+      commissionCount: [totals.commissionCount, before.commissionCount, 'count'],
+    });
+
     return {
       from,
       to,
       detail,
       totals,
+      previous: { ...earlier, ...comparison.previous },
+      change: comparison.change,
+      transactions:
+        detail === 'transaction'
+          ? await this.transactions(db, range, seesPurchases, seesCommission)
+          : undefined,
       rows: [...rows.entries()].map(([key, bucket]) => ({
         key,
         salesAmount: moneyString(bucket.salesAmount),

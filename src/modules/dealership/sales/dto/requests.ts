@@ -15,14 +15,13 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { MONEY_PATTERN } from '../../../../core/common/money';
+import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { DATE_PATTERN, QUANTITY_PATTERN } from '../../purchases/dto/requests';
 import { DELIVERY_WINDOWS } from '../sales.common';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
-const MONEY_MESSAGE = 'must be an amount like "570" or "570.50" (as a string)';
 const QUANTITY_MESSAGE = 'must be a quantity like "50" (as a string)';
 const DATE_MESSAGE = 'must be a date like "2026-11-19"';
 export const MAX_LINES = 50;

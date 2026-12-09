@@ -72,10 +72,10 @@ describe.skipIf(!hasDatabase)('commission', () => {
 
   describe('entries', () => {
     it('records the amount, date and reason exactly as typed, with no calculation', async () => {
-      const res = await createEntry({ amount: '2500.50', note: 'Festival bonus' }).expect(201);
+      const res = await createEntry({ amount: '2500', note: 'Festival bonus' }).expect(201);
       const body = res.body as EntryBody;
       expect(body).toMatchObject({
-        amount: '2500.50',
+        amount: '2500.00',
         receivedDate: TODAY,
         note: 'Festival bonus',
       });
@@ -83,7 +83,10 @@ describe.skipIf(!hasDatabase)('commission', () => {
       const read = await get(t.server, path(`commission-entries/${body.id}`), who('owner')).expect(
         200,
       );
-      expect((read.body as EntryBody).amount).toBe('2500.50');
+      expect((read.body as EntryBody).amount).toBe('2500.00');
+      // Whole Taka only: paisa is refused.
+      const paisa = await createEntry({ amount: '2500.50', note: 'Paisa' }).expect(400);
+      expect((paisa.body as { code: string; field?: string }).code).toBe('VALIDATION_FAILED');
     });
 
     it('requires a reason and a positive amount, with the field name', async () => {
