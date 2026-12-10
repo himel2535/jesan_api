@@ -76,7 +76,6 @@ describe.skipIf(!hasDatabase)('rows add up to the totals; due and advance are ne
       collectionAmount: '600.00',
       commissionAmount: '80.00',
       expenseAmount: '300.00',
-      dueAmount: '7000.00',
     });
     const categoryId = await created('product-categories', { nameEn: 'OPC', nameBn: 'ওপিসি' });
     const productId = await created('products', { categoryId, nameEn: 'Cement', nameBn: 'সিমেন্ট' });
@@ -142,8 +141,10 @@ describe.skipIf(!hasDatabase)('rows add up to the totals; due and advance are ne
       const thisMonth = year.months.find((month) => month.period === periodOf(TODAY));
       expect(thisMonth).toMatchObject({ dueAtEnd: '7000.00', advanceAtEnd: '5000.00' });
       // The hand-over check sets the typed due against the software's due, not due − advance.
+      // The typed month's own due is computed (0 + 2000 sales - 600 collected = 1400), unrelated
+      // to the live customers' 7000: this business never claimed the two were the same month.
       expect(year.goLiveCheck).toMatchObject({
-        typedDue: '7000.00',
+        typedDue: '1400.00',
         softwareDue: '7000.00',
         softwareAdvance: '5000.00',
       });

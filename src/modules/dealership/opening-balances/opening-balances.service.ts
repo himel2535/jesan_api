@@ -17,6 +17,13 @@ const ZERO = new Prisma.Decimal(0);
 const openingBalanceNotFound = () =>
   notFoundError('OPENING_BALANCE_NOT_FOUND', 'Opening balance not found');
 
+/** One month whose `dueAmount` a recompute changed (or would change), oldest first. */
+export interface DueRecomputeChange {
+  period: number;
+  from: string;
+  to: string;
+}
+
 /** The flow figures summed over a set of pre-platform months. */
 export interface OpeningFlowTotals {
   sales: Prisma.Decimal;
@@ -28,7 +35,11 @@ export interface OpeningFlowTotals {
   collection: Prisma.Decimal;
 }
 
-/** The eight figures the owner types; the month itself is never editable. */
+/**
+ * The eight stored figures; the month itself is never editable. Seven of these the owner types;
+ * `dueAmount` the server computes (see `OpeningBalancesService.cascadeForward`) and keeps here
+ * only so it shares the response, audit-diff and money-string handling the typed ones use.
+ */
 const FIGURES = [
   'purchaseAmount',
   'purchaseQuantity',
@@ -94,10 +105,13 @@ function isUniqueViolation(error: unknown, hint: string): boolean {
 }
 
 /**
- * The months a business traded before it joined the platform. Nothing computes
- * these: the owner types what each month was, one row per business month. The
- * database stores a `YYYYMM` period; the fiscal year (July to June) and month
- * live in the API only (`fiscal-period.ts`).
+ * The months a business traded before it joined the platform, one row per business month. The
+ * owner types what each month bought, sold, collected, earned in commission and spent; `dueAmount`
+ * is never typed — it is the previous month's due plus this month's sales less its collection
+ * (zero before the first typed month), kept in step automatically whenever a month is created,
+ * edited, or an earlier month's own figures move the chain (`cascadeForward`). The database
+ * stores a `YYYYMM` period; the fiscal year (July to June) and month live in the API only
+ * (`fiscal-period.ts`).
  *
  * Owner level by default (`opening.balance.view` / `opening.balance.manage`).
  * Nothing is deleted: a correction keeps the row, bumps its `version` and
@@ -153,18 +167,22 @@ export class OpeningBalancesService {
       salesQuantity: toDecimal(dto.salesQuantity ?? '0'),
       commissionAmount: toDecimal(dto.commissionAmount ?? '0'),
       expenseAmount: toDecimal(dto.expenseAmount ?? '0'),
-      dueAmount: toDecimal(dto.dueAmount ?? '0'),
       collectionAmount: toDecimal(dto.collectionAmount ?? '0'),
     };
 
     let row: Row;
     try {
       row = await db.$transaction(async (tx) => {
+        const previous = await this.previousRow(tx, period);
+        const dueAmount = (previous?.dueAmount ?? ZERO)
+          .add(figures.salesAmount)
+          .sub(figures.collectionAmount);
         const created = await tx.openingBalance.create({
           data: {
             businessId: access.businessId,
             period,
             ...figures,
+            dueAmount,
             createdBy: actor.userId,
           },
         });
@@ -180,6 +198,8 @@ export class OpeningBalancesService {
           },
           tx,
         );
+        // A month inserted before ones that already exist shifts every later month's due.
+        await this.cascadeForward(tx, access.businessId, dueAmount, period, actor.userId);
         return created;
       });
     } catch (error) {
@@ -203,10 +223,13 @@ export class OpeningBalancesService {
       throw openingBalanceNotFound();
     }
 
-    // Compare as the strings the API speaks, so "500" and "500.000" are one value.
+    // Compare as the strings the API speaks, so "500" and "500.000" are one value. `dueAmount`
+    // is never read from the DTO (the server computes it below); it still goes through the same
+    // before/after diff, so a change to it from sales/collection moving carries its own audit entry.
     const before = figuresOf(current);
     const after: Partial<Record<Figure, string>> = {};
     for (const field of FIGURES) {
+      if (field === 'dueAmount') continue;
       const value = dto[field];
       if (value !== undefined) {
         after[field] =
@@ -215,13 +238,24 @@ export class OpeningBalancesService {
             : moneyString(toDecimal(value));
       }
     }
-    const changes = diff(before, after);
-    if (Object.keys(changes).length === 0) {
-      throw badRequest('NOTHING_TO_CHANGE', 'Nothing to change');
-    }
-    const reason = requireReason(dto.reason);
 
     const row = await db.$transaction(async (tx) => {
+      const newSales = after.salesAmount !== undefined ? toDecimal(after.salesAmount) : current.salesAmount;
+      const newCollection =
+        after.collectionAmount !== undefined
+          ? toDecimal(after.collectionAmount)
+          : current.collectionAmount;
+      const previous = await this.previousRow(tx, current.period);
+      const dueAmount = (previous?.dueAmount ?? ZERO).add(newSales).sub(newCollection);
+      if (!dueAmount.equals(current.dueAmount)) {
+        after.dueAmount = moneyString(dueAmount);
+      }
+      const changes = diff(before, after);
+      if (Object.keys(changes).length === 0) {
+        throw badRequest('NOTHING_TO_CHANGE', 'Nothing to change');
+      }
+      const reason = requireReason(dto.reason);
+
       const updated = await tx.openingBalance.update({
         where: { id },
         data: {
@@ -244,9 +278,104 @@ export class OpeningBalancesService {
         },
         tx,
       );
+      // This month's own figures may have shifted; every later month's due shifts with it.
+      await this.cascadeForward(tx, access.businessId, updated.dueAmount, updated.period, actor.userId);
       return updated;
     });
     return openingBalanceDto(row);
+  }
+
+  /** The most recent row before `beforePeriod` for this business, or `null` when there is none. */
+  private async previousRow(
+    tx: Prisma.TransactionClient,
+    beforePeriod: number,
+  ): Promise<Row | null> {
+    return tx.openingBalance.findFirst({
+      where: { period: { lt: beforePeriod } },
+      orderBy: [{ period: 'desc' }],
+    });
+  }
+
+  /**
+   * Walks every already-typed month after `afterPeriod`, oldest first, recomputing each one's
+   * `dueAmount` as the running due plus that month's own sales less its own collection. A row
+   * whose due does not move is left alone (no version bump, no audit entry); one that does gets
+   * both, the same way a direct edit does.
+   */
+  private async cascadeForward(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    startingDue: Prisma.Decimal,
+    afterPeriod: number,
+    actorUserId: string,
+  ): Promise<void> {
+    await this.walkAndRecompute(
+      tx,
+      businessId,
+      startingDue,
+      { period: { gt: afterPeriod } },
+      actorUserId,
+      true,
+    );
+  }
+
+  /**
+   * Recomputes every month of a business from scratch, oldest first, as if none of them had ever
+   * been typed before this feature shipped. For the one-time `opening-balance:recompute` script,
+   * to bring rows typed with the old, hand-typed `dueAmount` in line with the formula. With
+   * `commit` false nothing is written; either way the rows that differ (and what they would
+   * become) are returned, oldest first.
+   */
+  async recomputeDue(
+    businessId: string,
+    actorUserId: string,
+    commit: boolean,
+  ): Promise<DueRecomputeChange[]> {
+    return this.prisma.forBusiness(businessId).$transaction((tx) =>
+      this.walkAndRecompute(tx, businessId, ZERO, {}, actorUserId, commit),
+    );
+  }
+
+  private async walkAndRecompute(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    startingDue: Prisma.Decimal,
+    where: Prisma.OpeningBalanceWhereInput,
+    actorUserId: string,
+    commit: boolean,
+  ): Promise<DueRecomputeChange[]> {
+    const rows = await tx.openingBalance.findMany({ where, orderBy: [{ period: 'asc' }] });
+    let runningDue = startingDue;
+    const changes: DueRecomputeChange[] = [];
+    for (const row of rows) {
+      const nextDue = runningDue.add(row.salesAmount).sub(row.collectionAmount);
+      if (!nextDue.equals(row.dueAmount)) {
+        changes.push({
+          period: row.period,
+          from: moneyString(row.dueAmount),
+          to: moneyString(nextDue),
+        });
+        if (commit) {
+          await tx.openingBalance.update({
+            where: { id: row.id },
+            data: { dueAmount: nextDue, version: { increment: 1 }, updatedBy: actorUserId },
+          });
+          await this.audit.record(
+            {
+              businessId,
+              actorUserId,
+              action: 'opening_balance.due_recomputed',
+              entityType: 'opening_balance',
+              entityId: row.id,
+              changes: { dueAmount: { from: moneyString(row.dueAmount), to: moneyString(nextDue) } },
+            },
+            tx,
+          );
+        }
+      }
+      runningDue = nextDue;
+    }
+    return changes;
   }
 
   /**

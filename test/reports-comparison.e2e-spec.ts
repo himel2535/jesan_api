@@ -198,7 +198,6 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
         salesQuantity: '10',
         collectionAmount: '0',
         commissionAmount: '100',
-        dueAmount: '0',
       }).expect(201);
     await typed(2019, 7, '2000');
     await typed(2019, 6, '1500');
@@ -206,7 +205,7 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
     // Much bigger in another business, which must never reach this one.
     await post(
       'opening-balances',
-      { fiscalYear: 2019, month: 6, salesAmount: '999999', dueAmount: '0' },
+      { fiscalYear: 2019, month: 6, salesAmount: '999999' },
       other.slug,
     ).expect(201);
   });

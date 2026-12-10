@@ -70,7 +70,10 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       salesQuantity: '480',
       commissionAmount: '3500.00',
       expenseAmount: '9000.00',
-      dueAmount: '22000.00',
+      // dueAmount is never typed; it is computed (sales - collection, chained from the previous
+      // month), so this collection figure is chosen to land on the same 22000.00 the old tests
+      // expected when dueAmount was still a typed field.
+      collectionAmount: '118000.00',
       ...body,
     });
 
@@ -147,8 +150,9 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
         salesQuantity: '0',
         commissionAmount: '0.00',
         expenseAmount: '0.00',
-        dueAmount: '0.00',
       });
+      // dueAmount is never "defaulted": it is computed from the chain (see the "due" describe
+      // block below), so it is not asserted here.
     });
 
     it('refuses a second row for the same fiscal year and month', async () => {
@@ -169,8 +173,6 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
       await create({ month: 10, salesQuantity: '-5' }).expect(400);
       // Money takes two decimals, quantity three.
       await create({ month: 10, salesAmount: '1.234' }).expect(400);
-      // Due is a figure of what was owed: never negative either.
-      await create({ month: 10, dueAmount: '-500' }).expect(400);
     });
   });
 
@@ -331,6 +333,75 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
         await get(t.server, path('opening-balances?fiscalYear=2016'), who('owner')).expect(200)
       ).body as ListBody;
       expect(mine.total).toBe(1);
+    });
+  });
+
+  describe('due is computed', () => {
+    // Its own business, so this chain never crosses the months the other describe blocks type.
+    let chain: { id: string; slug: string };
+    const chainPath = (suffix: string) => `/b/${chain.slug}/${suffix}`;
+    const typeMonth = (fiscalYear: number, month: number, sales: string, collection: string) =>
+      send(t.server, 'post', chainPath('opening-balances'), who('owner'), {
+        fiscalYear,
+        month,
+        salesAmount: sales,
+        collectionAmount: collection,
+      });
+
+    beforeAll(async () => {
+      chain = await data.createBusiness('due-chain');
+    });
+
+    it('is this month’s sales less its collection when there is no earlier month', async () => {
+      const july = (await typeMonth(2024, 7, '10000.00', '2000.00').expect(201)).body as BalanceBody;
+      expect(july.dueAmount).toBe('8000.00');
+    });
+
+    it('carries the month before’s due into the next one', async () => {
+      const august = (await typeMonth(2024, 8, '5000.00', '8000.00').expect(201))
+        .body as BalanceBody;
+      // 8000 (July) + 5000 - 8000 = 5000.
+      expect(august.dueAmount).toBe('5000.00');
+    });
+
+    it('cascades through every later month when an earlier one changes', async () => {
+      const before = (
+        await get(t.server, chainPath('opening-balances?fiscalYear=2024'), who('owner')).expect(200)
+      ).body as ListBody;
+      const july = before.items.find((item) => item.month === 7) as BalanceBody;
+
+      const patched = (
+        await send(t.server, 'patch', chainPath(`opening-balances/${july.id}`), who('owner'), {
+          salesAmount: '12000.00',
+          reason: 'Ledger correction',
+        }).expect(200)
+      ).body as BalanceBody;
+      // 0 + 12000 - 2000 = 10000.
+      expect(patched.dueAmount).toBe('10000.00');
+
+      const after = (
+        await get(t.server, chainPath('opening-balances?fiscalYear=2024'), who('owner')).expect(200)
+      ).body as ListBody;
+      const august = after.items.find((item) => item.month === 8) as BalanceBody;
+      // 10000 (July, now higher) + 5000 - 8000 = 7000.
+      expect(august.dueAmount).toBe('7000.00');
+
+      const cascaded = await t.prisma.client.auditLog.findMany({
+        where: {
+          businessId: chain.id,
+          entityType: 'opening_balance',
+          action: 'opening_balance.due_recomputed',
+        },
+      });
+      expect(cascaded.some((log) => log.entityId === august.id)).toBe(true);
+    });
+
+    it('is never accepted as typed input', async () => {
+      await send(t.server, 'post', chainPath('opening-balances'), who('owner'), {
+        fiscalYear: 2024,
+        month: 9,
+        dueAmount: '999999.00',
+      }).expect(400);
     });
   });
 });
