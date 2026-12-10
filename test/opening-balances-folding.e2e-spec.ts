@@ -160,7 +160,6 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
       collectionAmount: '700.00',
       commissionAmount: '50.00',
       expenseAmount: '100.00',
-      dueAmount: '500.00',
     });
     await typed({
       fiscalYear: 2019,
@@ -172,7 +171,6 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
       collectionAmount: '1200.00',
       commissionAmount: '70.00',
       expenseAmount: '200.00',
-      dueAmount: '900.00',
     });
     // Another business's huge month must never leak into this one.
     await typed(
@@ -181,7 +179,6 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         month: 7,
         salesAmount: '999999.00',
         collectionAmount: '888888.00',
-        dueAmount: '777777.00',
       },
       other.slug,
     );
@@ -334,12 +331,14 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         collectionAmount: '700.00',
         expenseAmount: '100.00',
         commissionAmount: '50.00',
-        dueAtEnd: '500.00',
+        // 0 + 2000 sales - 700 collected = 1300: the first typed month has no month before it.
+        dueAtEnd: '1300.00',
         // Nothing before the first typed month to check it against.
         dueCheck: null,
       });
-      // 500 + 4000 sales - 1200 collected = 3300 expected, but 900 was typed: 2400 is unexplained.
-      expect(august).toMatchObject({ source: 'opening', dueAtEnd: '900.00', dueCheck: '2400.00' });
+      // 1300 + 4000 sales - 1200 collected = 4100, exactly what was computed: dueCheck is always
+      // zero for a typed month now that its due is never hand-typed.
+      expect(august).toMatchObject({ source: 'opening', dueAtEnd: '4100.00', dueCheck: '0.00' });
       expect(september).toMatchObject({ source: 'live', salesAmount: '0.00' });
 
       expect(report.totals).toMatchObject({
@@ -349,13 +348,13 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         expenseAmount: '300.00',
         commissionAmount: '120.00',
       });
-      // The hand-over: 900 typed for August, but the software's customers add up to nothing.
+      // The hand-over: 4100 computed for August, but the software's customers add up to nothing.
       expect(report.goLiveCheck).toMatchObject({
         fiscalYear: 2019,
         month: 8,
-        typedDue: '900.00',
+        typedDue: '4100.00',
         softwareDue: '0.00',
-        difference: '900.00',
+        difference: '4100.00',
       });
     });
 
@@ -405,7 +404,9 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
       const costs = await read<FiscalBody>('reports/fiscal-year?fiscalYear=2019', 'costReader');
       const seen = costs.months[0] as FiscalMonth;
       expect(seen.purchaseAmount).toBe('1000.00');
-      expect(seen.dueAtEnd).toBe('500.00');
+      // July's due has shifted since "marks a gap in the typed months" typed two earlier months
+      // (2018-09 and 2018-11) into this same business, each one cascading forward through July.
+      expect(seen.dueAtEnd).toBe('1340.00');
       // Commission is owner-only: even with cost and due access it stays out.
       expect('commissionAmount' in seen).toBe(false);
     });
@@ -425,13 +426,13 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
       await runSeed();
       const prev = periodOf(addDays(`${TODAY.slice(0, 7)}-01`, -1));
       const { fiscalYear, month } = fiscalOf(prev);
+      // No month before this one, so its computed due is simply 5000 - 2000 = 3000.
       await typed(
         {
           fiscalYear,
           month,
           salesAmount: '5000.00',
           collectionAmount: '2000.00',
-          dueAmount: '8000.00',
         },
         handOver.slug,
       );
@@ -459,7 +460,7 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         { items: [{ productId, quantity: '100', unitPrice: '500' }] },
         handOver.slug,
       ).expect(201);
-      // The customer starts from what they owed at go-live: 3000.
+      // The owner forgot to carry the typed due forward: the customer starts at 0, not 3000.
       const customerId = (
         (
           await post(
@@ -467,7 +468,7 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
             {
               nameEn: `Shop ${String(Math.random()).slice(2, 8)}`,
               phone: newPhone(),
-              openingBalance: '3000',
+              openingBalance: '0',
             },
             handOver.slug,
           ).expect(201)
@@ -495,9 +496,9 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         handOver.slug,
       ).expect(201);
 
-      // Customers owe 3000 + 6000 - 1000 = 8000 now; the due is the customers' sum, once.
+      // Customers owe 0 + 6000 - 1000 = 5000 now; the due is the customers' sum, once.
       const accounts = await read<AccountsBody>('accounts/summary', 'owner', handOver.slug);
-      expect(accounts.totalDue).toBe('8000.00');
+      expect(accounts.totalDue).toBe('5000.00');
 
       const report = await read<FiscalBody>('reports/fiscal-year', 'owner', handOver.slug);
       const now = report.months.find((row) => row.period === periodOf(TODAY));
@@ -505,15 +506,16 @@ describe.skipIf(!hasDatabase)('opening balances in the totals', () => {
         source: 'live',
         salesAmount: '6000.00',
         collectionAmount: '1000.00',
-        dueAtEnd: '8000.00',
-        // 8000 typed + 6000 delivered - 1000 collected - 8000 now = 5000 unexplained: the
-        // customers started at 3000, not at the 8000 that was typed.
-        dueCheck: '5000.00',
+        dueAtEnd: '5000.00',
+        // 3000 typed + 6000 delivered - 1000 collected - 5000 now = 3000 unexplained: the
+        // customer started at 0, not at the 3000 the typed month computed.
+        dueCheck: '3000.00',
       });
       expect(report.goLiveCheck).toMatchObject({
-        typedDue: '8000.00',
-        softwareDue: '3000.00',
-        difference: '5000.00',
+        // 0 + 5000 sales - 2000 collected = 3000: the one typed month, computed.
+        typedDue: '3000.00',
+        softwareDue: '0.00',
+        difference: '3000.00',
       });
     });
   });

@@ -2366,7 +2366,9 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 
 ## ১৪-খ. শুরুর হিসাব (Opening balances)
 
-পথের উপসর্গ `/b/:businessSlug/opening-balances`। ব্যবসা প্ল্যাটফর্মে আসার আগে যে মাসগুলো চলেছে, তার হিসাব। কিছুই গণনা হয় না: মালিক প্রতি মাসের সংখ্যা নিজে লেখেন, এক মাসে একটাই সারি।
+পথের উপসর্গ `/b/:businessSlug/opening-balances`। ব্যবসা প্ল্যাটফর্মে আসার আগে যে মাসগুলো চলেছে, তার হিসাব। সাতটা সংখ্যা মালিক নিজে লেখেন, এক মাসে একটাই সারি; `dueAmount` কখনো টাইপ করা হয় না — সার্ভার নিজে হিসাব করে, আগের (টাইপ করা) মাসের `dueAmount` + এই মাসের `salesAmount` − এই মাসের `collectionAmount` (প্রথম টাইপ করা মাসে আগের due ধরা হয় শূন্য; **বদলেছে ২০২৬-১২-১০**, আগে এটাও টাইপ করতে হতো)। কোনো মাসের `salesAmount`/`collectionAmount` সংশোধন করলে, বা কোনো মাস অন্য একটা টাইপ করা মাসের আগে (period-এ) নতুন যোগ হলে, তার পরের সব টাইপ করা মাসের `dueAmount`-ও শিকল ধরে নতুন করে হিসাব হয় (version বাড়ে, `audit_logs`-এ action `opening_balance.due_recomputed` দিয়ে লেখা হয়)।
+
+এই বদলের আগে টাইপ করা সারির `dueAmount` ম্যানুয়াল ছিল, সূত্রের সাথে না মিলতে পারে। পুরনো ডেটা মেলাতে `npm run opening-balance:recompute -- --business <slug>` (বা সব ব্যবসার জন্য `--all`; ডিফল্ট dry-run, কিছু লেখে না): কোন মাস কোথা থেকে কোথায় বদলাবে তা দেখায়; `--commit` দিলে লেখে, আগের ও নতুন মান `audit_logs`-এ। দ্বিতীয়বার চালালে নিরাপদ (যা ঠিক আছে তা বাদ)।
 
 এই সংখ্যাগুলো Accounts সারাংশ, Cashbook, Dashboard (cashbook/KPI/মাসিক সারি/কমিশন সারি/Financial Summary), আর Sales/Expenses/Dues/Purchase summary/Commission summary রিপোর্টের `from`–`to` range-এ পড়া প্রতিটা মাসের totals-এ যুক্ত হয় (সারণি/গ্রাফের row-এ নয়, শুধু লগ-লেভেল totals-এ, কারণ এই মাসের কোনো তারিখ/গ্রাহক/পণ্য নেই) — নিয়ম: `collectionAmount`+`commissionAmount` = নগদ "in" (`salesAmount` নয়: বিক্রি বাকি তৈরি করে, টাকা ঢোকায় না), `purchaseAmount`+`expenseAmount` = নগদ "out", `dueAmount` কোথাও যোগ হয় না (মাস-শেষের স্ন্যাপশট; শুধু বার্ষিক হালনাগাদ রিপোর্টে প্রতি মাসে দেখানো হয়)। **কোন মাস কোন window-তে পড়বে:** শুধু যখন window-র ভেতরে ওই মাসের ১ তারিখ পড়ে; তাই "আজ" বা মাসের মাঝের window কোনো টাইপ করা মাস ছোঁয় না, আর `from`-এর আগের মাস cash book-এর `openingBalance`-এ যায়। পুরনো মাসের net profit/gross profit আসল FIFO COGS দিয়ে হয় না (ডেলিভারি-লাইন নেই); আনুমানিক হিসাবে `purchaseAmount`-কে ওই মাসের cost ধরা হয় (`sales − purchase`)।
 
@@ -2384,12 +2386,11 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
   "salesQuantity": "480",
   "collectionAmount": "118000.00",
   "commissionAmount": "3500.00",
-  "expenseAmount": "9000.00",
-  "dueAmount": "22000.00"
+  "expenseAmount": "9000.00"
 }
 ```
 
-- `fiscalYear` ২০০০–২১০০, `month` ১–১২; আটটা সংখ্যার ঘর ঐচ্ছিক, না দিলে `"0"`। `collectionAmount` = ওই মাসে গ্রাহকদের কাছ থেকে আদায়; `dueAmount` = **মাস শেষে** সব গ্রাহকের কাছে মোট পাওনা (যোগফল নয়, ওই দিনের স্ন্যাপশট)।
+- `fiscalYear` ২০০০–২১০০, `month` ১–১২; সাতটা সংখ্যার ঘর ঐচ্ছিক, না দিলে `"0"`। `collectionAmount` = ওই মাসে গ্রাহকদের কাছ থেকে আদায়। `dueAmount` body-তে পাঠানো যায় না (অজানা ঘর, 400) — এটা **মাস শেষে** সব গ্রাহকের কাছে মোট পাওনা, সার্ভারের নিজের হিসাব (উপরে দেখো), যোগফল নয়।
 - টাকা স্ট্রিং, দুই দশমিক (`"125000.00"`); পরিমাণ স্ট্রিং, তিন দশমিক পর্যন্ত (`"500"`, `"500.250"`)। ঋণাত্মক নয়।
 - একই ব্যবসায় একই অর্থবছর+মাস আবার দিলে 409 `OPENING_BALANCE_DUPLICATE`। সংঘর্ষ দুই ঘর মিলে, তাই `field` নেই এবং আগের সারির কথা কিছু বলা হয় না।
 - উত্তরে `version: 1`।
@@ -2415,15 +2416,15 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 
 - `purchaseAmount` শুধু `product.cost.view` থাকলে আসে, `commissionAmount` শুধু `commission.view` (owner-only) থাকলে, `dueAmount` শুধু `customer.due.view` থাকলে (`collectionAmount` সবাই দেখে)। না থাকলে ঘরটা **থাকেই না** (`null` নয়) — সার্ভারেই বাদ পড়ে।
 
-**`PATCH opening-balances/:id`** (`opening.balance.manage` + `reason`): শুধু আটটা সংখ্যার ঘর বদলানো যায়।
+**`PATCH opening-balances/:id`** (`opening.balance.manage` + `reason`): সাতটা সংখ্যার ঘর বদলানো যায় (`dueAmount` এখানেও পাঠানো যায় না, 400)।
 
 ```json
 { "salesAmount": "150000.00", "reason": "খাতার হিসাবে ১৫০০০০ ছিল" }
 ```
 
 - `fiscalYear`, `month` বা `period` বদলানো যায় না (অজানা ঘর পাঠালে 400)। ভুল মাস হলে মালিক সেটা শূন্য করে সঠিক মাস যোগ করেন; এখানে কিছু মোছা হয় না।
-- `reason` বাধ্যতামূলক (৩–৫০০ অক্ষর), কারণ এটা আর্থিক সংশোধন। প্রতিটা সফল সংশোধনে `version` এক বাড়ে আর `audit_logs`-এ আগের ও পরের মান ও কারণ লেখা হয়।
-- কোনো ঘরই আসলে না বদলালে 400 `NOTHING_TO_CHANGE`।
+- `reason` বাধ্যতামূলক (৩–৫০০ অক্ষর), কারণ এটা আর্থিক সংশোধন। প্রতিটা সফল সংশোধনে `version` এক বাড়ে আর `audit_logs`-এ আগের ও পরের মান ও কারণ লেখা হয়; `salesAmount`/`collectionAmount` বদলালে এই সারির `dueAmount`-ও ওই একই সংশোধনের মধ্যে নতুন করে হিসাব হয় (আলাদা `version`/audit entry নয়), আর পরের প্রতিটা টাইপ করা মাস শিকল ধরে নিজের আলাদা `due_recomputed` entry নিয়ে বদলায়।
+- কোনো ঘরই আসলে না বদলালে 400 `NOTHING_TO_CHANGE` — `dueAmount` শিকলের বাইরের কোনো প্রভাবে বদলে গেলে (যেমন আগের একটা মাস পরে সংশোধন হওয়ায়) সেটাও একটা বদল, তখন `reason` লাগবে।
 
 ### বার্ষিক হালনাগাদ: `GET reports/fiscal-year?fiscalYear=`
 
@@ -2465,8 +2466,8 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 - **`previousTotals` ও `change`** (মালিক, ২০২৬-১২-০৮): আগের অর্থবছরের একই মোট (`dueAtEnd` বাদে, ওটা স্ন্যাপশট), আর প্রতিটার শতাংশে বদল (এক দশমিক, half up; আগেরটা শূন্য হলে `null`)। গোপন ঘরের নিয়ম `totals`-এর মতোই।
 
 - **মাস-শেষের বাকি (`dueAtEnd`) যোগফল নয়, স্ন্যাপশট।** `opening` মাসে মালিকের লেখা `dueAmount`। `live` মাসে সফটওয়্যারের হিসাব: প্রতিটা গ্রাহকের এখনকার ব্যালেন্স থেকে ওই মাসের পরের তার ডেলিভারি বাদ আর আদায় যোগ, তারপর ধনাত্মকগুলোর যোগফল `dueAtEnd` আর ঋণাত্মকগুলোর (পরম মান) যোগফল `advanceAtEnd` (**বদলেছে ২০২৬-১২-০৯:** আগে সব গ্রাহক একসাথে নেট হতো, ফলে একজনের অগ্রিম আরেকজনের বাকি কেটে দিত)। `opening` মাসে `advanceAtEnd` `null` (মালিক শুধু বাকি লেখেন); `missing`/`future` মাসে দুটোই `null`। `totals.dueAtEnd`/`advanceAtEnd` = শেষ যে মাসের বাকি আছে সেটার।
-- **`dueCheck`** = আগের মাসের বাকি + এই মাসের বিক্রি − এই মাসের আদায় − এই মাসের বাকি; `live` মাসে "বাকি" এখানে `dueAtEnd − advanceAtEnd` (খাতার হিসাব নিট ব্যালেন্সেই মেলে)। খাতা মিললে `"0.00"`; অন্যথায় ব্যবধান (টাকায়) যা টাইপে ভুল বা বাদ পড়া আদায়/বিক্রি ধরিয়ে দেয়। আগের মাসের বাকি অজানা হলে (যেমন প্রথম টাইপ করা মাস) `null`।
-- **`goLiveCheck`** (সফটওয়্যার চালুর সংযোগস্থল): সবচেয়ে নতুন টাইপ করা মাসের `typedDue` বনাম ওই মাস-শেষে সফটওয়্যারের গ্রাহকদের বাকি (`softwareDue`, প্রতিটা গ্রাহকের ধনাত্মক ব্যালেন্সের যোগফল; অগ্রিম আলাদা `softwareAdvance`-এ, বাকি থেকে কাটা নয়), আর `difference = typedDue − softwareDue`। `"0.00"` মানে প্রতিটা গ্রাহকের `openingBalance` খাতার সঙ্গে মিলেছে। কোনো সারি টাইপ না করা থাকলে `null`।
+- **`dueCheck`** = আগের মাসের বাকি + এই মাসের বিক্রি − এই মাসের আদায় − এই মাসের বাকি; `live` মাসে "বাকি" এখানে `dueAtEnd − advanceAtEnd` (খাতার হিসাব নিট ব্যালেন্সেই মেলে)। **`opening` মাসে, আগের মাসের বাকি জানা থাকলে, এখন সবসময় `"0.00"`** (**বদলেছে ২০২৬-১২-১০**: `dueAmount` আর টাইপ করা হয় না, সার্ভার নিজে এই একই সূত্রে হিসাব করে — তাই টাইপ করা মাসে ব্যবধান থাকার উপায় নেই)। `live` মাসে সত্যিকারের ব্যবধান থাকতে পারে (টাকায়), যা বাদ পড়া আদায়/বিক্রি বা হিসাবহীন সংশোধন ধরিয়ে দেয়। আগের মাসের বাকি অজানা হলে (যেমন প্রথম টাইপ করা মাস) `null`।
+- **`goLiveCheck`** (সফটওয়্যার চালুর সংযোগস্থল): সবচেয়ে নতুন টাইপ করা মাসের `typedDue` (সার্ভারের হিসাব করা `dueAmount`) বনাম ওই মাস-শেষে সফটওয়্যারের গ্রাহকদের বাকি (`softwareDue`, প্রতিটা গ্রাহকের ধনাত্মক ব্যালেন্সের যোগফল; অগ্রিম আলাদা `softwareAdvance`-এ, বাকি থেকে কাটা নয়), আর `difference = typedDue − softwareDue`। `"0.00"` মানে প্রতিটা গ্রাহকের `openingBalance` টাইপ করা মাসগুলোর হিসাবের সঙ্গে মিলেছে; অমিল থাকলে বোঝা যায় কোনো গ্রাহকের `openingBalance` ভুল বসেছে বা বসানোই হয়নি। কোনো সারি টাইপ না করা থাকলে `null`।
 - **গোপন ঘর (সার্ভারে বাদ, `null` নয়):** `purchaseAmount` শুধু `product.cost.view`, `purchaseQuantity` শুধু `purchase.view`, `commissionAmount` শুধু `commission.view` (owner-only), `dueAtEnd`/`advanceAtEnd`/`dueCheck`/`goLiveCheck` শুধু `customer.due.view` থাকলে।
 
 ### ত্রুটি

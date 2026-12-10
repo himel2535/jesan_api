@@ -45,13 +45,16 @@ function previousPeriod(period: number): number {
  * owed, so the owner can set it beside the paper books. Months typed in Opening Balance and months
  * traded in the software sit side by side; a month with both adds them.
  *
- * What customers owed at the end of a month is a snapshot, never a sum. A typed month uses the
- * figure the owner wrote; a software month works backwards from what customers owe now, taking
- * off every delivery and adding back every collection dated after that month, so it uses the same
- * customer balances as every other "due" figure. `dueCheck` (the previous month's due plus the
- * month's sales minus its collection minus its own due) is zero when the books add up, and shows
- * the gap when a typed figure does not. `goLiveCheck` does the same across the hand-over: the last
- * typed month's due against what the software's customer balances say it was.
+ * What customers owed at the end of a month is a snapshot, never a sum. A typed month's due is
+ * `OpeningBalancesService`'s own computed figure (the month before plus this month's sales less
+ * its collection), so it is never typed by hand and `dueCheck` is always zero for it; a software
+ * month works backwards from what customers owe now, taking off every delivery and adding back
+ * every collection dated after that month, so it uses the same customer balances as every other
+ * "due" figure, and there `dueCheck` (the previous month's due plus the month's sales minus its
+ * collection minus its own due) can show a real gap. `goLiveCheck` does the same across the
+ * hand-over: the last typed month's due against what the software's customer balances say it was —
+ * a gap here means the customers created at go-live were not given the opening due this due
+ * implies.
  */
 @Injectable()
 export class FiscalYearReportService {

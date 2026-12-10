@@ -23,6 +23,7 @@ export class OpeningBalanceListQueryDto {
   page: number = 1;
 }
 
+/** `dueAmount` is never accepted here: the server computes it (see `OpeningBalancesService.cascadeForward`). */
 export class CreateOpeningBalanceDto {
   /** 2024 means July 2024 - June 2025. */
   @Type(() => Number)
@@ -70,11 +71,6 @@ export class CreateOpeningBalanceDto {
 
   @IsOptional()
   @IsString()
-  @Matches(MONEY_PATTERN, { message: `dueAmount ${MONEY_MESSAGE}` })
-  dueAmount?: string;
-
-  @IsOptional()
-  @IsString()
   @Matches(MONEY_PATTERN, { message: `collectionAmount ${MONEY_MESSAGE}` })
   collectionAmount?: string;
 }
@@ -82,7 +78,8 @@ export class CreateOpeningBalanceDto {
 /**
  * A correction. The month itself cannot move (nothing is deleted here): the
  * owner zeroes the wrong month and enters the right one. `reason` is required,
- * like every other money correction.
+ * like every other money correction. `dueAmount` is never accepted here: the
+ * server computes it (see `OpeningBalancesService.cascadeForward`).
  */
 export class UpdateOpeningBalanceDto extends ReasonDto {
   @IsOptional()
@@ -114,11 +111,6 @@ export class UpdateOpeningBalanceDto extends ReasonDto {
   @IsString()
   @Matches(MONEY_PATTERN, { message: `expenseAmount ${MONEY_MESSAGE}` })
   expenseAmount?: string;
-
-  @IsOptional()
-  @IsString()
-  @Matches(MONEY_PATTERN, { message: `dueAmount ${MONEY_MESSAGE}` })
-  dueAmount?: string;
 
   @IsOptional()
   @IsString()

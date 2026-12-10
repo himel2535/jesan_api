@@ -191,7 +191,6 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       collectionAmount: '700.00',
       commissionAmount: '50.00',
       expenseAmount: '100.00',
-      dueAmount: '500.00',
     }).expect(201);
     await post(
       'opening-balances',
@@ -201,7 +200,6 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
         purchaseAmount: '999999.00',
         salesAmount: '999999.00',
         commissionAmount: '999999.00',
-        dueAmount: '0',
       },
       other.slug,
     ).expect(201);
