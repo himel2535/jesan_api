@@ -1,6 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import type { BusinessAccess } from '../../../core/common/request-context';
-import { CurrentAccess } from '../../../core/permissions/current.decorators';
+import { Body, Controller, Get, Put, Query, Req } from '@nestjs/common';
+import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
+import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import { DashboardService } from './dashboard.service';
@@ -16,6 +16,7 @@ import {
   KpisResponse,
   MonthlySeriesResponse,
 } from './dto/responses';
+import { DashboardSettingsResponse, UpdateDashboardSettingsDto } from './dto/settings';
 
 @Controller('b/:businessSlug/dashboard')
 export class DashboardController {
@@ -66,5 +67,30 @@ export class DashboardController {
   @SerializeWith(CommissionSeriesResponse)
   commissionSeries(@CurrentAccess() access: BusinessAccess, @Query() query: DashboardYearQueryDto) {
     return this.dashboard.commissionSeries(access, query);
+  }
+
+  /**
+   * The owner's dashboard preferences (today: the monthly purchase target).
+   * Readable by anyone who sees the dashboard, so the Cash Flow panel can show
+   * the target and progress to every staff member — writing them is owner-only.
+   */
+  @Get('settings')
+  @RequirePermission('report.view')
+  @SerializeWith(DashboardSettingsResponse)
+  getSettings(@CurrentAccess() access: BusinessAccess) {
+    return this.dashboard.getSettings(access.businessId);
+  }
+
+  /** Save the owner's dashboard preferences. Owner-only (`dashboard.settings.manage`). */
+  @Put('settings')
+  @RequirePermission('dashboard.settings.manage')
+  @SerializeWith(DashboardSettingsResponse)
+  updateSettings(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: UpdateDashboardSettingsDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.dashboard.updateSettings(access, body, { userId: auth.userId, ip: request.ip });
   }
 }

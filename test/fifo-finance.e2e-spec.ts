@@ -399,7 +399,7 @@ describe.skipIf(!hasDatabase)('FIFO finance and batch report', () => {
       expect(after['cogs']).toBe(before['cogs']);
     });
 
-    it('hides cost, profit and stock value from a manager', async () => {
+    it('hides cost, profit, commission and stock value from a manager', async () => {
       const body = (
         await read('manager', `dashboard/finance-summary?from=2026-10-01&to=2026-10-31`).expect(200)
       ).body as Row;
@@ -412,6 +412,8 @@ describe.skipIf(!hasDatabase)('FIFO finance and batch report', () => {
         'openingStockValue',
         'closingStockValue',
         'productsWithUnknownCostStock',
+        // Commission is owner-only (CLAUDE.md), so the money figure is absent for a manager.
+        'commissionReceived',
       ]) {
         expect(body[key]).toBeUndefined();
       }

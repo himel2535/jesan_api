@@ -43,7 +43,11 @@ export class FinanceSummaryResponse {
   /** What customers owe right now — a balance, not a figure for this window. */
   @Expose() customerDue!: string;
   @Expose() expenses!: string;
-  @Expose() commissionReceived!: string;
+  /**
+   * Commission is owner-only (`commission.view`), so the field is sent only to
+   * holders of that permission; for anyone else it is absent, not zero.
+   */
+  @VisibleWith('commission.view') commissionReceived!: string;
 
   /** Cost of the bags bought in the window, whether or not they have been sold. */
   @VisibleWith('profit.view') totalPurchase!: string;

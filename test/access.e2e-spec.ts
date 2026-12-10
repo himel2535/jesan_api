@@ -81,7 +81,7 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
       expect(ownerRole?.locked).toBe(true);
       expect(ownerRole?.permissions).not.toContain('commission.view');
       expect(ownerRole?.permissions).toContain('sale.void');
-      expect(matrix.permissions.filter((entry) => entry.ownerOnly)).toHaveLength(7);
+      expect(matrix.permissions.filter((entry) => entry.ownerOnly)).toHaveLength(8);
     });
 
     it('keeps it from everyone else', async () => {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
+import { AuditService } from '../../../core/audit/audit.service';
 import { addDays, fromDbDate, toDbDate } from '../../../core/common/business-time';
 import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
@@ -13,6 +14,7 @@ import {
   DashboardKpisQueryDto,
   DashboardYearQueryDto,
 } from './dto/requests';
+import { UpdateDashboardSettingsDto } from './dto/settings';
 import {
   monthKey,
   monthKeyOf,
@@ -43,7 +45,70 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
     private readonly openingBalances: OpeningBalancesService,
+    private readonly audit: AuditService,
   ) {}
+
+  /**
+   * Read the owner's dashboard preferences. Any `report.view` holder may read
+   * them (the Cash Flow panel uses the purchase target to show progress for
+   * everyone), but only `dashboard.settings.manage` may write them.
+   */
+  async getSettings(businessId: string): Promise<{ monthlyPurchaseTargetBags: number | null }> {
+    const business = await this.prisma.client.business.findUniqueOrThrow({
+      where: { id: businessId },
+      select: { config: true },
+    });
+    return { monthlyPurchaseTargetBags: readTargetBags(business.config) };
+  }
+
+  /**
+   * Update the owner's dashboard preferences. Values live inside the business's
+   * `config` JSONB column under a `dashboard` namespace, so no migration is
+   * needed when a new preference is added.
+   */
+  async updateSettings(
+    access: BusinessAccess,
+    dto: UpdateDashboardSettingsDto,
+    actor: { userId: string; ip?: string | undefined },
+  ): Promise<{ monthlyPurchaseTargetBags: number | null }> {
+    const result = await this.prisma.client.$transaction(async (tx) => {
+      const business = await tx.business.findUniqueOrThrow({
+        where: { id: access.businessId },
+        select: { config: true },
+      });
+      const before = readTargetBags(business.config);
+      const after = dto.monthlyPurchaseTargetBags;
+      const config = business.config as Prisma.JsonObject | null;
+      const dashboard = (config?.dashboard as Prisma.JsonObject | undefined) ?? {};
+      const nextDashboard: Prisma.JsonObject =
+        after === null
+          ? Object.fromEntries(
+              Object.entries(dashboard).filter(([key]) => key !== 'monthlyPurchaseTargetBags'),
+            )
+          : { ...dashboard, monthlyPurchaseTargetBags: after };
+      const nextConfig: Prisma.JsonObject = { ...(config ?? {}), dashboard: nextDashboard };
+      await tx.business.update({
+        where: { id: access.businessId },
+        data: { config: nextConfig },
+      });
+      if (before !== after) {
+        await this.audit.record(
+          {
+            businessId: access.businessId,
+            actorUserId: actor.userId,
+            action: 'dashboard_settings.updated',
+            entityType: 'business',
+            entityId: access.businessId,
+            changes: { monthlyPurchaseTargetBags: { before, after } },
+            ip: actor.ip ?? null,
+          },
+          tx,
+        );
+      }
+      return { monthlyPurchaseTargetBags: after };
+    });
+    return result;
+  }
 
   /** Cash, bank and unassigned positions from the ledger, with opening and closing balances. */
   async cashbook(access: BusinessAccess, query: DashboardCashbookQueryDto) {
@@ -511,6 +576,27 @@ export class DashboardService {
       ),
     };
   }
+}
+
+/**
+ * Read the monthly purchase target out of a business's `config` JSONB column.
+ * Returns `null` when the field is missing, not a number, below 1 or above
+ * 9,999,999: a stored value from an older shape is ignored instead of thrown.
+ */
+function readTargetBags(config: Prisma.JsonValue | null): number | null {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return null;
+  const dashboard = config.dashboard;
+  if (!dashboard || typeof dashboard !== 'object' || Array.isArray(dashboard)) return null;
+  const value = dashboard.monthlyPurchaseTargetBags;
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 9_999_999
+  ) {
+    return null;
+  }
+  return value;
 }
 
 async function kpiWindow(db: ReturnType<PrismaService['forBusiness']>, range: DateRange) {

@@ -109,5 +109,8 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'commission.view', ownerOnly: true },
     { key: 'commission.manage', ownerOnly: true },
     { key: 'profit.view', ownerOnly: true },
+    // Who can set the owner's dashboard preferences (e.g. the monthly purchase
+    // target bags). Owner only: a staff member never changes the owner's targets.
+    { key: 'dashboard.settings.manage', ownerOnly: true },
   ],
 };
