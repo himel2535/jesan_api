@@ -349,5 +349,75 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
       }).expect(201);
       expect((await profit()) - before).toBeCloseTo(700, 2);
     });
+
+    it('hides commissionReceived from a manager who lacks commission.view', async () => {
+      const q = `?from=${TODAY}&to=${TODAY}`;
+      const owner = (
+        await get(t.server, path(`dashboard/finance-summary${q}`), who('owner')).expect(200)
+      ).body as { commissionReceived?: string; sales?: string };
+      const manager = (
+        await get(t.server, path(`dashboard/finance-summary${q}`), who('manager')).expect(200)
+      ).body as { commissionReceived?: string; sales?: string };
+      expect(owner.commissionReceived).toBeDefined();
+      expect(manager.commissionReceived).toBeUndefined();
+      // The rest of the finance summary still comes back.
+      expect(manager.sales).toBeDefined();
+    });
+  });
+
+  describe('dashboard settings', () => {
+    const settingsPath = 'dashboard/settings';
+
+    it('defaults to no target set (null) and is readable by any report.view holder', async () => {
+      const ownerBody = (
+        await get(t.server, path(settingsPath), who('owner')).expect(200)
+      ).body as { monthlyPurchaseTargetBags: number | null };
+      // `null` is "no target": the frontend hides the progress bar then, rather than showing 0%.
+      expect(ownerBody.monthlyPurchaseTargetBags).toBeNull();
+      const managerBody = (
+        await get(t.server, path(settingsPath), who('manager')).expect(200)
+      ).body as { monthlyPurchaseTargetBags: number | null };
+      expect(managerBody.monthlyPurchaseTargetBags).toBeNull();
+    });
+
+    it('owner sets, reads and clears the monthly purchase target', async () => {
+      const put = (name: string, body: object) =>
+        request(t.server)
+          .put(`/api/v1${path(settingsPath)}`)
+          .set('Cookie', cookieHeader(who(name)))
+          .send(body);
+      await put('owner', { monthlyPurchaseTargetBags: 40000 }).expect(200);
+      const afterSet = (await get(t.server, path(settingsPath), who('owner')).expect(200))
+        .body as { monthlyPurchaseTargetBags: number | null };
+      expect(afterSet.monthlyPurchaseTargetBags).toBe(40000);
+      await put('owner', { monthlyPurchaseTargetBags: null }).expect(200);
+      const afterClear = (await get(t.server, path(settingsPath), who('owner')).expect(200))
+        .body as { monthlyPurchaseTargetBags: number | null };
+      expect(afterClear.monthlyPurchaseTargetBags).toBeNull();
+    });
+
+    it('a manager cannot write the target (dashboard.settings.manage is owner-only)', async () => {
+      const response = await request(t.server)
+        .put(`/api/v1${path(settingsPath)}`)
+        .set('Cookie', cookieHeader(who('manager')))
+        .send({ monthlyPurchaseTargetBags: 1000 });
+      expect(response.status).toBe(403);
+    });
+
+    it('refuses an invalid target value', async () => {
+      const put = (body: object) =>
+        request(t.server)
+          .put(`/api/v1${path(settingsPath)}`)
+          .set('Cookie', cookieHeader(who('owner')))
+          .send(body);
+      // 0 is not "no target" (that is `null`), and fractional / out-of-range are rejected.
+      for (const bad of [{ monthlyPurchaseTargetBags: 0 }, { monthlyPurchaseTargetBags: 1.5 }, {
+        monthlyPurchaseTargetBags: 10_000_000,
+      }]) {
+        const response = await put(bad);
+        expect(response.status).toBe(400);
+        expect((response.body as { code?: string }).code).toBe('VALIDATION_FAILED');
+      }
+    });
   });
 });

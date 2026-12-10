@@ -235,12 +235,14 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
 | POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
 | GET | `/b/:businessSlug/dashboard/cashbook?from=&to=` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`) | 200 |
+| GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`, কমিশন রসিদ `commission.view` owner-only) | 200 |
 | GET | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ | `profit.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/inventory/batches/:id` | হ্যাঁ | `profit.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/dashboard/kpis?from=&to=&prevFrom=&prevTo=` | হ্যাঁ | `report.view` (কেনার বস্তা `purchase.view`) | 200 |
 | GET | `/b/:businessSlug/dashboard/monthly-series?year=` বা `?fiscalYear=` | হ্যাঁ | `report.view` (কেনার টাকায় `product.cost.view`) | 200 |
 | GET | `/b/:businessSlug/dashboard/commission-series?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
+| GET | `/b/:businessSlug/dashboard/settings` | হ্যাঁ | `report.view` | 200 |
+| PUT | `/b/:businessSlug/dashboard/settings` | হ্যাঁ | `dashboard.settings.manage` (owner-only) | 200 |
 | GET | `/b/:businessSlug/opening-balances?fiscalYear=&page=` | হ্যাঁ | `opening.balance.view` বা `opening.balance.manage` | 200 |
 | POST | `/b/:businessSlug/opening-balances` | হ্যাঁ | `opening.balance.manage` | 201 |
 | PATCH | `/b/:businessSlug/opening-balances/:id` | হ্যাঁ | `opening.balance.manage` + `reason` | 200 |
@@ -373,6 +375,7 @@ Response: **204**, body নেই।
         "customer.due.view",
         "customer.manage",
         "customer.view",
+        "dashboard.settings.manage",
         "delivery.create",
         "delivery.credit.override",
         "delivery.edit",
@@ -2305,7 +2308,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 - **কমিশন আলাদা আয়**: বিক্রয়ে মেশে না, শুধু পাওয়া কমিশন (`commission_receipt`) একবার যোগ হয়।
 - **opening-balances-এর মাসগুলো** (`[from, to]`-এর ভেতরে পড়লে): `salesAmount`→`sales`, `purchaseAmount`→`totalPurchase`, `expenseAmount`→`expenses`, `commissionAmount`→`commissionReceived`। এই মাসগুলোর কোনো ডেলিভারি-লাইন বা FIFO খরচ নেই, তাই তাদের অংশের লাভ আনুমানিক: `sales − purchase` (ওই মাসের নিজের কেনার টাকাকে cost ধরে), আসল `cogs` দিয়ে না। `costComplete` শুধু আসল ডেলিভারি-লাইনের সম্পূর্णতা দেখায়, এই আনুমানিক অংশ নয়। `collectionAmount` `collection`-এ যুক্ত হয় (লাভে নয়), `purchaseQuantity` `purchaseQuantity`-তে। **`customerDue`-তে টাইপ করা `dueAmount` কখনো যোগ হয় না**: `dueAmount` মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি বারবার গোনা হতো; `customerDue` শুধু active গ্রাহকদের এখনকার ব্যালেন্সের যোগফল (প্রতিটা গ্রাহক শুরু করেন নিজের `openingBalance` নিয়ে)।
 
-`cogs`, `grossProfit`, `netProfit`, `cashFlowNet`, `bridge`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
+`cogs`, `grossProfit`, `netProfit`, `cashFlowNet`, `bridge`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে; **`commissionReceived` শুধু `commission.view` (owner-only) থাকলে** (সংশোধন ২০২৬-১২-১০: আগে সব `report.view` ইউজার কমিশনের অঙ্কটা দেখতেন, যা CLAUDE.md-র নিয়ম — "কমিশন owner-only" — ভাঙত)। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
 
 ```json
 {
@@ -2326,6 +2329,22 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 
 - **মজুদের হিসাব মেলে**: `শুরুর মূল্য + এই সময়ে কেনা − cogs ± সমন্বয় = শেষ মূল্য`। এক মাসের শেষ পরের মাসের শুরু; মাস বদলালে খরচ শূন্য হয় না। `openingStock*` মানে `from`-এর আগের দিনের শেষ, `closingStock*` মানে `to`-এর শেষ। `*StockQuantity` সব স্টকের (stock movements থেকে); `*StockValue` শুধু জানা-দামের ব্যাচের (দাম অজানা বস্তার মূল্য বসে না)।
 - **`costComplete: false`** মানে এই সময়ে এমন বস্তা ডেলিভারি হয়েছে যার ক্রয়মূল্য জানা নেই (দাম ছাড়া স্টক সমন্বয়ে ঢোকা, বা ব্যাচ-ব্যবস্থার আগের স্টক)। তখন `cogs` অসম্পূর্ণ, `grossProfit`/`netProfit` বেশি দেখাচ্ছে — যাচাই-করা নয়। `uncostedQuantityDelivered` (বস্তা) ও `uncostedDeliveryLines` (লাইন) দেখায় কতটা। frontend তখন সতর্কতা দেখায়; শূন্য `cogs`-কে যাচাই-করা ফল বলে দেখায় না। কোনো দাম বানিয়ে বসানো হয় না।
+
+### `GET dashboard/settings` (`report.view`) ও `PUT dashboard/settings` (`dashboard.settings.manage`, owner-only)
+
+মালিকের ড্যাশবোর্ড-পছন্দ। এখন শুধু মাসিক কেনার লক্ষ্যমাত্রা; পরে আরও পছন্দ এলে একই ঘরে বসবে, যাতে frontend এক কলেই সব পায়। মান রাখা হয় `businesses.config` JSONB-এর `dashboard` namespace-এ, তাই নতুন migration লাগে না।
+
+- **GET** — যে কেউ ড্যাশবোর্ড দেখেন (`report.view`) তিনি এই সংখ্যাটাও পান, যাতে কর্মচারীরাও "আজকের কেনা লক্ষ্যের কতটা হলো" দেখতে পান। লেখা শুধু owner-only।
+- **PUT body**: `{ "monthlyPurchaseTargetBags": 40000 }` — ১ থেকে ৯,৯৯৯,৯৯৯ পূর্ণ বস্তা। `null` দিলে লক্ষ্য মুছে যায়। `0`, ভগ্নাংশ বা সীমার বাইরের মান 400 `VALIDATION_FAILED`। ঘরটা না পাঠালে 400। লেখা audit-এ যায় (`dashboard_settings.updated`, আগের/পরের মান)।
+- **Response (দুই endpoint-এই)**:
+
+```json
+{ "monthlyPurchaseTargetBags": 40000 }
+```
+
+লক্ষ্য সেট করা না থাকলে `null` আসে; frontend-এর progress বার তখন লুকানো থাকে।
+
+ত্রুটি: অনুমতি নেই 403 `ACCESS_DENIED`; body-র মান ভুল 400 `VALIDATION_FAILED` (`monthlyPurchaseTargetBags`)।
 
 ### মজুদের মূল্য: FIFO, ক্রয়-ব্যাচ ধরে
 
@@ -2764,6 +2783,7 @@ Retry-After: 60
 | `commission.view` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা |
 | `commission.manage` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন |
 | `profit.view` | dealership | **হ্যাঁ** | | | | লাভ দেখা |
+| `dashboard.settings.manage` | dealership | **হ্যাঁ** | | | | ড্যাশবোর্ডের মালিক-স্তরের পছন্দ বদল (এখন: মাসিক কেনার লক্ষ্যমাত্রা) |
 | `opening.balance.view` | dealership | | | | | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা |
 | `opening.balance.manage` | dealership | | | | | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ) |
 

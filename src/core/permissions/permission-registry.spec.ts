@@ -85,7 +85,7 @@ describe('the declared permissions', () => {
   registry.register(CORE_PERMISSIONS);
   registry.register(DEALERSHIP_PERMISSIONS);
 
-  it('are exactly these owner-only ones: commission, profit and management', () => {
+  it('are exactly these owner-only ones: commission, profit, management and dashboard preferences', () => {
     const ownerOnly = registry
       .all()
       .filter((permission) => permission.ownerOnly)
@@ -96,6 +96,7 @@ describe('the declared permissions', () => {
         'audit.view',
         'commission.manage',
         'commission.view',
+        'dashboard.settings.manage',
         'profit.view',
         'roles.manage',
         'settings.manage',

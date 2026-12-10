@@ -12,6 +12,7 @@ const OWNER_ONLY = [
   'commission.view',
   'commission.manage',
   'profit.view',
+  'dashboard.settings.manage',
   'settings.manage',
   'users.manage',
   'roles.manage',
