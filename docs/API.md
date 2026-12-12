@@ -2308,12 +2308,13 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 - **কমিশন আলাদা আয়**: বিক্রয়ে মেশে না, শুধু পাওয়া কমিশন (`commission_receipt`) একবার যোগ হয়।
 - **opening-balances-এর মাসগুলো** (`[from, to]`-এর ভেতরে পড়লে): `salesAmount`→`sales`, `purchaseAmount`→`totalPurchase`, `expenseAmount`→`expenses`, `commissionAmount`→`commissionReceived`। এই মাসগুলোর কোনো ডেলিভারি-লাইন বা FIFO খরচ নেই, তাই তাদের অংশের লাভ আনুমানিক: `sales − purchase` (ওই মাসের নিজের কেনার টাকাকে cost ধরে), আসল `cogs` দিয়ে না। `costComplete` শুধু আসল ডেলিভারি-লাইনের সম্পূর্णতা দেখায়, এই আনুমানিক অংশ নয়। `collectionAmount` `collection`-এ যুক্ত হয় (লাভে নয়), `purchaseQuantity` `purchaseQuantity`-তে। **`customerDue`-তে টাইপ করা `dueAmount` কখনো যোগ হয় না**: `dueAmount` মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি বারবার গোনা হতো; `customerDue` শুধু active গ্রাহকদের এখনকার ব্যালেন্সের যোগফল (প্রতিটা গ্রাহক শুরু করেন নিজের `openingBalance` নিয়ে)।
 
-`cogs`, `grossProfit`, `netProfit`, `cashFlowNet`, `bridge`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে; **`commissionReceived` শুধু `commission.view` (owner-only) থাকলে** (সংশোধন ২০২৬-১২-১০: আগে সব `report.view` ইউজার কমিশনের অঙ্কটা দেখতেন, যা CLAUDE.md-র নিয়ম — "কমিশন owner-only" — ভাঙত)। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
+`cogs`, `grossProfit`, `netProfit`, `cashFlowNet`, `bridge`, `totalPurchase`, `currentStockValue`, `openingStockValue`, `closingStockValue`, `uncostedQuantityDelivered`, `uncostedQuantityOnHand`, `uncostedDeliveryLines`, `productsWithUnknownCostStock`, `costComplete` শুধু `profit.view` (owner-only) থাকলে উত্তরে আসে; `purchaseQuantity` শুধু `purchase.view` থাকলে; **`customerCreditLimit` শুধু `customer.due.view` থাকলে** (নতুন ২০২৬-১২-১২); **`commissionReceived` শুধু `commission.view` (owner-only) থাকলে** (সংশোধন ২০২৬-১২-১০: আগে সব `report.view` ইউজার কমিশনের অঙ্কটা দেখতেন, যা CLAUDE.md-র নিয়ম — "কমিশন owner-only" — ভাঙত)। না থাকলে ঘরগুলো থাকেই না, বাকি সারসংক্ষেপ আসে।
 
 ```json
 {
   "from": "2026-11-01", "to": "2026-11-27",
   "sales": "485200.00", "collection": "325750.00", "customerDue": "275000.00",
+  "customerCreditLimit": "400000.00",
   "expenses": "95000.00", "commissionReceived": "125000.00",
   "totalPurchase": "310000.00", "purchaseQuantity": "540.000",
   "currentStockQuantity": "980.000", "currentStockValue": "588000.00",
@@ -2327,6 +2328,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 }
 ```
 
+- **`customerCreditLimit`** = সব *active* গ্রাহকের `creditLimit`-এর যোগফল, `customerDue`-র একই ভিত্তি; `creditLimit: null` (সীমা নেই) যোগে ০। `customerDue` এখনকার ব্যালেন্স, তাই এটাও সময়-সীমার নয়। dashboard এ দুটো তুলনা করে: `customerDue > customerCreditLimit` হলে লাল সংকেত। সীমাহীন গ্রাহকের বাকি `customerDue`-তে থাকে কিন্তু এই যোগে নয়।
 - **মজুদের হিসাব মেলে**: `শুরুর মূল্য + এই সময়ে কেনা − cogs ± সমন্বয় = শেষ মূল্য`। এক মাসের শেষ পরের মাসের শুরু; মাস বদলালে খরচ শূন্য হয় না। `openingStock*` মানে `from`-এর আগের দিনের শেষ, `closingStock*` মানে `to`-এর শেষ। `*StockQuantity` সব স্টকের (stock movements থেকে); `*StockValue` শুধু জানা-দামের ব্যাচের (দাম অজানা বস্তার মূল্য বসে না)।
 - **`costComplete: false`** মানে এই সময়ে এমন বস্তা ডেলিভারি হয়েছে যার ক্রয়মূল্য জানা নেই (দাম ছাড়া স্টক সমন্বয়ে ঢোকা, বা ব্যাচ-ব্যবস্থার আগের স্টক)। তখন `cogs` অসম্পূর্ণ, `grossProfit`/`netProfit` বেশি দেখাচ্ছে — যাচাই-করা নয়। `uncostedQuantityDelivered` (বস্তা) ও `uncostedDeliveryLines` (লাইন) দেখায় কতটা। frontend তখন সতর্কতা দেখায়; শূন্য `cogs`-কে যাচাই-করা ফল বলে দেখায় না। কোনো দাম বানিয়ে বসানো হয় না।
 

@@ -343,6 +343,7 @@ export class DashboardService {
       purchases,
       ledger,
       due,
+      creditLimits,
       stock,
       snapshots,
       corrections,
@@ -370,6 +371,11 @@ export class DashboardService {
       db.customer.aggregate({
         where: { isActive: true, currentBalance: { gt: 0 } },
         _sum: { currentBalance: true },
+      }),
+      // Same base as `due` (active customers); a customer with no limit adds nothing.
+      db.customer.aggregate({
+        where: { isActive: true },
+        _sum: { creditLimit: true },
       }),
       db.product.aggregate({
         _sum: { currentStock: true, costedValue: true },
@@ -457,6 +463,7 @@ export class DashboardService {
       sales: moneyString(sales),
       collection: moneyString(collection),
       customerDue: moneyString(due._sum.currentBalance ?? ZERO),
+      customerCreditLimit: moneyString(creditLimits._sum.creditLimit ?? ZERO),
       expenses: moneyString(expenses),
       commissionReceived: moneyString(commissionReceived),
       totalPurchase: moneyString(totalPurchase),
@@ -588,12 +595,7 @@ function readTargetBags(config: Prisma.JsonValue | null): number | null {
   const dashboard = config.dashboard;
   if (!dashboard || typeof dashboard !== 'object' || Array.isArray(dashboard)) return null;
   const value = dashboard.monthlyPurchaseTargetBags;
-  if (
-    typeof value !== 'number' ||
-    !Number.isInteger(value) ||
-    value < 1 ||
-    value > 9_999_999
-  ) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 9_999_999) {
     return null;
   }
   return value;
