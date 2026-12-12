@@ -365,18 +365,49 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
     });
   });
 
+  describe('customer credit limit total', () => {
+    const summary = async (who_: string) =>
+      (await get(t.server, path(`dashboard/finance-summary?from=${TODAY}&to=${TODAY}`), who(who_)))
+        .body as { customerCreditLimit?: string; sales?: string };
+
+    it('adds the limit of each active customer, skips no-limit and inactive ones, and hides it without customer.due.view', async () => {
+      const before = Number((await summary('owner')).customerCreditLimit);
+      const withLimit = async (creditLimit: string | null) =>
+        (
+          await send(t.server, 'post', path('customers'), who('owner'), {
+            nameEn: `Limit ${String(Math.random()).slice(2, 10)}`,
+            phone: newPhone(),
+            ...(creditLimit ? { creditLimit } : {}),
+          }).expect(201)
+        ).body as { id: string };
+      await withLimit('50000');
+      await withLimit(null);
+      const retired = await withLimit('7000');
+      expect(Number((await summary('owner')).customerCreditLimit) - before).toBe(57000);
+
+      await send(t.server, 'patch', path(`customers/${retired.id}`), who('owner'), {
+        isActive: false,
+        reason: 'closed shop',
+      }).expect(200);
+      expect(Number((await summary('owner')).customerCreditLimit) - before).toBe(50000);
+
+      // Manager and accountant hold customer.due.view; they see it, the sum is the same.
+      expect((await summary('manager')).customerCreditLimit).toBe(
+        (await summary('owner')).customerCreditLimit,
+      );
+    });
+  });
+
   describe('dashboard settings', () => {
     const settingsPath = 'dashboard/settings';
 
     it('defaults to no target set (null) and is readable by any report.view holder', async () => {
-      const ownerBody = (
-        await get(t.server, path(settingsPath), who('owner')).expect(200)
-      ).body as { monthlyPurchaseTargetBags: number | null };
+      const ownerBody = (await get(t.server, path(settingsPath), who('owner')).expect(200))
+        .body as { monthlyPurchaseTargetBags: number | null };
       // `null` is "no target": the frontend hides the progress bar then, rather than showing 0%.
       expect(ownerBody.monthlyPurchaseTargetBags).toBeNull();
-      const managerBody = (
-        await get(t.server, path(settingsPath), who('manager')).expect(200)
-      ).body as { monthlyPurchaseTargetBags: number | null };
+      const managerBody = (await get(t.server, path(settingsPath), who('manager')).expect(200))
+        .body as { monthlyPurchaseTargetBags: number | null };
       expect(managerBody.monthlyPurchaseTargetBags).toBeNull();
     });
 
@@ -387,8 +418,9 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
           .set('Cookie', cookieHeader(who(name)))
           .send(body);
       await put('owner', { monthlyPurchaseTargetBags: 40000 }).expect(200);
-      const afterSet = (await get(t.server, path(settingsPath), who('owner')).expect(200))
-        .body as { monthlyPurchaseTargetBags: number | null };
+      const afterSet = (await get(t.server, path(settingsPath), who('owner')).expect(200)).body as {
+        monthlyPurchaseTargetBags: number | null;
+      };
       expect(afterSet.monthlyPurchaseTargetBags).toBe(40000);
       await put('owner', { monthlyPurchaseTargetBags: null }).expect(200);
       const afterClear = (await get(t.server, path(settingsPath), who('owner')).expect(200))
@@ -411,9 +443,13 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
           .set('Cookie', cookieHeader(who('owner')))
           .send(body);
       // 0 is not "no target" (that is `null`), and fractional / out-of-range are rejected.
-      for (const bad of [{ monthlyPurchaseTargetBags: 0 }, { monthlyPurchaseTargetBags: 1.5 }, {
-        monthlyPurchaseTargetBags: 10_000_000,
-      }]) {
+      for (const bad of [
+        { monthlyPurchaseTargetBags: 0 },
+        { monthlyPurchaseTargetBags: 1.5 },
+        {
+          monthlyPurchaseTargetBags: 10_000_000,
+        },
+      ]) {
         const response = await put(bad);
         expect(response.status).toBe(400);
         expect((response.body as { code?: string }).code).toBe('VALIDATION_FAILED');

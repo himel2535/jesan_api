@@ -42,6 +42,12 @@ export class FinanceSummaryResponse {
   @Expose() collection!: string;
   /** What customers owe right now — a balance, not a figure for this window. */
   @Expose() customerDue!: string;
+  /**
+   * Sum of the credit limits of active customers (no limit counts as 0), the ceiling `customerDue`
+   * is compared with on the dashboard. A customer's `creditLimit` needs `customer.due.view`, so
+   * this sum does too.
+   */
+  @VisibleWith('customer.due.view') customerCreditLimit!: string;
   @Expose() expenses!: string;
   /**
    * Commission is owner-only (`commission.view`), so the field is sent only to
