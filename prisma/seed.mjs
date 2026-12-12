@@ -21,8 +21,8 @@ const roles = [
 const businesses = [
   {
     slug: 'akij-cement',
-    nameEn: 'Akij Cement',
-    nameBn: 'আকিজ সিমেন্ট',
+    nameEn: 'Akij Cement Company Ltd.',
+    nameBn: 'আকিজ সিমেন্ট কোম্পানি লিমিটেড',
     type: 'dealership',
     config: {
       units: [{ key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 }],
