@@ -97,17 +97,17 @@ Frontend আলাদা repository-তে: `jesan-web`।
 
 ## Environment variable
 
-| নাম | ডিফল্ট | বর্ণনা |
-|---|---|---|
-| `PORT` | `4000` | API-র পোর্ট (1 থেকে 65535) |
-| `NODE_ENV` | `development` | `development`, `test` বা `production` |
-| `CORS_ORIGIN` | `http://localhost:3000` | অনুমোদিত origin; একাধিক হলে কমা দিয়ে |
-| `DATABASE_URL` | নেই | অ্যাপের জন্য **pooled** connection। `production`-এ বাধ্যতামূলক, অন্যথায় ঐচ্ছিক |
-| `DIRECT_URL` | নেই | migration-এর জন্য **direct** connection। না থাকলে migration `DATABASE_URL` ব্যবহার করে |
-| `JWT_ACCESS_SECRET` | নেই | access token সই করার গোপন মান, কমপক্ষে ৩২ অক্ষর। `production`-এ বাধ্যতামূলক। না থাকলে (ডেভে) প্রতি চালুতে অস্থায়ী একটা তৈরি হয়, তাই অ্যাপ রিস্টার্টে সবাই লগআউট হয় |
-| `COOKIE_DOMAIN` | নেই | `app.` ও `api.` সাবডোমেইন একই cookie ভাগ করতে চাইলে মূল ডোমেইন (যেমন `example.com`) |
-| `TRUST_PROXY` | `0` | API-র সামনে কয়টা reverse proxy আছে (আসল IP পেতে) |
-| `LOGIN_RATE_LIMIT` | `10` | এক IP থেকে প্রতি মিনিটে লগইন চেষ্টার সীমা |
+| নাম                 | ডিফল্ট                   | বর্ণনা                                                                                                                                                    |
+| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`              | `4000`                  | API-র পোর্ট (1 থেকে 65535)                                                                                                                                |
+| `NODE_ENV`          | `development`           | `development`, `test` বা `production`                                                                                                                    |
+| `CORS_ORIGIN`       | `http://localhost:3000` | অনুমোদিত origin; একাধিক হলে কমা দিয়ে                                                                                                                      |
+| `DATABASE_URL`      | নেই                     | অ্যাপের জন্য **pooled** connection। `production`-এ বাধ্যতামূলক, অন্যথায় ঐচ্ছিক                                                                                 |
+| `DIRECT_URL`        | নেই                     | migration-এর জন্য **direct** connection। না থাকলে migration `DATABASE_URL` ব্যবহার করে                                                                     |
+| `JWT_ACCESS_SECRET` | নেই                     | access token সই করার গোপন মান, কমপক্ষে ৩২ অক্ষর। `production`-এ বাধ্যতামূলক। না থাকলে (ডেভে) প্রতি চালুতে অস্থায়ী একটা তৈরি হয়, তাই অ্যাপ রিস্টার্টে সবাই লগআউট হয় |
+| `COOKIE_DOMAIN`     | নেই                     | `app.` ও `api.` সাবডোমেইন একই cookie ভাগ করতে চাইলে মূল ডোমেইন (যেমন `example.com`)                                                                       |
+| `TRUST_PROXY`       | `0`                     | API-র সামনে কয়টা reverse proxy আছে (আসল IP পেতে)                                                                                                         |
+| `LOGIN_RATE_LIMIT`  | `10`                    | এক IP থেকে প্রতি মিনিটে লগইন চেষ্টার সীমা                                                                                                                  |
 
 `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_NAME`, `ADMIN_PASSWORD` শুধু `npm run admin:create`-এর জন্য; অ্যাপ এগুলো পড়ে না।
 
@@ -121,10 +121,10 @@ PostgreSQL 18, Prisma ORM 7। Schema: `prisma/schema.prisma`, migration: `prism
 
 Neon ড্যাশবোর্ডে আপনার **dev branch**-এর "Connection string" থেকে দুটো মান নিন এবং শুধু নিজের `.env`-এ বসান:
 
-| `.env`-এর নাম | কোনটা | চেনার উপায় |
-|---|---|---|
+| `.env`-এর নাম  | কোনটা                                        | চেনার উপায়           |
+| -------------- | -------------------------------------------- | -------------------- |
 | `DATABASE_URL` | Pooled connection ("Connection pooling" চালু) | host-এ `-pooler` আছে |
-| `DIRECT_URL` | Direct connection ("Connection pooling" বন্ধ) | host-এ `-pooler` নেই |
+| `DIRECT_URL`   | Direct connection ("Connection pooling" বন্ধ) | host-এ `-pooler` নেই |
 
 দুটোর শেষেই `?sslmode=require` থাকবে। Production-এর মান শুধু হোস্টিং-এর environment variable-এ বসবে, কোনো ফাইলে নয়।
 
@@ -134,13 +134,13 @@ request ও response-এর পুরো রূপ, ত্রুটির কো
 
 ### Endpoint
 
-| Endpoint | কাজ |
-|---|---|
-| `POST /api/v1/auth/login` | `{ "identifier": "email বা phone", "password": "..." }`। সফল হলে দুটো httpOnly cookie বসে |
-| `POST /api/v1/auth/refresh` | refresh cookie দিয়ে নতুন token জোড়া (পুরনোটা সঙ্গে সঙ্গে অকেজো) |
-| `POST /api/v1/auth/logout` | এই ডিভাইসের সেশন শেষ। বারবার চালানো নিরাপদ |
-| `GET /api/v1/auth/me` | ইউজার, তার ব্যবসাগুলো, প্রতিটায় রোল ও অনুমতির তালিকা |
-| `POST /api/v1/auth/change-password` | নিজের পাসওয়ার্ড বদল; অন্য সব ডিভাইস লগআউট হয় |
+| Endpoint                            | কাজ                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST /api/v1/auth/login`           | `{ "identifier": "email বা phone", "password": "..." }`। সফল হলে দুটো httpOnly cookie বসে |
+| `POST /api/v1/auth/refresh`         | refresh cookie দিয়ে নতুন token জোড়া (পুরনোটা সঙ্গে সঙ্গে অকেজো)                              |
+| `POST /api/v1/auth/logout`          | এই ডিভাইসের সেশন শেষ। বারবার চালানো নিরাপদ                                               |
+| `GET /api/v1/auth/me`               | ইউজার, তার ব্যবসাগুলো, প্রতিটায় রোল ও অনুমতির তালিকা                                         |
+| `POST /api/v1/auth/change-password` | নিজের পাসওয়ার্ড বদল; অন্য সব ডিভাইস লগআউট হয়                                               |
 
 phone `01XXXXXXXXX`, `8801XXXXXXXXX` বা `+8801XXXXXXXXX`, যেভাবেই লিখুন, একই নম্বর ধরা হয়।
 
@@ -160,18 +160,18 @@ phone `01XXXXXXXXX`, `8801XXXXXXXXX` বা `+8801XXXXXXXXX`, যেভাবে
 
 সব পথ `/api/v1/b/:businessSlug/...`-এর নিচে। মাস্টার ডেটার (পণ্য, গ্রাহক ইত্যাদি) API ও নমুনা [docs/API.md](./docs/API.md)-তে।
 
-| Endpoint | অনুমতি | কাজ |
-|---|---|---|
-| `GET roles/permissions` | `roles.manage` | রোল × অনুমতির ছক |
-| `PUT roles/:roleKey/permissions` | `roles.manage` | একটা রোলের অনুমতির পুরো তালিকা বসানো (`{ "permissions": ["stock.view", ...] }`) |
-| `GET users?page=1` | `users.view` | ব্যবসার ইউজার, প্রতি পাতায় ১০ জন |
-| `POST users` | `users.manage` | ইউজার তৈরি ও রোল বরাদ্দ (`name`, `email` বা `phone`, `password`, `roleKey`) |
-| `POST users/lookup` | `users.manage` | ইমেইল বা ফোন দিয়ে বিদ্যমান ইউজার খোঁজা (id, নাম, অবস্থা, এই ব্যবসায় আছেন কি না); প্রতি ইউজার মিনিটে ২০টা, audit-এ লেখা |
-| `POST users/:userId/access` | `users.manage` | বিদ্যমান ইউজারকে এই ব্যবসায় রোলসহ ঢোকার অনুমতি |
-| `PATCH users/:userId/role` | `users.manage` | রোল বদল |
-| `DELETE users/:userId/access` | `users.manage` | এই ব্যবসার অ্যাক্সেস সরানো (ইউজার মোছা নয়) |
-| `PATCH users/:userId/status` | `users.manage` | `{ "isActive": false }` দিলে সব ব্যবসা থেকে সঙ্গে সঙ্গে লগআউট |
-| `POST users/:userId/reset-password` | `users.manage` | নতুন পাসওয়ার্ড (`{ "newPassword": "..." }`); সব সেশন শেষ, লক খোলে |
+| Endpoint                            | অনুমতি          | কাজ                                                                                                               |
+| ----------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET roles/permissions`             | `roles.manage` | রোল × অনুমতির ছক                                                                                                   |
+| `PUT roles/:roleKey/permissions`    | `roles.manage` | একটা রোলের অনুমতির পুরো তালিকা বসানো (`{ "permissions": ["stock.view", ...] }`)                                     |
+| `GET users?page=1`                  | `users.view`   | ব্যবসার ইউজার, প্রতি পাতায় ১০ জন                                                                                    |
+| `POST users`                        | `users.manage` | ইউজার তৈরি ও রোল বরাদ্দ (`name`, `email` বা `phone`, `password`, `roleKey`)                                        |
+| `POST users/lookup`                 | `users.manage` | ইমেইল বা ফোন দিয়ে বিদ্যমান ইউজার খোঁজা (id, নাম, অবস্থা, এই ব্যবসায় আছেন কি না); প্রতি ইউজার মিনিটে ২০টা, audit-এ লেখা |
+| `POST users/:userId/access`         | `users.manage` | বিদ্যমান ইউজারকে এই ব্যবসায় রোলসহ ঢোকার অনুমতি                                                                       |
+| `PATCH users/:userId/role`          | `users.manage` | রোল বদল                                                                                                           |
+| `DELETE users/:userId/access`       | `users.manage` | এই ব্যবসার অ্যাক্সেস সরানো (ইউজার মোছা নয়)                                                                           |
+| `PATCH users/:userId/status`        | `users.manage` | `{ "isActive": false }` দিলে সব ব্যবসা থেকে সঙ্গে সঙ্গে লগআউট                                                        |
+| `POST users/:userId/reset-password` | `users.manage` | নতুন পাসওয়ার্ড (`{ "newPassword": "..." }`); সব সেশন শেষ, লক খোলে                                                   |
 
 প্রতিটা বদল `audit_logs`-এ লেখা হয় (কে, কখন, কী বদলাল; পাসওয়ার্ড কখনো নয়)। platform owner অ্যাকাউন্ট এই API দিয়ে বদলানো যায় না। অনুমতি বা রোল বদলালে তার প্রভাব সঙ্গে সঙ্গে কার্যকর হয় (সার্ভারের ৬০ সেকেন্ডের cache মুছে যায়)।
 
@@ -291,15 +291,16 @@ Token cookie-তে থাকে এবং `SameSite=Lax`। তাই ব্র
 
 ## কমান্ড
 
-| কমান্ড | কাজ |
-|---|---|
-| `npm run db:deploy` | বাকি থাকা migration ডাটাবেসে প্রয়োগ করে (নিরাপদ, কিছু মোছে না) |
-| `npm run db:seed` | ভিত্তি ডেটা: ৪টা ডিফল্ট রোল, প্রথম ব্যবসা ও তার প্রিন্সিপাল সরবরাহকারী। বারবার চালানো নিরাপদ, বিদ্যমান সারি বদলায় না। কোনো ইউজার বা পাসওয়ার্ড বানায় না |
-| `npm run db:seed:dev` | শুধু ডেভে: নমুনা ক্যাটাগরি, পণ্য ও গ্রাহক (নকল ফোন নম্বর)। `NODE_ENV=production`-এ চলতে অস্বীকার করে |
-| `npm run db:status` | কোন migration প্রয়োগ হয়েছে |
-| `npm run db:migrate` | schema বদলের পর নতুন migration বানায় (শুধু ডেভেলপমেন্টে) |
-| `npm run db:check` | ডাটাবেস আর schema মিলছে কি না |
-| `npm run db:generate` | Prisma client আবার বানায় (`src/generated/prisma`, git-এ নেই) |
+| কমান্ড                       | কাজ                                                                                                                                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run db:deploy`         | বাকি থাকা migration ডাটাবেসে প্রয়োগ করে (নিরাপদ, কিছু মোছে না)                                                                                                                                                                                                 |
+| `npm run db:seed`           | ভিত্তি ডেটা: ৪টা ডিফল্ট রোল, প্রথম ব্যবসা ও তার প্রিন্সিপাল সরবরাহকারী। বারবার চালানো নিরাপদ, বিদ্যমান সারি বদলায় না। কোনো ইউজার বা পাসওয়ার্ড বানায় না                                                                                                               |
+| `npm run db:seed:dev`       | শুধু ডেভে: নমুনা ক্যাটাগরি, পণ্য ও গ্রাহক (নকল ফোন নম্বর)। `NODE_ENV=production`-এ চলতে অস্বীকার করে                                                                                                                                                                 |
+| `npm run db:reset:business` | **নতুন করে শুরু:** সব ব্যবসা-ডেটা মোছে; থাকে শুধু ইউজার, রোল-অনুমতি, ব্যবসা, পণ্যের ক্যাটাগরি, খরচের ধরন ও প্রিন্সিপাল সরবরাহকারী। ডিফল্টে dry-run; সত্যিকারে মুছতে `-- --yes-delete-all-business-data` ও `CONFIRM_DB_HOST=<host>` লাগে। **আগে backup নিন, ফেরানো যায় না।** |
+| `npm run db:status`         | কোন migration প্রয়োগ হয়েছে                                                                                                                                                                                                                                    |
+| `npm run db:migrate`        | schema বদলের পর নতুন migration বানায় (শুধু ডেভেলপমেন্টে)                                                                                                                                                                                                         |
+| `npm run db:check`          | ডাটাবেস আর schema মিলছে কি না                                                                                                                                                                                                                                |
+| `npm run db:generate`       | Prisma client আবার বানায় (`src/generated/prisma`, git-এ নেই)                                                                                                                                                                                                 |
 
 ### macOS 12-এ `npm run db:deploy` ব্যর্থ হলে
 
@@ -402,20 +403,20 @@ Token cookie-তে থাকে এবং `SameSite=Lax`। তাই ব্র
 
 ## কমান্ড
 
-| কমান্ড | কাজ |
-|---|---|
-| `npm run start:dev` | watch মোডে চালানো |
-| `npm run start` | একবার build করে চালানো |
-| `npm run build` / `npm run start:prod` | production build / `dist` থেকে চালানো |
-| `npm run lint` | ESLint |
-| `npm run type-check` | `tsc --noEmit` |
-| `npm test` | Vitest (unit + e2e) |
-| `npm run format` | Prettier |
-| `npm run admin:create` | প্রথম মালিক অ্যাকাউন্ট বানায় (একবার) |
+| কমান্ড                                         | কাজ                                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run start:dev`                           | watch মোডে চালানো                                                                        |
+| `npm run start`                               | একবার build করে চালানো                                                                   |
+| `npm run build` / `npm run start:prod`        | production build / `dist` থেকে চালানো                                                    |
+| `npm run lint`                                | ESLint                                                                                   |
+| `npm run type-check`                          | `tsc --noEmit`                                                                           |
+| `npm test`                                    | Vitest (unit + e2e)                                                                      |
+| `npm run format`                              | Prettier                                                                                 |
+| `npm run admin:create`                        | প্রথম মালিক অ্যাকাউন্ট বানায় (একবার)                                                        |
 | `npm run consistency:check` (= `stock:check`) | স্টক, কেনার কাউন্টার, গ্রাহকের ব্যালেন্স ও অর্ডার খাতার সঙ্গে মেলে কি না (শুধু পড়ে, হাতে চালানোর) |
-| `npm run db:seed:perf` | শুধু perf ডাটাবেসে: ১ লাখ কেনা ও ১০ লাখ movement |
-| `npm run db:seed:perf:sales` | শুধু perf ডাটাবেসে: ১ লাখ অর্ডার, ডেলিভারি ও আদায় |
-| `npm run db:seed:perf:expenses` | শুধু perf ডাটাবেসে: ৫০,০০০ খরচ (`PERF_SLUG` দিয়ে কোন ব্যবসায় বেছে নেওয়া যায়) |
+| `npm run db:seed:perf`                        | শুধু perf ডাটাবেসে: ১ লাখ কেনা ও ১০ লাখ movement                                           |
+| `npm run db:seed:perf:sales`                  | শুধু perf ডাটাবেসে: ১ লাখ অর্ডার, ডেলিভারি ও আদায়                                           |
+| `npm run db:seed:perf:expenses`               | শুধু perf ডাটাবেসে: ৫০,০০০ খরচ (`PERF_SLUG` দিয়ে কোন ব্যবসায় বেছে নেওয়া যায়)                |
 
 ## ফোল্ডার
 

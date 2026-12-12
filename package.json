@@ -31,6 +31,7 @@
     "db:check": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "admin:create": "node prisma/admin-create.mjs",
     "db:seed:dev": "node prisma/seed-dev.mjs",
+    "db:reset:business": "node prisma/reset-business-data.mjs",
     "db:seed:perf": "node prisma/seed-perf.mjs",
     "db:seed:perf:sales": "node prisma/seed-perf-sales.mjs",
     "db:seed:perf:expenses": "node prisma/seed-perf-expenses.mjs",
