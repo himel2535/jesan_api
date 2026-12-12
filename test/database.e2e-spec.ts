@@ -71,8 +71,8 @@ describe.skipIf(!hasDatabase)('core database tables', () => {
     expect(roles.map((role) => role.key)).toEqual(['owner', 'manager', 'accountant', 'salesman']);
     expect(roles.every((role) => role.isSystem)).toBe(true);
     expect(business).toMatchObject({
-      nameEn: 'Akij Cement',
-      nameBn: 'আকিজ সিমেন্ট',
+      nameEn: 'Akij Cement Company Ltd.',
+      nameBn: 'আকিজ সিমেন্ট কোম্পানি লিমিটেড',
       type: 'dealership',
       isActive: true,
     });

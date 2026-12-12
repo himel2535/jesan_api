@@ -349,8 +349,8 @@ Response: **204**, body নেই।
     {
       "id": "01a1e5eb-5eaa-7284-8da2-132c3b0a60c1",
       "slug": "akij-cement",
-      "nameEn": "Akij Cement",
-      "nameBn": "আকিজ সিমেন্ট",
+      "nameEn": "Akij Cement Company Ltd.",
+      "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
       "role": {
         "id": "01a1e5eb-5ea6-7ded-b2b8-34910b19362a",
@@ -432,8 +432,8 @@ Response: **204**, body নেই।
     {
       "id": "01a1e5eb-5eaa-7284-8da2-132c3b0a60c1",
       "slug": "akij-cement",
-      "nameEn": "Akij Cement",
-      "nameBn": "আকিজ সিমেন্ট",
+      "nameEn": "Akij Cement Company Ltd.",
+      "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
       "role": {
         "id": "01a1e5eb-5ea8-7ae4-aa8c-ede97af2b5e4",

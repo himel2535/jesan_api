@@ -818,3 +818,5 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **Frontend-এ একই সিদ্ধান্তের দ্বিতীয় অংশ** (Opening Balances পেজে go-live checklist banner, existing `reports/fiscal-year`-এর `goLiveCheck` পুনর্ব্যবহার করে, নতুন API ছাড়া) আলাদা PR-এ `jesan_web`-এ হবে।
 
 - **Dashboard "Total Credit" (২০২৬-১২-১২):** `dashboard/finance-summary`-তে `customerCreditLimit` = active গ্রাহকদের `creditLimit`-এর যোগ (`null` = ০), `customer.due.view` ছাড়া লুকানো। frontend `customerDue > customerCreditLimit` হলে লাল সংকেত দেখায় (মালিকের নির্দেশ: মোট তুলনা, গ্রাহকভিত্তিক নয়; সীমাহীন গ্রাহকের বাকি তুলনায় থাকে, সীমায় নয়)।
+
+- **ব্যবসার পূর্ণ নাম (২০২৬-১২-১২):** `akij-cement` ব্যবসার seed নাম "Akij Cement Company Ltd." / "আকিজ সিমেন্ট কোম্পানি লিমিটেড" (frontend কার্ডে দেখানোর জন্য)। principal সরবরাহকারীর নাম "Akij Cement" অপরিবর্তিত। seed `ON CONFLICT DO NOTHING`, তাই আগে থেকে থাকা ডাটাবেসের সারি বদলায় না; সেখানে মালিক একবার `UPDATE businesses SET name_en = ..., name_bn = ... WHERE slug = 'akij-cement'` চালাবেন।
