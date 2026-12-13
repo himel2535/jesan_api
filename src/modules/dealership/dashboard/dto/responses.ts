@@ -175,13 +175,14 @@ class OverviewCommission {
 /**
  * The dashboard's first-paint figures in one answer. Each part is exactly the body the endpoint of
  * the same name returns (and is shaped by the same field permissions); a part the caller may not
- * see is absent, not empty.
+ * see is absent, not empty. With `part=core` the `finance` part is absent, with `part=finance` only
+ * `finance` is present.
  */
 export class DashboardOverviewResponse {
-  @Expose() @Type(() => OverviewKpis) kpis!: OverviewKpis;
-  @Expose() @Type(() => OverviewFinance) finance!: OverviewFinance;
-  @Expose() @Type(() => OverviewMonthly) monthlySeries!: OverviewMonthly;
-  @Expose() @Type(() => DashboardSettingsResponse) settings!: DashboardSettingsResponse;
+  @Expose() @Type(() => OverviewKpis) kpis?: OverviewKpis;
+  @Expose() @Type(() => OverviewFinance) finance?: OverviewFinance;
+  @Expose() @Type(() => OverviewMonthly) monthlySeries?: OverviewMonthly;
+  @Expose() @Type(() => DashboardSettingsResponse) settings?: DashboardSettingsResponse;
   /** Owner-only (`commission.view`). */
   @VisibleWith('commission.view')
   @Type(() => OverviewCommission)

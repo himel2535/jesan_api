@@ -235,7 +235,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
 | POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
 | GET | `/b/:businessSlug/dashboard/cashbook?from=&to=` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=` | হ্যাঁ | `report.view` (কমিশনের অংশ `commission.view`, ক্যাশ-বইয়ের অংশ `cashbook.view`; প্রতিটা ঘর নিজের endpoint-এর নিয়মে) | 200 |
+| GET | `/b/:businessSlug/dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=&part=` | হ্যাঁ | `report.view` (কমিশনের অংশ `commission.view`, ক্যাশ-বইয়ের অংশ `cashbook.view`; প্রতিটা ঘর নিজের endpoint-এর নিয়মে) | 200 |
 | GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`, কমিশন রসিদ `commission.view` owner-only) | 200 |
 | GET | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ | `profit.view` (owner-only) | 200 |
 | GET | `/b/:businessSlug/inventory/batches/:id` | হ্যাঁ | `profit.view` (owner-only) | 200 |
@@ -2224,7 +2224,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 }
 ```
 
-### `GET dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=` (`report.view`)
+### `GET dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=&part=` (`report.view`)
 
 **নতুন, ২০২৬-১২-১৩।** Dashboard-এর প্রথম পর্দার সব সংখ্যা এক অনুরোধে (আগে প্রায় ১২টা আলাদা)। কিছু নতুন হিসাব নেই: প্রতিটা অংশ **নিজের endpoint-এর হুবহু উত্তর**, যে window ব্রাউজার নিজে নাম দেয় তার জন্য, আর সেই endpoint-এর একই ঘর-অনুমতিতে ছাঁটা। পুরনো endpoint-গুলো আগের মতোই আছে।
 
@@ -2243,6 +2243,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 
 - `kpis.*` = `GET dashboard/kpis`, `finance.*` = `GET dashboard/finance-summary`, `monthlySeries.*` = `GET dashboard/monthly-series?fiscalYear=`, `settings` = `GET dashboard/settings`, `commissionSeries.*` = `GET dashboard/commission-series?fiscalYear=`, `cashbook` = `GET dashboard/cashbook` (`month` window)।
 - `commissionSeries` শুধু `commission.view` (owner-only) থাকলে আসে; `cashbook` শুধু `cashbook.view` থাকলে। না থাকলে ঘরটাই নেই (খালি নয়) এবং সেটা গণনাও হয় না। বাকি ঘরের ভেতরে লুকানো ফিল্ড (`profit.view` ইত্যাদি) আলাদা endpoint-এর মতোই সার্ভারে বাদ যায়।
+- **`part` (ঐচ্ছিক, ২০২৬-১২-১৩):** `core` = `finance` ছাড়া সব (হালকা, তাই সংখ্যা আগে আসে), `finance` = শুধু `finance` (ভারী: চার window-র finance-summary)। না দিলে দুটোই। দুই অংশ জোড়া দিলে পুরো উত্তরের সমান; অনুমতির নিয়ম দুই অংশেই একই। অন্য মান হলে 400 `VALIDATION_FAILED`। কারণ: ভারী অংশ হালকা অংশের সংখ্যা আটকে রাখত। একই অনুরোধের ভেতরে window-নিরপেক্ষ পাঠ (বাকির যোগফল, ক্রেডিট সীমা, পণ্যের স্টক, একই তারিখের স্টক-মূল্য) একবারই হয়; ফল একই।
 - ত্রুটি: ঘর না দিলে বা ভুল তারিখ হলে 400 `VALIDATION_FAILED`; `report.view` না থাকলে 403। একটা অংশ ব্যর্থ হলে পুরোটাই ব্যর্থ (আংশিক উত্তর নেই), তাই frontend তখন আলাদা endpoint-এ ফিরে যায়।
 
 ### `GET dashboard/kpis?from=&to=` (`report.view`)
