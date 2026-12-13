@@ -825,3 +825,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **ফ্রেশ রিসেট (২০২৬-১২-১২):** মালিকের নির্দেশে `prisma/reset-business-data.mjs` (`db:reset:business`): এক transaction-এ (`jesan.allow_purge`) সব ব্যবসা-ডেটা মোছে; ইউজার, রোল-অনুমতি, ব্যবসা, `product_categories` অক্ষত। সিদ্ধান্ত: `expense_categories` ও প্রিন্সিপাল সরবরাহকারী (+ তার counter) রাখা হয় (seed-এর বেস ডেটা, মুছলে seed আবার বানাত)। গার্ড: ডিফল্ট dry-run, মুছতে flag ও `CONFIRM_DB_HOST` লাগে। schema বদল নেই।
 
 - **ডেলিভারির সময় গাড়ি ভাড়া (২০২৬-১২-১৩):** মালিকের নির্দেশে `POST deliveries`-এ ঐচ্ছিক `freightAmount`/`freightMethod`; ডেলিভারির একই transaction-এ একটা আদায় তৈরি, `collections.freight_amount` (= `amount` বা ০, CHECK) ও `delivery_id` (নতুন migration)। ভাড়া বিক্রির পাওনার ভেতরেই পড়ে (ব্যালেন্স কমে, বাড়তি চার্জ নয়)। সহজ ও নিরাপদ পথ: ক্রেডিট-সীমা পরীক্ষা ডেলিভারির মোট ধরে (ভাড়া বাদ দিয়ে নয়); ডেলিভারি বাতিলে আদায় আপনা থেকে বাতিল হয় না (অর্ডার বাতিলের নিয়মের মতো); `collection.create` ছাড়া ভাড়া দিলে 403 `FREIGHT_AMOUNT_FORBIDDEN`; `reports/collections`-এ `totalFreightAmount`।
+
+## ২০২৬-১২-১৩: ব্যবসার সেটিং (`business.config`) ৩০ সেকেন্ড মেমোরিতে
+
+- **কারণ:** প্রায় প্রতিটা অনুরোধ (dashboard-এর ১২টা সহ) প্রথমেই `business.config` পড়ত; দূরের ডাটাবেসে প্রতিটা আলাদা round trip। dashboard-এর ঘন ঘন পড়ায় এটাই সবচেয়ে বেশি পুনরাবৃত্তি।
+- **নিয়ম:** `DealershipContext.config()` প্রক্রিয়ার মেমোরিতে ৩০s রাখে (`CONFIG_CACHE_TTL_MS`)। অ্যাপের একমাত্র লেখক `DashboardService.updateSettings` সেভের পরই `invalidate` করে, তাই মালিকের বদল সঙ্গে সঙ্গে দেখা যায়। অ্যাপের বাইরের বদল (script, হাতে সম্পাদনা) সর্বোচ্চ ৩০s পরে। টাকা বা অনুমতির কিছু cache হয়নি।
+- **সীমা:** একাধিক সার্ভার instance চালালে অন্য instance-এ বদল ৩০s পর্যন্ত দেরিতে পৌঁছাতে পারে; এখন একটাই instance।
