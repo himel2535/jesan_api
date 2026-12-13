@@ -360,12 +360,14 @@ export class ReportsService {
     const where = { status: 'active', collectionDate: range } as const;
 
     const [liveTotal, openingFlows] = await Promise.all([
-      db.collection.aggregate({ where, _sum: { amount: true } }),
+      db.collection.aggregate({ where, _sum: { amount: true, freightAmount: true } }),
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
     // Owner-typed pre-platform months (whose 1st is in the range) have no day or method, so no
     // `items` row carries them: they join the grand total and stand in `opening`.
     const totalAmount = (liveTotal._sum.amount ?? ZERO).add(openingFlows.collection);
+    // Vehicle fare taken at deliveries: part of the collections, shown on its own.
+    const totalFreightAmount = moneyString(liveTotal._sum.freightAmount ?? ZERO);
     const opening = openingRow(openingFlows.collection);
 
     if (query.groupBy === 'transaction') {
@@ -403,6 +405,7 @@ export class ReportsService {
           method: row.method,
         })),
         totalAmount: moneyString(totalAmount),
+        totalFreightAmount,
         opening,
         ...pageInfo(query, total),
       };
@@ -430,6 +433,7 @@ export class ReportsService {
           amount: moneyString(row._sum.amount ?? ZERO),
         })),
         totalAmount: moneyString(totalAmount),
+        totalFreightAmount,
         opening,
         ...pageInfo(query, total.length),
       };
@@ -456,6 +460,7 @@ export class ReportsService {
         amount: moneyString(row._sum.amount ?? ZERO),
       })),
       totalAmount: moneyString(totalAmount),
+      totalFreightAmount,
       opening,
       ...pageInfo(query, total.length),
     };

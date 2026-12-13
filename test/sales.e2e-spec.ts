@@ -375,6 +375,172 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
       });
     });
 
+    it('takes the vehicle fare at delivery as a collection that lowers the balance', async () => {
+      const opc = await product();
+      await stockUp(opc, '300');
+      const shopId = await customer({ openingBalance: '0' });
+      const placed = await order('salesman', shopId, [
+        { productId: opc, quantity: '100', unitPrice: '560' },
+      ]);
+      const delivered = await post(
+        'manager',
+        'deliveries',
+        {
+          orderId: placed.id,
+          freightAmount: '6000',
+          freightMethod: 'bkash',
+          items: [{ orderItemId: placed.items[0]?.id, quantity: '100' }],
+        },
+        { 'Idempotency-Key': `freight-${shopId}` },
+      ).expect(201);
+      const body = delivered.body as DeliveryBody & { freightCollected: string };
+      expect(body).toMatchObject({ totalAmount: '56000.00', freightCollected: '6000.00' });
+      // 56000 sold, 6000 taken at the door: 50000 still due.
+      expect(await customerNow(shopId)).toMatchObject({
+        currentBalance: '50000.00',
+        deliveredAmount: '56000.00',
+        collectedAmount: '6000.00',
+      });
+      const list = await get(
+        t.server,
+        path(`collections?customerId=${shopId}`),
+        who('accountant'),
+      ).expect(200);
+      const rows = (list.body as { items: object[]; total: number }).items;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        amount: '6000.00',
+        freightAmount: '6000.00',
+        method: 'bkash',
+        order: { id: placed.id },
+        delivery: { id: body.id, code: body.code },
+      });
+      const deliveries = await get(
+        t.server,
+        path(`deliveries?customerId=${shopId}`),
+        who('manager'),
+      ).expect(200);
+      expect(
+        (deliveries.body as { items: { freightCollected: string }[] }).items[0]?.freightCollected,
+      ).toBe('6000.00');
+
+      // The same key again: the same delivery, no second collection.
+      const again = await post(
+        'manager',
+        'deliveries',
+        {
+          orderId: placed.id,
+          freightAmount: '6000',
+          freightMethod: 'bkash',
+          items: [{ orderItemId: placed.items[0]?.id, quantity: '100' }],
+        },
+        { 'Idempotency-Key': `freight-${shopId}` },
+      ).expect(200);
+      expect((again.body as DeliveryBody).id).toBe(body.id);
+      expect((await customerNow(shopId)).currentBalance).toBe('50000.00');
+
+      // Correcting the amount moves the fare with it; voiding takes it out of the totals.
+      const colId = (rows[0] as { id: string }).id;
+      const edited = await send(t.server, 'patch', path(`collections/${colId}`), who('owner'), {
+        amount: '5000',
+        reason: 'Fare was 5000',
+      }).expect(200);
+      expect(edited.body).toMatchObject({ amount: '5000.00', freightAmount: '5000.00' });
+      const report = await get(
+        t.server,
+        path(`reports/collections?groupBy=date&from=${TODAY}&to=${TODAY}`),
+        who('owner'),
+      ).expect(200);
+      expect((report.body as { totalFreightAmount: string }).totalFreightAmount).toBe('5000.00');
+      await post('owner', `collections/${colId}/void`, { reason: 'Refunded' }).expect(200);
+      const gone = (
+        await get(
+          t.server,
+          path(`reports/collections?groupBy=date&from=${TODAY}&to=${TODAY}`),
+          who('owner'),
+        ).expect(200)
+      ).body as { totalFreightAmount: string };
+      expect(gone.totalFreightAmount).toBe('0.00');
+    });
+
+    it('leaves a delivery without a fare as before, and refuses a bad fare or method', async () => {
+      const opc = await product();
+      await stockUp(opc, '50');
+      const shopId = await customer({ openingBalance: '0' });
+      const placed = await order('salesman', shopId, [
+        { productId: opc, quantity: '10', unitPrice: '100' },
+      ]);
+      const itemId = placed.items[0]?.id;
+      const zero = await post('manager', 'deliveries', {
+        orderId: placed.id,
+        freightAmount: '0',
+        items: [{ orderItemId: itemId, quantity: '1' }],
+      }).expect(400);
+      expect(zero.body).toMatchObject({ code: 'AMOUNT_TOO_SMALL', field: 'freightAmount' });
+      const method = await post('manager', 'deliveries', {
+        orderId: placed.id,
+        freightAmount: '10',
+        freightMethod: 'crypto',
+        items: [{ orderItemId: itemId, quantity: '1' }],
+      }).expect(400);
+      expect(method.body).toMatchObject({
+        code: 'COLLECTION_METHOD_UNKNOWN',
+        field: 'freightMethod',
+      });
+      expect((await customerNow(shopId)).currentBalance).toBe('0.00');
+      const plain = await post('manager', 'deliveries', {
+        orderId: placed.id,
+        items: [{ orderItemId: itemId, quantity: '1' }],
+      }).expect(201);
+      expect(plain.body).toMatchObject({ freightCollected: '0.00' });
+      const none = await get(
+        t.server,
+        path(`collections?customerId=${shopId}`),
+        who('accountant'),
+      ).expect(200);
+      expect((none.body as { total: number }).total).toBe(0);
+    });
+
+    it('refuses a fare from someone who cannot create collections', async () => {
+      const role = await t.prisma.client.role.findUniqueOrThrow({
+        where: { key: 'manager' },
+        select: { id: true },
+      });
+      const where = {
+        businessId: shop.id,
+        roleId: role.id,
+        permissionKey: 'collection.create',
+      };
+      await t.prisma.client.rolePermission.delete({
+        where: { businessId_roleId_permissionKey: where },
+      });
+      t.resolver.clear();
+      try {
+        const opc = await product();
+        await stockUp(opc, '5');
+        const shopId = await customer({ openingBalance: '0' });
+        const placed = await order('salesman', shopId, [
+          { productId: opc, quantity: '2', unitPrice: '100' },
+        ]);
+        const refused = await post('manager', 'deliveries', {
+          orderId: placed.id,
+          freightAmount: '50',
+          items: [{ orderItemId: placed.items[0]?.id, quantity: '1' }],
+        }).expect(403);
+        expect(refused.body).toMatchObject({
+          code: 'FREIGHT_AMOUNT_FORBIDDEN',
+          field: 'freightAmount',
+        });
+        await post('manager', 'deliveries', {
+          orderId: placed.id,
+          items: [{ orderItemId: placed.items[0]?.id, quantity: '1' }],
+        }).expect(201);
+      } finally {
+        await t.prisma.client.rolePermission.create({ data: where });
+        t.resolver.clear();
+      }
+    });
+
     it('refuses deliveries without stock, for unknown lines and before the order date', async () => {
       const opc = await product();
       await stockUp(opc, '5');

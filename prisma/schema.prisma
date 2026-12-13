@@ -1025,13 +1025,14 @@ model Delivery {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  order    SalesOrder     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
-  customer Customer       @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
-  creator  User           @relation("createdDeliveries", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?          @relation("updatedDeliveries", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?          @relation("voidedDeliveries", fields: [voidedBy], references: [id], onDelete: Restrict)
-  items    DeliveryItem[]
+  business           Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  order              SalesOrder     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  customer           Customer       @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  creator            User           @relation("createdDeliveries", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater            User?          @relation("updatedDeliveries", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider             User?          @relation("voidedDeliveries", fields: [voidedBy], references: [id], onDelete: Restrict)
+  items              DeliveryItem[]
+  freightCollections Collection[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1098,6 +1099,11 @@ model Collection {
   /// One of the business's methods (cash, bkash, nagad, bank, cheque by default).
   method         String    @db.VarChar(16)
   amount         Decimal   @db.Decimal(14, 2)
+  /// The vehicle fare taken at delivery: 0 for an ordinary collection, else
+  /// equal to `amount` (the whole collection is fare). CHECK in the migration.
+  freightAmount  Decimal   @default(0) @map("freight_amount") @db.Decimal(14, 2)
+  /// The delivery this was taken at (freight collections only).
+  deliveryId     String?   @map("delivery_id") @db.Uuid
   /// Transaction id, cheque number and the like.
   reference      String?   @db.VarChar(64)
   status         String    @default("active") @db.VarChar(8)
@@ -1115,6 +1121,7 @@ model Collection {
   business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
   customer Customer    @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   order    SalesOrder? @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  delivery Delivery?   @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
   creator  User        @relation("createdCollections", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?       @relation("updatedCollections", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider   User?       @relation("voidedCollections", fields: [voidedBy], references: [id], onDelete: Restrict)
@@ -1125,6 +1132,7 @@ model Collection {
   @@index([businessId, status, collectionDate, method, amount])
   @@index([businessId, customerId, collectionDate(sort: Desc)])
   @@index([businessId, orderId])
+  @@index([businessId, deliveryId])
   @@index([createdBy])
   @@index([updatedBy])
   @@index([voidedBy])

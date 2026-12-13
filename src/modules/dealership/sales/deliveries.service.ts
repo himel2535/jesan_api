@@ -8,7 +8,7 @@ import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { lockRows } from '../../../core/database/row-lock';
 import { PrismaService } from '../../../core/database/prisma.service';
-import { badRequest, conflict, errorBody, notFoundError } from '../../../core/errors';
+import { badRequest, conflict, errorBody, forbidden, notFoundError } from '../../../core/errors';
 import {
   DocumentCounterService,
   formatCode,
@@ -19,6 +19,7 @@ import { DealershipContext } from '../master-data/master-data.context';
 import { fitsUnit, lineTotalOf } from '../purchases/purchases.service';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
+import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { CustomerAccounts } from './customer-accounts';
 import { CreateDeliveryDto, DeliveryListQueryDto, UpdateDeliveryDto } from './dto/requests';
 import { CODE_WIDTH, orderNotFound } from './orders.service';
@@ -66,7 +67,7 @@ const detailSelect = {
 type ListRow = Prisma.DeliveryGetPayload<{ select: typeof listSelect }>;
 type DetailRow = Prisma.DeliveryGetPayload<{ select: typeof detailSelect }>;
 
-function listItem(row: ListRow) {
+function listItem(row: ListRow, freight: Prisma.Decimal | undefined) {
   return {
     id: row.id,
     code: row.code,
@@ -77,15 +78,16 @@ function listItem(row: ListRow) {
     totalQuantity: quantityString(row.totalQuantity),
     totalAmount: moneyString(row.totalAmount),
     creditLimitExceeded: row.creditLimitExceeded,
+    freightCollected: moneyString(freight ?? new Prisma.Decimal(0)),
     status: row.status,
     createdBy: row.creator,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-function detail(row: DetailRow) {
+function detail(row: DetailRow, freight: Prisma.Decimal | undefined) {
   return {
-    ...listItem(row),
+    ...listItem(row, freight),
     note: row.note,
     version: row.version,
     items: row.items.map((item) => ({
@@ -133,6 +135,7 @@ export class DeliveriesService {
     private readonly ledger: StockLedger,
     private readonly costing: InventoryCostingService,
     private readonly accounts: CustomerAccounts,
+    private readonly businessLedger: BusinessLedgerService,
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
   ) {}
@@ -149,6 +152,27 @@ export class DeliveriesService {
       if (existing) return { created: false, delivery: existing };
     }
     const config = await this.context.config(access.businessId);
+    const freight = dto.freightAmount ? toDecimal(dto.freightAmount) : null;
+    const freightMethod = dto.freightMethod ?? 'cash';
+    if (freight) {
+      if (!access.permissions.has('collection.create')) {
+        throw forbidden(
+          'FREIGHT_AMOUNT_FORBIDDEN',
+          'You cannot take a collection at delivery',
+          'freightAmount',
+        );
+      }
+      if (!freight.greaterThan(0)) {
+        throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'freightAmount');
+      }
+      if (!config.collectionMethods.includes(freightMethod)) {
+        throw badRequest(
+          'COLLECTION_METHOD_UNKNOWN',
+          'Not one of this business’s methods',
+          'freightMethod',
+        );
+      }
+    }
     const seen = new Set<string>();
     dto.items.forEach((item, index) => {
       if (seen.has(item.orderItemId)) {
@@ -383,6 +407,66 @@ export class DeliveriesService {
             reason: null,
           },
         });
+        if (freight?.greaterThan(0)) {
+          // The fare taken at the door: an ordinary collection (it lowers the balance,
+          // reaches the cash book) that is all vehicle fare and remembers its delivery.
+          const collectionNumber = await this.counters.next(tx, access.businessId, 'collection');
+          const collection = await tx.collection.create({
+            data: {
+              businessId: access.businessId,
+              code: formatCode(config.codePrefixes.collection, collectionNumber, CODE_WIDTH),
+              customerId: order.customerId,
+              orderId: order.id,
+              deliveryId: delivery.id,
+              collectionDate: toDbDate(deliveryDate),
+              method: freightMethod,
+              amount: freight,
+              freightAmount: freight,
+              createdBy: actor.userId,
+            },
+            select: { id: true, code: true },
+          });
+          await this.accounts.move(tx, access.businessId, actor.userId, order.customerId, {
+            collected: freight,
+            ledger: {
+              kind: 'collection',
+              entryDate: deliveryDate,
+              sourceType: 'collection',
+              sourceId: collection.id,
+              reason: null,
+            },
+          });
+          await this.businessLedger.append(tx, access.businessId, actor.userId, {
+            type: 'collection',
+            direction: 'in',
+            amount: freight,
+            method: freightMethod,
+            referenceType: 'collection',
+            referenceId: collection.id,
+            entryDate: deliveryDate,
+          });
+          await this.audit.record(
+            {
+              businessId: access.businessId,
+              actorUserId: actor.userId,
+              action: 'collection.created',
+              entityType: 'collection',
+              entityId: collection.id,
+              changes: {
+                code: collection.code,
+                customerId: order.customerId,
+                orderId: order.id,
+                deliveryId: delivery.id,
+                collectionDate: deliveryDate,
+                method: freightMethod,
+                amount: moneyString(freight),
+                freightAmount: moneyString(freight),
+              },
+              ip: actor.ip ?? null,
+            },
+            tx,
+          );
+        }
         await this.audit.record(
           {
             businessId: access.businessId,
@@ -439,7 +523,16 @@ export class DeliveriesService {
       }),
       db.delivery.count({ where }),
     ]);
-    return { items: rows.map(listItem), page: query.page, pageSize: PAGE_SIZE, total };
+    const freight = await this.freightOf(
+      access,
+      rows.map((row) => row.id),
+    );
+    return {
+      items: rows.map((row) => listItem(row, freight.get(row.id))),
+      page: query.page,
+      pageSize: PAGE_SIZE,
+      total,
+    };
   }
 
   async get(access: BusinessAccess, id: string) {
@@ -447,7 +540,22 @@ export class DeliveriesService {
       .forBusiness(access.businessId)
       .delivery.findUnique({ where: { id }, select: detailSelect });
     if (!row) throw deliveryNotFound();
-    return detail(row);
+    return detail(row, (await this.freightOf(access, [row.id])).get(row.id));
+  }
+
+  /** Active vehicle fare per delivery: one grouped query for the page, never a per-row count. */
+  private async freightOf(access: BusinessAccess, ids: string[]) {
+    if (!ids.length) return new Map<string, Prisma.Decimal>();
+    const rows = await this.prisma.forBusiness(access.businessId).collection.groupBy({
+      by: ['deliveryId'],
+      where: { deliveryId: { in: ids }, status: 'active' },
+      _sum: { freightAmount: true },
+    });
+    return new Map(
+      rows.flatMap((row) =>
+        row.deliveryId && row._sum.freightAmount ? [[row.deliveryId, row._sum.freightAmount]] : [],
+      ),
+    );
   }
 
   async voidDirect(access: BusinessAccess, id: string, reason: string, actor: Actor) {

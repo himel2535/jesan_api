@@ -181,6 +181,21 @@ export class CreateDeliveryDto {
   @MaxLength(500)
   note?: string;
 
+  /**
+   * Vehicle fare taken from the customer at delivery. Saved as a collection of the
+   * same amount (all of it fare), in the delivery's transaction. Needs `collection.create`.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `freightAmount ${MONEY_MESSAGE}` })
+  freightAmount?: string;
+
+  /** The collection method for the fare; the business's default (`cash`) when left out. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  freightMethod?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_LINES)

@@ -95,6 +95,8 @@ export class DeliveryListItemResponse {
   @Expose() totalAmount!: string;
   /** The balance went over the credit limit with this delivery (credit is due-related). */
   @VisibleWith('customer.due.view') creditLimitExceeded!: boolean;
+  /** Vehicle fare collected at this delivery (active collections only). */
+  @VisibleWith('collection.view') freightCollected!: string;
   @Expose() status!: string;
   @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
   @Expose() createdAt!: string;
@@ -136,6 +138,9 @@ export class CollectionResponse {
   @Expose() collectionDate!: string;
   @Expose() method!: string;
   @Expose() amount!: string;
+  /** Vehicle fare in this collection: 0.00, or the whole amount when taken at a delivery. */
+  @Expose() freightAmount!: string;
+  @Expose() @Type(() => DocRef) delivery!: DocRef | null;
   @Expose() reference!: string | null;
   @Expose() note!: string | null;
   @Expose() status!: string;
