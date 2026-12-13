@@ -119,6 +119,8 @@ export class CollectionsReportResponse extends PageInfo {
   @Expose() groupBy!: string;
   @Expose() @Type(() => CollectionsReportRow) items!: CollectionsReportRow[];
   @Expose() totalAmount!: string;
+  /** Of the total, the vehicle fare taken at deliveries. */
+  @Expose() totalFreightAmount!: string;
   @Expose() @Type(() => OpeningRowResponse) opening!: OpeningRowResponse | null;
   @Expose() totalCount!: number;
   @Expose() @Type(() => AmountCountComparison) comparison!: AmountCountComparison;

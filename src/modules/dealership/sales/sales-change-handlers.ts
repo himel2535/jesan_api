@@ -1013,6 +1013,8 @@ interface CollectionState {
   status: string;
   customerId: string;
   amount: Prisma.Decimal;
+  /** Taken as vehicle fare at a delivery (freight = amount). */
+  isFreight: boolean;
   timezone: string;
   methods: string[];
 }
@@ -1058,6 +1060,7 @@ export class CollectionChangeHandler implements ChangeHandler {
           collectionDate: true,
           method: true,
           amount: true,
+          freightAmount: true,
           reference: true,
           note: true,
           version: true,
@@ -1083,6 +1086,7 @@ export class CollectionChangeHandler implements ChangeHandler {
       status: row.status,
       customerId: row.customerId,
       amount: row.amount,
+      isFreight: row.freightAmount.greaterThan(0),
       timezone: config.timezone,
       methods: config.collectionMethods,
     });
@@ -1193,6 +1197,8 @@ export class CollectionChangeHandler implements ChangeHandler {
         ...('reference' in values ? { reference: values['reference'] as string | null } : {}),
         ...('note' in values ? { note: values['note'] as string | null } : {}),
         amount,
+        // A freight collection is all fare: the fare follows a corrected amount.
+        ...(state.isFreight ? { freightAmount: amount } : {}),
         version: { increment: 1 },
         updatedBy: ctx.actorUserId,
       },
