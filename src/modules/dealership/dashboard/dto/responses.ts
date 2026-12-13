@@ -1,5 +1,6 @@
 import { Expose, Type } from 'class-transformer';
 import { VisibleWith } from '../../../../core/permissions/serialize/visible-with';
+import { DashboardSettingsResponse } from './settings';
 
 class BucketView {
   @Expose() opening!: string;
@@ -146,4 +147,45 @@ class KpiWindow {
 
 export class KpisResponse {
   @Expose() @Type(() => KpiWindow) current!: KpiWindow;
+}
+
+class OverviewKpis {
+  @Expose() @Type(() => KpisResponse) day!: KpisResponse;
+  @Expose() @Type(() => KpisResponse) month!: KpisResponse;
+  @Expose() @Type(() => KpisResponse) fiscal!: KpisResponse;
+}
+
+class OverviewFinance {
+  @Expose() @Type(() => FinanceSummaryResponse) day!: FinanceSummaryResponse;
+  @Expose() @Type(() => FinanceSummaryResponse) month!: FinanceSummaryResponse;
+  @Expose() @Type(() => FinanceSummaryResponse) previous!: FinanceSummaryResponse;
+  @Expose() @Type(() => FinanceSummaryResponse) fiscal!: FinanceSummaryResponse;
+}
+
+class OverviewMonthly {
+  @Expose() @Type(() => MonthlySeriesResponse) thisFiscalYear!: MonthlySeriesResponse;
+  @Expose() @Type(() => MonthlySeriesResponse) lastFiscalYear!: MonthlySeriesResponse;
+}
+
+class OverviewCommission {
+  @Expose() @Type(() => CommissionSeriesResponse) thisFiscalYear!: CommissionSeriesResponse;
+  @Expose() @Type(() => CommissionSeriesResponse) lastFiscalYear!: CommissionSeriesResponse;
+}
+
+/**
+ * The dashboard's first-paint figures in one answer. Each part is exactly the body the endpoint of
+ * the same name returns (and is shaped by the same field permissions); a part the caller may not
+ * see is absent, not empty.
+ */
+export class DashboardOverviewResponse {
+  @Expose() @Type(() => OverviewKpis) kpis!: OverviewKpis;
+  @Expose() @Type(() => OverviewFinance) finance!: OverviewFinance;
+  @Expose() @Type(() => OverviewMonthly) monthlySeries!: OverviewMonthly;
+  @Expose() @Type(() => DashboardSettingsResponse) settings!: DashboardSettingsResponse;
+  /** Owner-only (`commission.view`). */
+  @VisibleWith('commission.view')
+  @Type(() => OverviewCommission)
+  commissionSeries?: OverviewCommission;
+  /** Needs `cashbook.view`. */
+  @VisibleWith('cashbook.view') @Type(() => CashbookResponse) cashbook?: CashbookResponse;
 }

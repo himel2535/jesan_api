@@ -456,4 +456,85 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
       }
     });
   });
+  describe('overview (everything for the first paint, in one call)', () => {
+    const MONTH_START = `${THIS_MONTH}-01`;
+    const FISCAL_YEAR = Number(TODAY.slice(5, 7)) >= 7 ? THIS_YEAR : THIS_YEAR - 1;
+    const windows = {
+      day: { from: TODAY, to: TODAY },
+      month: { from: MONTH_START, to: TODAY },
+      previous: { from: MONTH_START, to: TODAY },
+      fiscal: { from: `${String(FISCAL_YEAR)}-07-01`, to: TODAY },
+    };
+    const query = new URLSearchParams({
+      dayFrom: windows.day.from,
+      dayTo: windows.day.to,
+      monthFrom: windows.month.from,
+      monthTo: windows.month.to,
+      prevFrom: windows.previous.from,
+      prevTo: windows.previous.to,
+      fiscalFrom: windows.fiscal.from,
+      fiscalTo: windows.fiscal.to,
+      fiscalYear: String(FISCAL_YEAR),
+    }).toString();
+    const overview = (who_: string, qs = query) =>
+      get(t.server, path(`dashboard/overview?${qs}`), who(who_));
+    const own = async (who_: string, suffix: string) =>
+      (await get(t.server, path(`dashboard/${suffix}`), who(who_))).body as unknown;
+    const range = (w: { from: string; to: string }) => `from=${w.from}&to=${w.to}`;
+
+    it('gives the owner exactly what the separate endpoints give for the same windows', async () => {
+      const response = await overview('owner');
+      expect(response.status).toBe(200);
+      const body = response.body as Record<string, Record<string, unknown>>;
+      expect(body['kpis']).toEqual({
+        day: await own('owner', `kpis?${range(windows.day)}`),
+        month: await own('owner', `kpis?${range(windows.month)}`),
+        fiscal: await own('owner', `kpis?${range(windows.fiscal)}`),
+      });
+      expect(body['finance']).toEqual({
+        day: await own('owner', `finance-summary?${range(windows.day)}`),
+        month: await own('owner', `finance-summary?${range(windows.month)}`),
+        previous: await own('owner', `finance-summary?${range(windows.previous)}`),
+        fiscal: await own('owner', `finance-summary?${range(windows.fiscal)}`),
+      });
+      expect(body['monthlySeries']).toEqual({
+        thisFiscalYear: await own('owner', `monthly-series?fiscalYear=${String(FISCAL_YEAR)}`),
+        lastFiscalYear: await own('owner', `monthly-series?fiscalYear=${String(FISCAL_YEAR - 1)}`),
+      });
+      expect(body['commissionSeries']).toEqual({
+        thisFiscalYear: await own('owner', `commission-series?fiscalYear=${String(FISCAL_YEAR)}`),
+        lastFiscalYear: await own(
+          'owner',
+          `commission-series?fiscalYear=${String(FISCAL_YEAR - 1)}`,
+        ),
+      });
+      expect(body['cashbook']).toEqual(await own('owner', `cashbook?${range(windows.month)}`));
+      expect(body['settings']).toEqual(await own('owner', 'settings'));
+    });
+
+    it('hides what a manager may not see, exactly as the separate endpoints do', async () => {
+      const response = await overview('manager');
+      expect(response.status).toBe(200);
+      const body = response.body as Record<string, Record<string, unknown>>;
+      // Commission is owner-only: the part is absent, not empty.
+      expect(body).not.toHaveProperty('commissionSeries');
+      expect(body['finance']?.['month']).toEqual(
+        await own('manager', `finance-summary?${range(windows.month)}`),
+      );
+      expect(JSON.stringify(body['finance'])).not.toMatch(/netProfit|commissionReceived/);
+      expect(body['kpis']?.['month']).toEqual(await own('manager', `kpis?${range(windows.month)}`));
+    });
+
+    it('is forbidden to a salesman who lacks report.view', async () => {
+      expect((await overview('salesman')).status).toBe(403);
+    });
+
+    it('refuses a missing or malformed window with 400', async () => {
+      const missing = await overview('owner', query.replace(/dayFrom=[^&]*&/, ''));
+      expect(missing.status).toBe(400);
+      expect((missing.body as { code?: string }).code).toBe('VALIDATION_FAILED');
+      const bad = await overview('owner', query.replace(/monthTo=[^&]*/, 'monthTo=2026-13-40'));
+      expect(bad.status).toBe(400);
+    });
+  });
 });

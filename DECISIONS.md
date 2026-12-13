@@ -831,3 +831,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **কারণ:** প্রায় প্রতিটা অনুরোধ (dashboard-এর ১২টা সহ) প্রথমেই `business.config` পড়ত; দূরের ডাটাবেসে প্রতিটা আলাদা round trip। dashboard-এর ঘন ঘন পড়ায় এটাই সবচেয়ে বেশি পুনরাবৃত্তি।
 - **নিয়ম:** `DealershipContext.config()` প্রক্রিয়ার মেমোরিতে ৩০s রাখে (`CONFIG_CACHE_TTL_MS`)। অ্যাপের একমাত্র লেখক `DashboardService.updateSettings` সেভের পরই `invalidate` করে, তাই মালিকের বদল সঙ্গে সঙ্গে দেখা যায়। অ্যাপের বাইরের বদল (script, হাতে সম্পাদনা) সর্বোচ্চ ৩০s পরে। টাকা বা অনুমতির কিছু cache হয়নি।
 - **সীমা:** একাধিক সার্ভার instance চালালে অন্য instance-এ বদল ৩০s পর্যন্ত দেরিতে পৌঁছাতে পারে; এখন একটাই instance।
+
+## ২০২৬-১২-১৩ (২): `GET dashboard/overview` — dashboard-এর প্রথম পর্দা এক অনুরোধে
+
+- **কারণ:** deploy করা সাইটের Network tab-এ dashboard ~১৫টা আলাদা অনুরোধ ডাকছিল (কিছু ~৪০০ms, `finance-summary` ঝাঁকে); প্রতিটা এক round trip ও এক connection-pool স্লট। ১২টা একসঙ্গে গেলে pool (১০) লাইনে দাঁড়াত।
+- **নকশা:** নতুন হিসাব নেই। `DashboardService.overview` বিদ্যমান `kpis`, `financeSummary`, `monthlySeries`, `commissionSeries`, `cashbook`, `getSettings` একই ফাংশনে পাশাপাশি চালায়; window ব্রাউজার নিজে নাম দেয় (তার query-key-র সঙ্গে হুবহু মেলাতে, সার্ভার নিজে তারিখ বানালে অমিল হলে ভুল সংখ্যা ভুল key-তে বসার ঝুঁকি)। উত্তরের প্রতিটা অংশ ওই endpoint-এর উত্তরের সঙ্গে সমান (টেস্টে `toEqual`), আর একই `@VisibleWith`-এ ছাঁটা (নেস্টেড)।
+- **অনুমতি:** `commissionSeries` ও `cashbook` শুধু `commission.view` / `cashbook.view` থাকলে গণনা ও উত্তরে; না থাকলে ঘরটাই নেই। পুরনো endpoint-গুলো অপরিবর্তিত (শুধু যোগ), তাই frontend না বদলালেও কিছু ভাঙে না।
+- **ব্যর্থতা:** একটা অংশে ত্রুটি হলে পুরোটাই ব্যর্থ; frontend তখন আলাদা endpoint-এ ফেরে।
