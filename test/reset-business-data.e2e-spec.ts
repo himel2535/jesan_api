@@ -55,17 +55,41 @@ describe.skipIf(!hasDatabase)('reset-business-data script', () => {
     expect(await count('SELECT count(*) n FROM products')).toBeGreaterThan(0);
   });
 
-  it('wipes business data and keeps setup', async () => {
+  it('wipes everything except users and access, and seed restores the base', async () => {
+    const keep = [
+      'users',
+      'roles',
+      'permissions',
+      'role_permissions',
+      'user_business_access',
+      'businesses',
+    ];
+    const before = new Map<string, number>();
+    for (const table of keep) before.set(table, await count(`SELECT count(*) n FROM ${table}`));
+
     await script(['--yes-delete-all-business-data'], { CONFIRM_DB_HOST: new URL(url).hostname });
-    expect(await count('SELECT count(*) n FROM products')).toBe(0);
-    expect(await count('SELECT count(*) n FROM customers')).toBe(0);
-    expect(
-      await count("SELECT count(*) n FROM document_counters WHERE doc_type <> 'supplier'"),
-    ).toBe(0);
+    for (const table of [
+      'products',
+      'customers',
+      'suppliers',
+      'product_categories',
+      'expense_categories',
+      'document_counters',
+      'audit_logs',
+    ]) {
+      expect(await count(`SELECT count(*) n FROM ${table}`), table).toBe(0);
+    }
+    for (const table of keep) {
+      expect(await count(`SELECT count(*) n FROM ${table}`), table).toBe(before.get(table));
+    }
     expect(await count('SELECT count(*) n FROM users')).toBe(1);
     expect(await count('SELECT count(*) n FROM roles')).toBeGreaterThan(0);
-    expect(await count('SELECT count(*) n FROM product_categories')).toBeGreaterThan(0);
+
+    await run('node', ['prisma/seed.mjs'], {
+      env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+    });
     expect(await count('SELECT count(*) n FROM suppliers WHERE is_principal')).toBe(1);
     expect(await count('SELECT count(*) n FROM expense_categories')).toBeGreaterThan(0);
+    expect(await count('SELECT count(*) n FROM products')).toBe(0);
   });
 });

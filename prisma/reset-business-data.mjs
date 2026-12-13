@@ -1,12 +1,13 @@
-// Fresh start: deletes ALL business data and keeps only the setup.
+// Fresh start (handover): deletes ALL data except users and their access.
 //
 // KEPT:    users, sessions, roles, permissions, role_permissions,
-//          user_business_access, businesses, product_categories,
-//          expense_categories, each business's principal supplier
-//          (and its 'supplier' document counter).
-// DELETED: products, customers, other suppliers, purchases, stock, orders,
-//          deliveries, collections, ledgers, expenses, opening balances,
-//          commission receipts, change requests, audit logs, counters.
+//          user_business_access, businesses (the table structure is untouched).
+// DELETED: products, product and expense categories, customers, suppliers,
+//          purchases, stock, orders, deliveries, collections, ledgers,
+//          expenses, opening balances, commission receipts, change requests,
+//          audit logs, document counters (numbering starts again).
+// Afterwards `npm run db:seed` puts back each business's principal supplier
+// and its default expense kinds (it never touches users or roles).
 //
 // Safe by default: without --yes-delete-all-business-data it only prints how
 // many rows each table would lose (dry run). To really delete it also needs
@@ -33,14 +34,16 @@ const TABLES = [
   { table: 'purchases' },
   { table: 'monthly_purchase_counters' },
   { table: 'expenses' },
+  { table: 'expense_categories' },
   { table: 'commission_receipts' },
   { table: 'business_ledger_entries' },
   { table: 'opening_balances' },
   { table: 'change_requests' },
   { table: 'products' },
+  { table: 'product_categories' },
   { table: 'customers' },
-  { table: 'suppliers', where: 'is_principal = false' },
-  { table: 'document_counters', where: "doc_type <> 'supplier'" },
+  { table: 'suppliers' },
+  { table: 'document_counters' },
   { table: 'audit_logs' },
 ];
 
