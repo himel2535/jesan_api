@@ -12,6 +12,7 @@ import { OpeningBalancesService } from '../opening-balances/opening-balances.ser
 import {
   DashboardCashbookQueryDto,
   DashboardKpisQueryDto,
+  DashboardOverviewQueryDto,
   DashboardYearQueryDto,
 } from './dto/requests';
 import { UpdateDashboardSettingsDto } from './dto/settings';
@@ -110,6 +111,46 @@ export class DashboardService {
     // The settings JSON was just written: the next request must read the new one.
     this.context.invalidate(access.businessId);
     return result;
+  }
+
+  /**
+   * The dashboard's first-paint figures in one call: the same functions the separate endpoints
+   * use, run side by side, so every part equals what its own endpoint returns for the same
+   * window. Parts the caller may not see (`commission.view`, `cashbook.view`) are not computed.
+   */
+  async overview(access: BusinessAccess, query: DashboardOverviewQueryDto) {
+    const window = (from: string, to: string) => ({ from, to });
+    const day = window(query.dayFrom, query.dayTo);
+    const month = window(query.monthFrom, query.monthTo);
+    const previous = window(query.prevFrom, query.prevTo);
+    const fiscal = window(query.fiscalFrom, query.fiscalTo);
+    const years = [query.fiscalYear, query.fiscalYear - 1] as const;
+    const mayCommission = access.permissions.has('commission.view');
+    const mayCashbook = access.permissions.has('cashbook.view');
+
+    const [kpis, finance, monthly, settings, commission, cashbook] = await Promise.all([
+      Promise.all([day, month, fiscal].map((range) => this.kpis(access, range))),
+      Promise.all(
+        [day, month, previous, fiscal].map((range) => this.financeSummary(access, range)),
+      ),
+      Promise.all(years.map((fiscalYear) => this.monthlySeries(access, { fiscalYear }))),
+      this.getSettings(access.businessId),
+      mayCommission
+        ? Promise.all(years.map((fiscalYear) => this.commissionSeries(access, { fiscalYear })))
+        : undefined,
+      mayCashbook ? this.cashbook(access, month) : undefined,
+    ]);
+
+    return {
+      kpis: { day: kpis[0], month: kpis[1], fiscal: kpis[2] },
+      finance: { day: finance[0], month: finance[1], previous: finance[2], fiscal: finance[3] },
+      monthlySeries: { thisFiscalYear: monthly[0], lastFiscalYear: monthly[1] },
+      settings,
+      ...(commission
+        ? { commissionSeries: { thisFiscalYear: commission[0], lastFiscalYear: commission[1] } }
+        : {}),
+      ...(cashbook ? { cashbook } : {}),
+    };
   }
 
   /** Cash, bank and unassigned positions from the ledger, with opening and closing balances. */

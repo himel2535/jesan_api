@@ -43,3 +43,38 @@ export class DashboardYearQueryDto {
  * now refused as unknown parameters).
  */
 export class DashboardKpisQueryDto extends DashboardCashbookQueryDto {}
+
+/**
+ * Everything the dashboard shows on first paint, in one call. The browser names each window
+ * itself (the same ones it would have asked for one by one), so what comes back is exactly what
+ * those separate calls would have returned and can be stored under the same keys.
+ */
+export class DashboardOverviewQueryDto {
+  @Matches(DATE_PATTERN, { message: `dayFrom ${DATE_MESSAGE}` })
+  dayFrom!: string;
+  @Matches(DATE_PATTERN, { message: `dayTo ${DATE_MESSAGE}` })
+  dayTo!: string;
+
+  @Matches(DATE_PATTERN, { message: `monthFrom ${DATE_MESSAGE}` })
+  monthFrom!: string;
+  @Matches(DATE_PATTERN, { message: `monthTo ${DATE_MESSAGE}` })
+  monthTo!: string;
+
+  /** The window the month is compared with (net-profit growth). */
+  @Matches(DATE_PATTERN, { message: `prevFrom ${DATE_MESSAGE}` })
+  prevFrom!: string;
+  @Matches(DATE_PATTERN, { message: `prevTo ${DATE_MESSAGE}` })
+  prevTo!: string;
+
+  @Matches(DATE_PATTERN, { message: `fiscalFrom ${DATE_MESSAGE}` })
+  fiscalFrom!: string;
+  @Matches(DATE_PATTERN, { message: `fiscalTo ${DATE_MESSAGE}` })
+  fiscalTo!: string;
+
+  /** The fiscal year of the two charts (this one and the one before it). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_FISCAL_YEAR + 1)
+  @Max(MAX_FISCAL_YEAR)
+  fiscalYear!: number;
+}

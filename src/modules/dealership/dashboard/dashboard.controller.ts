@@ -7,11 +7,13 @@ import { DashboardService } from './dashboard.service';
 import {
   DashboardCashbookQueryDto,
   DashboardKpisQueryDto,
+  DashboardOverviewQueryDto,
   DashboardYearQueryDto,
 } from './dto/requests';
 import {
   CashbookResponse,
   CommissionSeriesResponse,
+  DashboardOverviewResponse,
   FinanceSummaryResponse,
   KpisResponse,
   MonthlySeriesResponse,
@@ -21,6 +23,18 @@ import { DashboardSettingsResponse, UpdateDashboardSettingsDto } from './dto/set
 @Controller('b/:businessSlug/dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
+
+  /**
+   * Everything the dashboard needs on first paint in one request, so the page costs one round trip
+   * and one slot of the connection pool instead of a dozen. Each part is the body of the
+   * endpoint of the same name for the window the caller names.
+   */
+  @Get('overview')
+  @RequirePermission('report.view')
+  @SerializeWith(DashboardOverviewResponse)
+  overview(@CurrentAccess() access: BusinessAccess, @Query() query: DashboardOverviewQueryDto) {
+    return this.dashboard.overview(access, query);
+  }
 
   @Get('cashbook')
   @RequirePermission('cashbook.view')
