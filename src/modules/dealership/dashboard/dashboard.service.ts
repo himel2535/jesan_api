@@ -40,6 +40,20 @@ function periodKey(period: number): string {
  * Each query is one `GROUP BY` over an indexed date column, so the cost is bounded by the
  * number of days in the year, never by the number of rows.
  */
+/** Reads that several windows of one overview ask for alike, keyed by what they read. */
+type SharedReads = Map<string, Promise<unknown>>;
+
+/** Runs `read` once per key within `shared`; every later caller gets the same answer. */
+function once<T>(shared: SharedReads, key: string, read: () => Promise<T>): Promise<T> {
+  const known = shared.get(key);
+  if (known) {
+    return known as Promise<T>;
+  }
+  const started = read();
+  shared.set(key, started);
+  return started;
+}
+
 @Injectable()
 export class DashboardService {
   constructor(
@@ -128,24 +142,47 @@ export class DashboardService {
     const mayCommission = access.permissions.has('commission.view');
     const mayCashbook = access.permissions.has('cashbook.view');
 
+    const wantCore = query.part !== 'finance';
+    const wantFinance = query.part !== 'core';
+    const shared: SharedReads = new Map();
+
     const [kpis, finance, monthly, settings, commission, cashbook] = await Promise.all([
-      Promise.all([day, month, fiscal].map((range) => this.kpis(access, range))),
-      Promise.all(
-        [day, month, previous, fiscal].map((range) => this.financeSummary(access, range)),
-      ),
-      Promise.all(years.map((fiscalYear) => this.monthlySeries(access, { fiscalYear }))),
-      this.getSettings(access.businessId),
-      mayCommission
+      wantCore
+        ? Promise.all([day, month, fiscal].map((range) => this.kpis(access, range)))
+        : undefined,
+      wantFinance
+        ? Promise.all(
+            [day, month, previous, fiscal].map((range) =>
+              this.financeSummary(access, range, shared),
+            ),
+          )
+        : undefined,
+      wantCore
+        ? Promise.all(years.map((fiscalYear) => this.monthlySeries(access, { fiscalYear })))
+        : undefined,
+      wantCore ? this.getSettings(access.businessId) : undefined,
+      wantCore && mayCommission
         ? Promise.all(years.map((fiscalYear) => this.commissionSeries(access, { fiscalYear })))
         : undefined,
-      mayCashbook ? this.cashbook(access, month) : undefined,
+      wantCore && mayCashbook ? this.cashbook(access, month) : undefined,
     ]);
 
     return {
-      kpis: { day: kpis[0], month: kpis[1], fiscal: kpis[2] },
-      finance: { day: finance[0], month: finance[1], previous: finance[2], fiscal: finance[3] },
-      monthlySeries: { thisFiscalYear: monthly[0], lastFiscalYear: monthly[1] },
-      settings,
+      ...(kpis ? { kpis: { day: kpis[0], month: kpis[1], fiscal: kpis[2] } } : {}),
+      ...(finance
+        ? {
+            finance: {
+              day: finance[0],
+              month: finance[1],
+              previous: finance[2],
+              fiscal: finance[3],
+            },
+          }
+        : {}),
+      ...(monthly
+        ? { monthlySeries: { thisFiscalYear: monthly[0], lastFiscalYear: monthly[1] } }
+        : {}),
+      ...(settings ? { settings } : {}),
       ...(commission
         ? { commissionSeries: { thisFiscalYear: commission[0], lastFiscalYear: commission[1] } }
         : {}),
@@ -374,7 +411,11 @@ export class DashboardService {
    * gross/net profit is approximated as sales minus that month's own purchase figure,
    * not true cost of goods sold. `costComplete` only tracks the live delivery lines.
    */
-  async financeSummary(access: BusinessAccess, query: DashboardCashbookQueryDto) {
+  async financeSummary(
+    access: BusinessAccess,
+    query: DashboardCashbookQueryDto,
+    shared: SharedReads = new Map(),
+  ) {
     const config = await this.context.config(access.businessId);
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
@@ -411,18 +452,25 @@ export class DashboardService {
         where: { status: 'active', entryDate: range },
         _sum: { amount: true },
       }),
-      db.customer.aggregate({
-        where: { isActive: true, currentBalance: { gt: 0 } },
-        _sum: { currentBalance: true },
-      }),
+      // The next four do not depend on the window: asked once per overview, not once per window.
+      once(shared, 'due', () =>
+        db.customer.aggregate({
+          where: { isActive: true, currentBalance: { gt: 0 } },
+          _sum: { currentBalance: true },
+        }),
+      ),
       // Same base as `due` (active customers); a customer with no limit adds nothing.
-      db.customer.aggregate({
-        where: { isActive: true },
-        _sum: { creditLimit: true },
-      }),
-      db.product.aggregate({
-        _sum: { currentStock: true, costedValue: true },
-      }),
+      once(shared, 'creditLimits', () =>
+        db.customer.aggregate({
+          where: { isActive: true },
+          _sum: { creditLimit: true },
+        }),
+      ),
+      once(shared, 'stock', () =>
+        db.product.aggregate({
+          _sum: { currentStock: true, costedValue: true },
+        }),
+      ),
       // Cost of goods sold: the frozen snapshot on every line delivered in the
       // window. A line's delivery decides the period, not when it was costed.
       db.deliveryItem.aggregate({
@@ -441,17 +489,27 @@ export class DashboardService {
           delivery: { status: 'active', deliveryDate: range },
         },
       }),
-      db.product.findMany({ select: { currentStock: true, costedQuantity: true } }),
-      db.stockMovement.aggregate({
-        where: { movementDate: { lte: dayBefore } },
-        _sum: { quantity: true },
-      }),
-      db.stockMovement.aggregate({
-        where: { movementDate: { lte: toDbDate(to) } },
-        _sum: { quantity: true },
-      }),
-      this.stockValueAt(db, dayBefore),
-      this.stockValueAt(db, toDbDate(to)),
+      once(shared, 'products', () =>
+        db.product.findMany({ select: { currentStock: true, costedQuantity: true } }),
+      ),
+      // Windows that share a boundary day (month and fiscal year share their last day) share the
+      // read.
+      once(shared, `movements:${dayBefore.toISOString()}`, () =>
+        db.stockMovement.aggregate({
+          where: { movementDate: { lte: dayBefore } },
+          _sum: { quantity: true },
+        }),
+      ),
+      once(shared, `movements:${toDbDate(to).toISOString()}`, () =>
+        db.stockMovement.aggregate({
+          where: { movementDate: { lte: toDbDate(to) } },
+          _sum: { quantity: true },
+        }),
+      ),
+      once(shared, `value:${dayBefore.toISOString()}`, () => this.stockValueAt(db, dayBefore)),
+      once(shared, `value:${toDbDate(to).toISOString()}`, () =>
+        this.stockValueAt(db, toDbDate(to)),
+      ),
       this.openingBalances.flowTotalsInRange(access.businessId, from, to),
     ]);
 

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
 
@@ -77,4 +77,12 @@ export class DashboardOverviewQueryDto {
   @Min(MIN_FISCAL_YEAR + 1)
   @Max(MAX_FISCAL_YEAR)
   fiscalYear!: number;
+
+  /**
+   * Which half to compute. `core` = everything but the finance summaries (cheap, so the numbers
+   * appear first); `finance` = only the four finance summaries (the heavy part). Absent = both.
+   */
+  @IsOptional()
+  @IsIn(['core', 'finance'])
+  part?: 'core' | 'finance';
 }

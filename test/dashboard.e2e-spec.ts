@@ -525,6 +525,35 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
       expect(body['kpis']?.['month']).toEqual(await own('manager', `kpis?${range(windows.month)}`));
     });
 
+    it('splits into a cheap core and a heavy finance half that together equal the whole', async () => {
+      const whole = (await overview('owner')).body as Record<string, unknown>;
+      const core = (await overview('owner', `${query}&part=core`)).body as Record<string, unknown>;
+      const finance = (await overview('owner', `${query}&part=finance`)).body as Record<
+        string,
+        unknown
+      >;
+      expect(core).not.toHaveProperty('finance');
+      expect(Object.keys(finance)).toEqual(['finance']);
+      expect({ ...core, ...finance }).toEqual(whole);
+    });
+
+    it('keeps the field permissions on each half', async () => {
+      const finance = (await overview('manager', `${query}&part=finance`)).body as Record<
+        string,
+        unknown
+      >;
+      expect(JSON.stringify(finance)).not.toMatch(/netProfit|commissionReceived/);
+      const core = (await overview('manager', `${query}&part=core`)).body as Record<
+        string,
+        unknown
+      >;
+      expect(core).not.toHaveProperty('commissionSeries');
+    });
+
+    it('refuses an unknown part with 400', async () => {
+      expect((await overview('owner', `${query}&part=everything`)).status).toBe(400);
+    });
+
     it('is forbidden to a salesman who lacks report.view', async () => {
       expect((await overview('salesman')).status).toBe(403);
     });
