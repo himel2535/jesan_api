@@ -107,6 +107,8 @@ export class DashboardService {
       }
       return { monthlyPurchaseTargetBags: after };
     });
+    // The settings JSON was just written: the next request must read the new one.
+    this.context.invalidate(access.businessId);
     return result;
   }
 
