@@ -355,7 +355,7 @@ Response: **204**, body নেই।
       "nameEn": "Akij Cement Company Ltd.",
       "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
-      "principalSupplier": { "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+      "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
       "cardHeading": null,
       "role": {
         "id": "01a1e5eb-5ea6-7ded-b2b8-34910b19362a",
@@ -440,7 +440,7 @@ Response: **204**, body নেই।
       "nameEn": "Akij Cement Company Ltd.",
       "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
-      "principalSupplier": { "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+      "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
       "cardHeading": null,
       "role": {
         "id": "01a1e5eb-5ea8-7ae4-aa8c-ede97af2b5e4",
