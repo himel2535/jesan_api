@@ -11,8 +11,16 @@ export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export const REFRESH_REUSE_GRACE_MS = 10_000;
 
+/**
+ * Wrong passwords for one account from one address: that address is locked out of
+ * that account only, so a stranger cannot lock the real owner out from elsewhere.
+ */
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_DURATION_MS = 15 * 60 * 1000;
+/** Wrong passwords for one account from all addresses together (a spread-out guessing attack). */
+export const MAX_FAILED_LOGINS_ACCOUNT = 50;
+/** Wrong current passwords at change-password for one user. */
+export const MAX_FAILED_PASSWORD_CHANGES = 5;
 
 /** The refresh cookie is only sent to the auth endpoints. */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';

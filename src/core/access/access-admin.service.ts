@@ -3,6 +3,8 @@ import { badRequest, conflict, notFoundError } from '../errors';
 import { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { normalizeEmail, normalizePhone, parseLoginIdentifier } from '../auth/identifier';
+import { AttemptTracker } from '../auth/attempt-tracker';
+import { loginKeyPrefix } from '../auth/auth.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
 import { BusinessAccess } from '../common/request-context';
@@ -30,6 +32,7 @@ export class AccessAdminService {
     private readonly audit: AuditService,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
+    private readonly attempts: AttemptTracker,
   ) {}
 
   /** The role-by-permission table for one business. */
@@ -408,6 +411,9 @@ export class AccessAdminService {
         tx,
       );
     });
+    this.attempts.clearPrefix(loginKeyPrefix(userId));
+    this.attempts.clear(`account:${userId}`);
+    this.attempts.clear(`pwchange:${userId}`);
     await this.sessions.revokeAllForUser(userId, 'password_reset');
   }
 

@@ -1,9 +1,17 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import { badRequest, unauthorized } from '../errors';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../database/prisma.service';
 import { AccessResolver, UserOverview } from '../permissions/access-resolver.service';
-import { GENERIC_LOGIN_ERROR, LOCK_DURATION_MS, MAX_FAILED_LOGINS } from './auth.constants';
+import {
+  GENERIC_LOGIN_ERROR,
+  LOCK_DURATION_MS,
+  MAX_FAILED_LOGINS,
+  MAX_FAILED_LOGINS_ACCOUNT,
+  MAX_FAILED_PASSWORD_CHANGES,
+} from './auth.constants';
+import { AttemptTracker } from './attempt-tracker';
 import { parseLoginIdentifier } from './identifier';
 import { PasswordService } from './password.service';
 import { ClientMeta, IssuedSession, SessionService } from './session.service';
@@ -21,6 +29,13 @@ export interface LoginResult {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
+}
+
+/** Every key a user's failed sign-ins are counted under. */
+export const loginKeyPrefix = (userId: string): string => `login:${userId}|`;
+
+function loginKey(userId: string, ip: string | undefined): string {
+  return `${loginKeyPrefix(userId)}${ip ?? 'unknown'}`;
 }
 
 const userSelect = {
@@ -44,6 +59,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
     private readonly resolver: AccessResolver,
+    private readonly attempts: AttemptTracker,
   ) {}
 
   /**
@@ -66,7 +82,9 @@ export class AuthService {
     }
 
     const now = new Date();
-    const locked = user.lockedUntil !== null && user.lockedUntil > now;
+    const pairKey = loginKey(user.id, meta.ip);
+    const locked =
+      (user.lockedUntil !== null && user.lockedUntil > now) || this.attempts.isLocked(pairKey);
     const passwordOk = await this.passwords.verify(user.passwordHash, password);
 
     if (locked || !user.isActive) {
@@ -77,6 +95,7 @@ export class AuthService {
       throw unauthorized('INVALID_CREDENTIALS', GENERIC_LOGIN_ERROR);
     }
 
+    this.attempts.clear(pairKey);
     await db.user.update({
       where: { id: user.id },
       data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
@@ -124,13 +143,23 @@ export class AuthService {
     if (!user?.isActive) {
       throw new UnauthorizedException();
     }
+    const changeKey = `pwchange:${userId}`;
+    if (this.attempts.isLocked(changeKey)) {
+      throw new ThrottlerException();
+    }
     if (!(await this.passwords.verify(user.passwordHash, currentPassword))) {
+      this.attempts.fail(changeKey, {
+        limit: MAX_FAILED_PASSWORD_CHANGES,
+        windowMs: LOCK_DURATION_MS,
+        lockMs: LOCK_DURATION_MS,
+      });
       throw badRequest(
         'CURRENT_PASSWORD_INCORRECT',
         'Current password is incorrect',
         'currentPassword',
       );
     }
+    this.attempts.clear(changeKey);
     this.passwords.assertAcceptable(newPassword, user, 'newPassword');
 
     await db.user.update({
@@ -148,21 +177,30 @@ export class AuthService {
     });
   }
 
+  /**
+   * Five wrong passwords lock the account for that one address only, so a stranger
+   * cannot keep the real owner out. Many addresses together (50) lock the account.
+   */
   private async recordFailedLogin(userId: string, meta: ClientMeta): Promise<void> {
-    const db = this.prisma.client;
-    const updated = await db.user.update({
-      where: { id: userId },
-      data: { failedLoginCount: { increment: 1 } },
-      select: { failedLoginCount: true },
+    const window = { windowMs: LOCK_DURATION_MS, lockMs: LOCK_DURATION_MS };
+    const addressLocked = this.attempts.fail(loginKey(userId, meta.ip), {
+      limit: MAX_FAILED_LOGINS,
+      ...window,
     });
-    if (updated.failedLoginCount >= MAX_FAILED_LOGINS) {
-      await db.user.update({
+    const accountLocked = this.attempts.fail(`account:${userId}`, {
+      limit: MAX_FAILED_LOGINS_ACCOUNT,
+      ...window,
+    });
+    if (accountLocked) {
+      await this.prisma.client.user.update({
         where: { id: userId },
-        data: { failedLoginCount: 0, lockedUntil: new Date(Date.now() + LOCK_DURATION_MS) },
+        data: { lockedUntil: new Date(Date.now() + LOCK_DURATION_MS) },
       });
+    }
+    if (addressLocked || accountLocked) {
       await this.audit.record({
         actorUserId: userId,
-        action: 'auth.account_locked',
+        action: accountLocked ? 'auth.account_locked' : 'auth.login_address_locked',
         entityType: 'user',
         entityId: userId,
         ip: meta.ip ?? null,

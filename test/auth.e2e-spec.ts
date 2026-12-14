@@ -113,29 +113,38 @@ describe.skipIf(!hasDatabase)('auth', () => {
         .expect(400);
     });
 
-    it('locks the account after five wrong passwords, with the same answer, then unlocks', async () => {
+    it('locks that address out of the account after five wrong passwords, with the same answer', async () => {
       const user = await data.createUser();
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const failed = await login(t.server, user.email ?? '', 'wrong-password-123');
         expect(failed.status).toBe(401);
       }
 
+      // The account itself is not locked (a stranger must not lock the owner out).
       const stored = await t.prisma.client.user.findUniqueOrThrow({
         where: { id: user.id },
         select: { lockedUntil: true },
       });
-      expect(stored.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+      expect(stored.lockedUntil).toBeNull();
 
-      // Even the right password is refused while locked, and nothing tells the caller why.
+      // Even the right password is refused from this address, and nothing tells the caller why.
       const locked = await login(t.server, user.email ?? '', user.password);
       expect(locked.status).toBe(401);
       expect(locked.body).toMatchObject({ message: 'Invalid credentials' });
 
       const audit = await t.prisma.client.auditLog.count({
-        where: { actorUserId: user.id, action: 'auth.account_locked' },
+        where: { actorUserId: user.id, action: 'auth.login_address_locked' },
       });
       expect(audit).toBe(1);
+    });
 
+    it('refuses a sign-in while the account lock (many addresses together) is on, then unlocks', async () => {
+      const user = await data.createUser();
+      await t.prisma.client.user.update({
+        where: { id: user.id },
+        data: { lockedUntil: new Date(Date.now() + 60_000) },
+      });
+      expect((await login(t.server, user.email ?? '', user.password)).status).toBe(401);
       await t.prisma.client.user.update({
         where: { id: user.id },
         data: { lockedUntil: new Date(Date.now() - 1000) },
@@ -396,6 +405,22 @@ describe.skipIf(!hasDatabase)('auth', () => {
       await change(user.password, 'short').expect(400);
       await change(user.password, user.email ?? '').expect(400);
       await change(user.password, 'x'.repeat(129)).expect(400);
+    });
+
+    it('blocks change-password with 429 after five wrong current passwords, even for the right one', async () => {
+      const user = await data.createUser();
+      const session = await login(t.server, user.email ?? '', user.password);
+      const change = (currentPassword: string) =>
+        send(t.server, 'post', '/auth/change-password', session.cookies, {
+          currentPassword,
+          newPassword: `${TEST_PASSWORD}-new`,
+        });
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await change('wrong-current-password').expect(400);
+      }
+      const blocked = await change(user.password).expect(429);
+      expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
     });
   });
 });

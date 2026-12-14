@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { EnvironmentVariables } from '../config/env.validation';
 import { PermissionsModule } from '../permissions/permissions.module';
+import { AttemptTracker } from './attempt-tracker';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthSettings } from './auth.settings';
@@ -41,9 +42,11 @@ const SECOND_MS = 1000;
     SessionService,
     RevocationList,
     OriginChecker,
+    AttemptTracker,
   ],
   exports: [
     AuthSettings,
+    AttemptTracker,
     PasswordService,
     TokenService,
     SessionService,

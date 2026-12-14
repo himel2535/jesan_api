@@ -9,8 +9,9 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
+import { UserThrottlerGuard } from '../access/user-throttler.guard';
 import { Public } from '../common/public.decorator';
 import type { AppRequest, AuthContext } from '../common/request-context';
 import { CurrentAuth } from '../permissions/current.decorators';
@@ -104,7 +105,10 @@ export class AuthController {
     return this.auth.me(auth.userId);
   }
 
+  /** 10 attempts a minute per user; five wrong current passwords also block it for 15 minutes. */
   @Post('change-password')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(204)
   async changePassword(
     @CurrentAuth() auth: AuthContext,
