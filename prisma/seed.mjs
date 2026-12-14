@@ -31,6 +31,18 @@ const businesses = [
       principalSupplier: { nameEn: 'Akij Cement', nameBn: 'আকিজ সিমেন্ট' },
     },
   },
+  {
+    slug: 'bsrm-rod',
+    nameEn: 'BSRM Rod',
+    nameBn: 'বিএসআরএম রড',
+    type: 'dealership',
+    config: {
+      units: [{ key: 'ton', nameEn: 'Ton', nameBn: 'টন', decimals: 3 }],
+      defaultUnit: 'ton',
+      codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
+      principalSupplier: { nameEn: 'BSRM', nameBn: 'বিএসআরএম' },
+    },
+  },
 ];
 
 const client = await connect('Seed');

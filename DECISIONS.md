@@ -847,3 +847,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **change-password:** মিনিটে ১০ অনুরোধ (ইউজার ধরে) আর ১৫ মিনিটে ৫ বার ভুল current password-এ 429 `RATE_LIMITED`। নতুন ত্রুটি code নেই।
 - **production সতর্কতা:** host-এ `NODE_ENV=production` না থাকলে বা production-এ `TRUST_PROXY=0` হলে স্টার্টআপ লগে সতর্কতা। চালু সাইট যেন না থামে তাই চালু হতে অস্বীকার নয়।
 - **এক instance:** `RevocationList`, `AccessResolver` cache ও `AttemptTracker` প্রসেসের মেমোরিতে; একাধিক instance চালানোর আগে এগুলো DB/Redis-এ নিতে হবে।
+
+## নতুন ব্যবসা: BSRM Rod (২০২৬-১২-১৪)
+
+- **কোনো কোড বদলায়নি:** `docs/adding-a-business.md`-এর ১ নম্বর অংশ অনুযায়ী একই `type: 'dealership'`-এর নতুন ব্যবসা শুধু `prisma/seed.mjs`-এ একটা নতুন entry (`businesses` array)। `slug: 'bsrm-rod'`, একক `ton`, `principalSupplier: 'BSRM'`। bag-এর মতো কোনো হার্ডকোড নাম বাকি কোথাও নেই।
+- **`decimals: 3`:** মালিকের সিদ্ধান্ত — রডের টন ভগ্নাংশে (যেমন ২.৫০০) মাপা হবে, বস্তার মতো পূর্ণসংখ্যা নয়।
+- **Production-এ প্রয়োগ:** এই সারিটা `main`-এ merge হলেই production-এ তৈরি হবে না — মালিককে production `DATABASE_URL` দিয়ে `npm run db:seed` একবার চালাতে হবে (idempotent, আগের akij-cement সারিতে হাত দেয় না)। এরপর একজন ইউজারকে BSRM Rod ব্যবসায় রোল দিলে তিনি লগইন করে দেখতে পারবেন।
