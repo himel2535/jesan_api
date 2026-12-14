@@ -32,15 +32,32 @@ const businesses = [
     },
   },
   {
-    slug: 'bsrm-rod',
-    nameEn: 'BSRM Rod',
-    nameBn: 'বিএসআরএম রড',
+    slug: 'zisan-enterprise',
+    nameEn: 'Zisan Enterprise',
+    nameBn: 'জিসান এন্টারপ্রাইজ',
     type: 'dealership',
     config: {
       units: [{ key: 'ton', nameEn: 'Ton', nameBn: 'টন', decimals: 3 }],
       defaultUnit: 'ton',
       codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
-      principalSupplier: { nameEn: 'BSRM', nameBn: 'বিএসআরএম' },
+      principalSupplier: { nameEn: 'BSRM Steels Ltd', nameBn: 'বিএসআরএম স্টিলস লিমিটেড' },
+    },
+  },
+  {
+    slug: 'pr-trade-distribution',
+    nameEn: 'PR Trade & Distribution',
+    nameBn: 'পিআর ট্রেড অ্যান্ড ডিস্ট্রিবিউশন',
+    type: 'dealership',
+    config: {
+      units: [{ key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 }],
+      defaultUnit: 'bag',
+      codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
+      // Unique Cement Industries Ltd-এর "Dhalai Special Cement" লাইন ডিলার করে এই ব্যবসা;
+      // পণ্যের নাম/গ্রেড config-এ নয়, ব্যবসার নিজের পণ্য ডেটায় পরে যোগ হবে।
+      principalSupplier: {
+        nameEn: 'Unique Cement Industries Ltd',
+        nameBn: 'ইউনিক সিমেন্ট ইন্ডাস্ট্রিজ লিমিটেড',
+      },
     },
   },
 ];
