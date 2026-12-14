@@ -840,3 +840,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **ব্যর্থতা:** একটা অংশে ত্রুটি হলে পুরোটাই ব্যর্থ; frontend তখন আলাদা endpoint-এ ফেরে।
 - **Dashboard overview দুই ভাগে (`part=core|finance`) ও window-নিরপেক্ষ পাঠ একবার (২০২৬-১২-১৩):** ১ লাখ-delivery seed-এ মাপলাম: `overview` ≈ ১০৯ query, ডাটাবেসের নিজের কাজ কম (লোকালে ১১৩ms); আসল ধীরতা ≈ ১০৯ query ÷ ১০ connection × Neon-এর প্রতি-query round trip, আর pool ভরে থাকায় `pending-count`-ও আটকায়। তাই query কমানো (→ ৮৯) এবং ভারী `finance` (৫৬ query) আলাদা অনুরোধে, যাতে হালকা সংখ্যা (৩৩ query) আগে আসে। টাকার সূত্র অপরিবর্তিত; দুই ভাগ জোড়া = পুরো (টেস্টে)। Cache বাদ: টাকার সংখ্যা পুরনো দেখানোর ঝুঁকি।
 - **Handover ফ্রেশ (২০২৬-১২-১৩):** মালিকের নির্দেশে `db:reset:business` এখন ইউজার, রোল-অনুমতি ও `businesses` বাদে সব মোছে: `product_categories`, `expense_categories`, সব সরবরাহকারী (প্রিন্সিপালসহ), সব `document_counters` ও `audit_logs`-ও। আগের (১২-১২) "ক্যাটাগরি ও প্রিন্সিপাল সরবরাহকারী রাখা" সিদ্ধান্ত বদল: handover-এ নমুনা ক্যাটাগরি থাকা চলবে না; `db:seed` প্রিন্সিপাল সরবরাহকারী ও ডিফল্ট খরচের ধরন আবার বসায়। schema বদল নেই।
+
+## নিরাপত্তা শক্ত করা (২০২৬-১২-১৪, অডিটের পর)
+
+- **লগইন লক (মালিকের অনুমোদনে):** ৫ বার ভুলে অ্যাকাউন্ট নয়, শুধু "অ্যাকাউন্ট + IP" জোড়া ১৫ মিনিট লক (`AttemptTracker`, মেমোরিতে); সব IP মিলিয়ে ৫০ বার ভুলে অ্যাকাউন্ট লক (DB `lockedUntil`)। কারণ: অচেনা কেউ মালিকের email জেনে তাঁকে বারবার আটকাতে পারত। মেমোরির গণনা এক instance ধরে (restart-এ শূন্য)। রিসেট-পাসওয়ার্ডে সব গণনা মুছে যায়।
+- **change-password:** মিনিটে ১০ অনুরোধ (ইউজার ধরে) আর ১৫ মিনিটে ৫ বার ভুল current password-এ 429 `RATE_LIMITED`। নতুন ত্রুটি code নেই।
+- **production সতর্কতা:** host-এ `NODE_ENV=production` না থাকলে বা production-এ `TRUST_PROXY=0` হলে স্টার্টআপ লগে সতর্কতা। চালু সাইট যেন না থামে তাই চালু হতে অস্বীকার নয়।
+- **এক instance:** `RevocationList`, `AccessResolver` cache ও `AttemptTracker` প্রসেসের মেমোরিতে; একাধিক instance চালানোর আগে এগুলো DB/Redis-এ নিতে হবে।
