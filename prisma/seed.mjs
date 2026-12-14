@@ -28,7 +28,10 @@ const businesses = [
       units: [{ key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 }],
       defaultUnit: 'bag',
       codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
-      principalSupplier: { nameEn: 'Akij Cement', nameBn: 'আকিজ সিমেন্ট' },
+      principalSupplier: {
+        nameEn: 'Akij Cement Company Ltd.',
+        nameBn: 'আকিজ সিমেন্ট কোম্পানি লিমিটেড',
+      },
     },
   },
   {
