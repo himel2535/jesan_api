@@ -88,7 +88,13 @@ describe.skipIf(!hasDatabase)('reset-business-data script', () => {
     await run('node', ['prisma/seed.mjs'], {
       env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
     });
-    expect(await count('SELECT count(*) n FROM suppliers WHERE is_principal')).toBe(1);
+    // One principal supplier per dealership business the seed declares (not a
+    // fixed number: seed.mjs may list more than one business).
+    const businessCount = await count(
+      `SELECT count(*) n FROM businesses WHERE config ? 'principalSupplier'`,
+    );
+    expect(businessCount).toBeGreaterThan(0);
+    expect(await count('SELECT count(*) n FROM suppliers WHERE is_principal')).toBe(businessCount);
     expect(await count('SELECT count(*) n FROM expense_categories')).toBeGreaterThan(0);
     expect(await count('SELECT count(*) n FROM products')).toBe(0);
   });
