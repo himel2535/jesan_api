@@ -41,6 +41,9 @@ const businesses = [
       defaultUnit: 'ton',
       codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
       principalSupplier: { nameEn: 'BSRM Steels Ltd', nameBn: 'বিএসআরএম স্টিলস লিমিটেড' },
+      // Enterprise Dashboard-এর কার্ডে উপরের শিরোনাম; না থাকলে ডিফল্ট "Jesan Enterprise" দেখায়
+      // (frontend-এর messages/*.json-এ)। এই ব্যবসা আলাদা trading entity-র, তাই নিজের নাম।
+      cardHeading: { nameEn: 'Zisan Enterprise', nameBn: 'জিসান এন্টারপ্রাইজ' },
     },
   },
   {
@@ -53,11 +56,13 @@ const businesses = [
       defaultUnit: 'bag',
       codePrefixes: { product: 'P', customer: 'C', supplier: 'S' },
       // Unique Cement Industries Ltd-এর "Dhalai Special Cement" লাইন ডিলার করে এই ব্যবসা;
-      // পণ্যের নাম/গ্রেড config-এ নয়, ব্যবসার নিজের পণ্য ডেটায় পরে যোগ হবে।
+      // পণ্যের নাম/গ্রেড config-এ নয়, ব্যবসার নিজের পণ্য ডেটায় পরে যোগ হবে। bracket-এর নোটটা
+      // principalSupplier-এর নামের অংশ হিসেবেই রাখা হলো, কারণ কার্ডে এর জন্য আলাদা জায়গা নেই।
       principalSupplier: {
-        nameEn: 'Unique Cement Industries Ltd',
-        nameBn: 'ইউনিক সিমেন্ট ইন্ডাস্ট্রিজ লিমিটেড',
+        nameEn: 'Unique Cement Industries Ltd (Dhalai Special Cement)',
+        nameBn: 'ইউনিক সিমেন্ট ইন্ডাস্ট্রিজ লিমিটেড (ঢালাই স্পেশাল সিমেন্ট)',
       },
+      cardHeading: { nameEn: 'PR Trade & Distribution', nameBn: 'পিআর ট্রেড অ্যান্ড ডিস্ট্রিবিউশন' },
     },
   },
 ];

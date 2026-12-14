@@ -220,6 +220,41 @@ describe.skipIf(!hasDatabase)('auth', () => {
       expect(body.businesses[0]?.permissions).toContain('sale.create');
       expect(JSON.stringify(response.body)).not.toContain('passwordHash');
     });
+
+    it('includes principalSupplier and cardHeading from config, null when the business names none', async () => {
+      const user = await data.createUser();
+      const withBoth = await data.createBusiness('both', {
+        units: [{ key: 'ton', nameEn: 'Ton', nameBn: 'টন', decimals: 3 }],
+        defaultUnit: 'ton',
+        principalSupplier: { nameEn: 'BSRM Steels Ltd', nameBn: 'বিএসআরএম স্টিলস লিমিটেড' },
+        cardHeading: { nameEn: 'Zisan Enterprise', nameBn: 'জিসান এন্টারপ্রাইজ' },
+      });
+      const withNeither = await data.createBusiness('neither', {
+        units: [{ key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 }],
+        defaultUnit: 'bag',
+      });
+      await data.giveAccess(user.id, withBoth.id, 'salesman');
+      await data.giveAccess(user.id, withNeither.id, 'salesman');
+      const session = await login(t.server, user.email ?? '', user.password);
+
+      const response = await get(t.server, '/auth/me', session.cookies).expect(200);
+      const body = response.body as {
+        businesses: {
+          slug: string;
+          principalSupplier: { nameEn: string; nameBn: string } | null;
+          cardHeading: { nameEn: string; nameBn: string } | null;
+        }[];
+      };
+      const both = body.businesses.find((entry) => entry.slug === withBoth.slug);
+      const neither = body.businesses.find((entry) => entry.slug === withNeither.slug);
+      expect(both?.principalSupplier).toEqual({
+        nameEn: 'BSRM Steels Ltd',
+        nameBn: 'বিএসআরএম স্টিলস লিমিটেড',
+      });
+      expect(both?.cardHeading).toEqual({ nameEn: 'Zisan Enterprise', nameBn: 'জিসান এন্টারপ্রাইজ' });
+      expect(neither?.principalSupplier).toBeNull();
+      expect(neither?.cardHeading).toBeNull();
+    });
   });
 
   describe('refresh token rotation', () => {

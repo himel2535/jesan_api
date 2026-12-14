@@ -333,6 +333,8 @@ Response: **204**, body নেই।
 - `businesses` সাজানো থাকে dashboard-এর ক্রমে (`sortOrder`, তারপর নাম)। শুধু সক্রিয় ব্যবসা থাকে।
 - `permissions` বর্ণানুক্রমে সাজানো অনুমতির key-র তালিকা।
 - `isPlatformOwner: true` হলে ইউজার সব ব্যবসায় ঢুকতে পারেন এবং সব অনুমতি পান (owner-only সহ); তার `role` দেখায় `owner`।
+- `principalSupplier`: এই ব্যবসা যে manufacturer/সরবরাহকারীর পণ্য ডিলার করে, তার নাম (ব্যবসার Settings/`config`-এ ঠিক করা); না থাকলে `null`। Enterprise Dashboard-এর কার্ডে, আর কেনার ফর্মে ডিফল্ট সরবরাহকারী হিসেবে দেখানো হয়।
+- `cardHeading`: Enterprise Dashboard-এর কার্ডের উপরের শিরোনাম এই ব্যবসার জন্য আলাদা হলে (ভিন্ন trading entity-র ব্যবসা); না থাকলে `null`, আর frontend নিজের ডিফল্ট লেখা ("Jesan Enterprise") দেখায়।
 
 **উদাহরণ ১: platform owner**
 
@@ -353,6 +355,8 @@ Response: **204**, body নেই।
       "nameEn": "Akij Cement Company Ltd.",
       "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
+      "principalSupplier": { "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+      "cardHeading": null,
       "role": {
         "id": "01a1e5eb-5ea6-7ded-b2b8-34910b19362a",
         "key": "owner",
@@ -436,6 +440,8 @@ Response: **204**, body নেই।
       "nameEn": "Akij Cement Company Ltd.",
       "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
       "type": "dealership",
+      "principalSupplier": { "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+      "cardHeading": null,
       "role": {
         "id": "01a1e5eb-5ea8-7ae4-aa8c-ede97af2b5e4",
         "key": "manager",
