@@ -7,6 +7,14 @@ const CACHE_TTL_MS = 60_000;
 const CACHE_MAX_ENTRIES = 5000;
 
 const roleSelect = { id: true, key: true, nameEn: true, nameBn: true } as const;
+const businessSelect = {
+  id: true,
+  slug: true,
+  nameEn: true,
+  nameBn: true,
+  type: true,
+  config: true,
+} as const;
 
 export interface UserBusinessSummary {
   id: string;
@@ -14,8 +22,50 @@ export interface UserBusinessSummary {
   nameEn: string;
   nameBn: string;
   type: string;
+  /**
+   * The manufacturer/principal this business line distributes for, when its
+   * config declares one (currently a dealership idea; read generically here,
+   * without importing the module, so core stays module-free). null when the
+   * business names none.
+   */
+  principalSupplier: { nameEn: string; nameBn: string } | null;
+  /**
+   * Overrides the Enterprise Dashboard card's generic heading for this one
+   * business, when its config names one (`config.cardHeading`). null means
+   * the frontend's own default text ("Jesan Enterprise") applies — so a
+   * business that never sets this needs no data change at all.
+   */
+  cardHeading: { nameEn: string; nameBn: string } | null;
   role: AccessRole;
   permissions: string[];
+}
+
+/** Reads a `{ nameEn, nameBn }` pair out of one key of `config`, generically (core stays module-free). */
+function namePairOf(config: unknown, key: string): { nameEn: string; nameBn: string } | null {
+  if (typeof config !== 'object' || config === null) return null;
+  const principal = (config as Record<string, unknown>)[key];
+  if (typeof principal !== 'object' || principal === null) return null;
+  const nameEn = (principal as Record<string, unknown>)['nameEn'];
+  if (typeof nameEn !== 'string' || nameEn.trim() === '') return null;
+  const nameBnRaw = (principal as Record<string, unknown>)['nameBn'];
+  const nameBn =
+    typeof nameBnRaw === 'string' && nameBnRaw.trim() !== '' ? nameBnRaw.trim() : nameEn.trim();
+  return { nameEn: nameEn.trim(), nameBn };
+}
+
+/** Drops the raw `config` from a selected business row, keeping only the public summary fields. */
+function summaryOf<T extends { config: unknown }>(
+  business: T,
+): Omit<T, 'config'> & {
+  principalSupplier: { nameEn: string; nameBn: string } | null;
+  cardHeading: { nameEn: string; nameBn: string } | null;
+} {
+  const { config, ...rest } = business;
+  return {
+    ...rest,
+    principalSupplier: namePairOf(config, 'principalSupplier'),
+    cardHeading: namePairOf(config, 'cardHeading'),
+  };
 }
 
 export interface UserOverview {
@@ -134,14 +184,14 @@ export class AccessResolver {
         db.business.findMany({
           where: { isActive: true },
           orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
-          select: { id: true, slug: true, nameEn: true, nameBn: true, type: true },
+          select: businessSelect,
         }),
         db.role.findUniqueOrThrow({ where: { key: OWNER_ROLE_KEY }, select: roleSelect }),
       ]);
       return {
         user,
         businesses: businesses.map((business) => ({
-          ...business,
+          ...summaryOf(business),
           role: ownerRole,
           permissions: this.registry
             .applicableTo(business.type)
@@ -155,7 +205,7 @@ export class AccessResolver {
       where: { userId, business: { isActive: true } },
       orderBy: [{ business: { sortOrder: 'asc' } }, { business: { nameEn: 'asc' } }],
       select: {
-        business: { select: { id: true, slug: true, nameEn: true, nameBn: true, type: true } },
+        business: { select: businessSelect },
         role: { select: roleSelect },
       },
     });
@@ -177,7 +227,7 @@ export class AccessResolver {
     return {
       user,
       businesses: memberships.map(({ business, role }) => ({
-        ...business,
+        ...summaryOf(business),
         role,
         permissions: [
           ...(role.key === OWNER_ROLE_KEY
