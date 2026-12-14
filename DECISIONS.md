@@ -853,3 +853,11 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **কোনো কোড বদলায়নি:** `docs/adding-a-business.md`-এর ১ নম্বর অংশ অনুযায়ী একই `type: 'dealership'`-এর নতুন ব্যবসা শুধু `prisma/seed.mjs`-এ একটা নতুন entry (`businesses` array)। `slug: 'bsrm-rod'`, একক `ton`, `principalSupplier: 'BSRM'`। bag-এর মতো কোনো হার্ডকোড নাম বাকি কোথাও নেই।
 - **`decimals: 3`:** মালিকের সিদ্ধান্ত — রডের টন ভগ্নাংশে (যেমন ২.৫০০) মাপা হবে, বস্তার মতো পূর্ণসংখ্যা নয়।
 - **Production-এ প্রয়োগ:** এই সারিটা `main`-এ merge হলেই production-এ তৈরি হবে না — মালিককে production `DATABASE_URL` দিয়ে `npm run db:seed` একবার চালাতে হবে (idempotent, আগের akij-cement সারিতে হাত দেয় না)। এরপর একজন ইউজারকে BSRM Rod ব্যবসায় রোল দিলে তিনি লগইন করে দেখতে পারবেন।
+
+## নামকরণ ঠিক করা: Zisan Enterprise ও PR Trade & Distribution (২০২৬-১২-১৪, আগেরটার সংশোধন)
+
+- Production-এ এখনো `db:seed` চালানো হয়নি (মালিক নিশ্চিত করেছেন), তাই উপরের `bsrm-rod` entry-টা slug-সহ নিরাপদে বদলে ফেলা হলো, পুরনো কোনো সারি রেখে যায়নি।
+- `slug: 'bsrm-rod'` → `slug: 'zisan-enterprise'`, নাম **Zisan Enterprise**, principal supplier **BSRM Steels Ltd** (আগে শুধু "BSRM")। একক (`ton`, `decimals: 3`) অপরিবর্তিত।
+- নতুন আরেকটা dealership: **PR Trade & Distribution** (`slug: 'pr-trade-distribution'`), একক `bag` (Akij-এর মতো পূর্ণসংখ্যা), principal supplier **Unique Cement Industries Ltd**। এই ব্যবসা Unique Cement-এর "Dhalai Special Cement" লাইন ডিলার করে — এই পণ্যের নাম/গ্রেড কোনো config-এ বসানো হয়নি, ব্যবসা চালু হওয়ার পর মালিক নিজে পণ্য হিসেবে যোগ করবেন (কোনো পণ্যের নাম কোডে হার্ডকোড নয়, docs/adding-a-business.md-এর নিয়ম অনুযায়ী)।
+- প্ল্যাটফর্মের নিজের শিরোনাম (`dashboard.cardHeading`/`dashboard.title`: "Jesan Enterprise"/"Jesan Group", frontend-এর `messages/en.json`/`messages/bn.json`) ইচ্ছাকৃতভাবে অপরিবর্তিত রাখা হলো — মালিক নিশ্চিত করেছেন এটা কোনো ব্যবসার নাম না, শুধু ব্যবসার নাম/সাপ্লায়ার বদলাতে বলেছেন।
+- বাংলা নাম (`nameBn`) আমার করা transliteration; বানান পছন্দ না হলে পরে বদলে দেওয়া যাবে।
