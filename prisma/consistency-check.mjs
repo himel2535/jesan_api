@@ -17,6 +17,9 @@
 // - the cash book (derived, no table of its own): the total net of active
 //   collections minus active expenses minus active cash purchases equals the
 //   same total added up day by day, for every business.
+// - each supplier: current_balance = opening + purchased - paid, the ledger
+//   sums to purchased - paid, purchased = active purchases' totals, paid =
+//   active purchases' paid_amount plus active supplier payments.
 // Prints any mismatch (ids and numbers only) and exits 1 if one is found.
 // Changes nothing.
 import { connect } from './seed-helpers.mjs';
@@ -71,6 +74,23 @@ try {
         OR coalesce(d.total, 0) <> c.delivered_amount
         OR coalesce(k.total, 0) <> c.collected_amount
         OR coalesce(o.total, 0) <> c.pending_delivery_quantity`);
+  const suppliers = await client.query(`
+    SELECT s.business_id, s.id, s.code,
+           s.current_balance::text AS balance, s.opening_balance::text AS opening,
+           s.purchased_amount::text AS purchased, s.paid_amount::text AS paid,
+           coalesce(l.total, 0)::text AS ledger, coalesce(p.total, 0)::text AS purchases,
+           coalesce(p.paid, 0)::text AS purchases_paid, coalesce(k.total, 0)::text AS payments
+      FROM suppliers s
+      LEFT JOIN LATERAL (SELECT sum(amount) AS total FROM supplier_ledger_entries
+                          WHERE business_id = s.business_id AND supplier_id = s.id) l ON true
+      LEFT JOIN LATERAL (SELECT sum(total_amount) AS total, sum(paid_amount) AS paid FROM purchases
+                          WHERE business_id = s.business_id AND supplier_id = s.id AND status = 'active') p ON true
+      LEFT JOIN LATERAL (SELECT sum(amount) AS total FROM supplier_payments
+                          WHERE business_id = s.business_id AND supplier_id = s.id AND status = 'active') k ON true
+     WHERE s.current_balance <> s.opening_balance + s.purchased_amount - s.paid_amount
+        OR coalesce(l.total, 0) <> s.purchased_amount - s.paid_amount
+        OR coalesce(p.total, 0) <> s.purchased_amount
+        OR coalesce(p.paid, 0) + coalesce(k.total, 0) <> s.paid_amount`);
   const orders = await client.query(`
     SELECT o.business_id, o.id, o.code, o.delivered_quantity::text AS delivered,
            coalesce(x.total, 0)::text AS lines
@@ -83,8 +103,9 @@ try {
 
   // Cash book and Accounts: both read the business ledger, so what has to agree here is the
   // ledger against the documents it mirrors. Every active collection, commission receipt,
-  // expense and purchase must appear in the ledger at its own amount; manual entries and
-  // supplier payments live only in the ledger and are carried across both sides unchanged.
+  // expense, purchase (only its paid_amount: the rest is the supplier's due, not cash) and
+  // supplier payment must appear in the ledger at its own amount; manual entries live only
+  // in the ledger and are carried across both sides unchanged.
   // A mismatch means `npm run ledger:backfill` has not been run since a document was edited.
   // (Until 2026-12-09 this check compared the cash book's own net against the same figure
   // added up day by day — two views of one incomplete source, so it could never fail, and it
@@ -103,11 +124,13 @@ try {
         UNION ALL
         SELECT business_id, -amount FROM expenses WHERE status = 'active'
         UNION ALL
-        SELECT business_id, -total_amount FROM purchases WHERE status = 'active'
+        SELECT business_id, -paid_amount FROM purchases WHERE status = 'active'
+        UNION ALL
+        SELECT business_id, -amount FROM supplier_payments WHERE status = 'active'
         UNION ALL
         SELECT business_id, CASE WHEN direction = 'in' THEN amount ELSE -amount END
           FROM business_ledger_entries
-         WHERE status = 'active' AND type IN ('manual', 'supplier_payment')
+         WHERE status = 'active' AND type = 'manual'
       ) x GROUP BY business_id)
     SELECT coalesce(l.business_id, d.business_id) AS business_id,
            coalesce(l.net, 0)::text AS ledger_net,
@@ -179,6 +202,13 @@ try {
         `pending ${row.pending} (orders ${row.orders})`,
     );
   }
+  for (const row of suppliers.rows) {
+    console.error(
+      `supplier mismatch: business ${row.business_id} supplier ${row.code} (${row.id}): ` +
+        `balance ${row.balance}, opening ${row.opening}, purchased ${row.purchased} (purchases ${row.purchases}), ` +
+        `paid ${row.paid} (purchases paid ${row.purchases_paid}, payments ${row.payments}), ledger ${row.ledger}`,
+    );
+  }
   for (const row of orders.rows) {
     console.error(
       `order mismatch: business ${row.business_id} order ${row.code} (${row.id}): ` +
@@ -240,6 +270,7 @@ try {
     stock.rows.length ||
     counters.rows.length ||
     customers.rows.length ||
+    suppliers.rows.length ||
     orders.rows.length ||
     cashBook.rows.length ||
     costPools.rows.length ||

@@ -65,6 +65,21 @@ export class CreatePurchaseDto {
   @MaxLength(64)
   supplierReference?: string;
 
+  /**
+   * How much is paid now, 0 to the purchase total; the rest becomes the
+   * supplier's due. Defaults to the full total (a cash purchase, as before).
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `paidAmount ${MONEY_MESSAGE}` })
+  paidAmount?: string;
+
+  /** The channel paidAmount moved through. Meaningless (and ignored) when paidAmount is "0". */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  paymentMethod?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_PURCHASE_LINES)
@@ -153,6 +168,17 @@ export class UpdatePurchaseDto {
   @MaxLength(64)
   supplierReference?: string;
 
+  /** 0 to the (possibly also corrected) total; the rest is the supplier's due. */
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `paidAmount ${MONEY_MESSAGE}` })
+  paidAmount?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  paymentMethod?: string;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_PURCHASE_LINES)
@@ -173,4 +199,131 @@ export class CounterQueryDto {
   @IsInt()
   @Min(2000)
   year!: number;
+}
+
+// --- Supplier payments ---------------------------------------------------------
+
+export class CreateSupplierPaymentDto {
+  @IsUUID()
+  supplierId!: string;
+
+  /** Optional: the purchase this happens to settle. Not an allocation. */
+  @IsOptional()
+  @IsUUID()
+  purchaseId?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `paymentDate ${DATE_MESSAGE}` })
+  paymentDate?: string;
+
+  @IsString()
+  @MaxLength(16)
+  method!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(64)
+  reference?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class SupplierPaymentListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  purchaseId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  method?: string;
+
+  @IsOptional()
+  @IsIn(['active', 'void'])
+  status?: 'active' | 'void';
+}
+
+export class UpdateSupplierPaymentDto {
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `paymentDate ${DATE_MESSAGE}` })
+  paymentDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  method?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(64)
+  reference?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class VoidSupplierPaymentDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class SupplierLedgerQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
 }

@@ -25,6 +25,15 @@ interface CustomerBody {
   creditLimit?: string | null;
   isActive: boolean;
 }
+interface SupplierBody {
+  id: string;
+  code: string;
+  nameEn: string;
+  openingBalance?: string;
+  currentBalance?: string;
+  creditLimit?: string | null;
+  isActive: boolean;
+}
 interface PageBody<T> {
   items: T[];
   page: number;
@@ -426,7 +435,15 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
   });
 
   describe('suppliers', () => {
-    it('lists the principal supplier first, read-only', async () => {
+    function createSupplier(name: string, overrides: object = {}, as_ = 'manager') {
+      return send(t.server, 'post', path('suppliers'), who(as_), {
+        nameEn: name,
+        nameBn: `${name} বাংলা`,
+        ...overrides,
+      });
+    }
+
+    it('lists the principal supplier first', async () => {
       await t.prisma.forBusiness(shop.id).supplier.create({
         data: {
           businessId: shop.id,
@@ -435,6 +452,12 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
           nameBn: 'প্রধান কোম্পানি',
           isPrincipal: true,
         },
+      });
+      // Inserted directly, bypassing the code counter: keep later generated codes from colliding.
+      await t.prisma.client.documentCounter.upsert({
+        where: { businessId_docType_period: { businessId: shop.id, docType: 'supplier', period: 0 } },
+        create: { businessId: shop.id, docType: 'supplier', period: 0, lastValue: 1 },
+        update: { lastValue: 1 },
       });
       const list = await get(t.server, path('suppliers'), who('manager')).expect(200);
       const items = (list.body as PageBody<{ nameEn: string; isPrincipal: boolean; id: string }>)
@@ -456,6 +479,99 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
           },
         }),
       ).rejects.toThrow();
+    });
+
+    it('lets a manager create a supplier with a generated code', async () => {
+      const response = await createSupplier('Akij Cement').expect(201);
+      const body = response.body as SupplierBody;
+      expect(body.code).toMatch(/^S-\d{3}$/);
+      await createSupplier('No Permission', {}, 'salesman').expect(403);
+    });
+
+    it('stores credit limit and opening balance (both informational), visible only with supplier.due.view', async () => {
+      const created = (
+        await createSupplier('BSRM Steel', {
+          creditLimit: '500000',
+          openingBalance: '20000',
+        }).expect(201)
+      ).body as SupplierBody;
+      expect(created.creditLimit).toBe('500000.00');
+      expect(created.openingBalance).toBe('20000.00');
+      expect(created.currentBalance).toBe('20000.00');
+
+      // supplier.view without supplier.due.view: grant it to the salesman just for this check.
+      const matrix = await get(t.server, path('roles/permissions'), who('owner')).expect(200);
+      const salesman =
+        (matrix.body as { roles: { key: string; permissions: string[] }[] }).roles.find(
+          (role) => role.key === 'salesman',
+        )?.permissions ?? [];
+      await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+        permissions: [...salesman, 'supplier.view'],
+      }).expect(200);
+      const asSalesman = await get(
+        t.server,
+        path(`suppliers/${created.id}`),
+        who('salesman'),
+      ).expect(200);
+      for (const field of ['openingBalance', 'currentBalance', 'creditLimit']) {
+        expect(asSalesman.body).not.toHaveProperty(field);
+      }
+      await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+        permissions: salesman,
+      }).expect(200);
+
+      // The manager has both supplier.view and supplier.due.view by default.
+      const asManager = await get(
+        t.server,
+        path(`suppliers/${created.id}`),
+        who('manager'),
+      ).expect(200);
+      expect((asManager.body as SupplierBody).creditLimit).toBe('500000.00');
+    });
+
+    it('keeps balance changes and deactivation for the owner level', async () => {
+      const supplier = (
+        await createSupplier('Unique Cement', { openingBalance: '1000' }).expect(201)
+      ).body as SupplierBody;
+      const patch = (who_: string, body: object) =>
+        send(t.server, 'patch', path(`suppliers/${supplier.id}`), who(who_), body);
+
+      await patch('manager', { phone: '0171234567' }).expect(200);
+      await patch('manager', { openingBalance: '1500', reason: 'typo' }).expect(403);
+      await patch('manager', { isActive: false, reason: 'closed' }).expect(403);
+      await patch('ownerRole', { openingBalance: '1500' }).expect(400);
+
+      const fixed = await patch('ownerRole', {
+        openingBalance: '1500',
+        reason: 'opening balance was mistyped',
+      }).expect(200);
+      expect((fixed.body as SupplierBody).openingBalance).toBe('1500.00');
+      expect((fixed.body as SupplierBody).currentBalance).toBe('1500.00');
+
+      const closed = await patch('owner', { isActive: false, reason: 'no longer supplying' }).expect(
+        200,
+      );
+      expect((closed.body as SupplierBody).isActive).toBe(false);
+    });
+
+    it('finds suppliers by name, Bangla name and code', async () => {
+      const supplier = (
+        await createSupplier('Jamuna Traders', { nameBn: 'যমুনা ট্রেডার্স' }).expect(201)
+      ).body as SupplierBody;
+      const search = async (term: string) =>
+        (
+          (
+            await get(
+              t.server,
+              path(`suppliers?search=${encodeURIComponent(term)}`),
+              who('manager'),
+            ).expect(200)
+          ).body as PageBody<SupplierBody>
+        ).items.map((item) => item.id);
+
+      expect(await search('jamuna')).toContain(supplier.id);
+      expect(await search('যমুনা')).toContain(supplier.id);
+      expect(await search(supplier.code)).toEqual([supplier.id]);
     });
   });
 

@@ -27,6 +27,7 @@ import { StockLedger, quantityString } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { resolveDateRange } from '../business-dates';
+import { SupplierAccounts } from './supplier-accounts';
 import {
   CreatePurchaseDto,
   PurchaseListQueryDto,
@@ -44,6 +45,7 @@ const listSelect = {
   paymentMethod: true,
   totalQuantity: true,
   totalAmount: true,
+  paidAmount: true,
   status: true,
   supplierReference: true,
   createdAt: true,
@@ -98,6 +100,7 @@ function listItem(row: ListRow, itemCount: number) {
     purchaseDate: fromDbDate(row.purchaseDate),
     supplier: row.supplier,
     paymentMethod: row.paymentMethod,
+    paidAmount: moneyString(row.paidAmount),
     itemCount,
     totalQuantity: quantityString(row.totalQuantity),
     totalAmount: moneyString(row.totalAmount),
@@ -155,6 +158,7 @@ export class PurchasesService {
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
     private readonly openingBalances: OpeningBalancesService,
+    private readonly supplierAccounts: SupplierAccounts,
   ) {}
 
   async create(
@@ -246,6 +250,25 @@ export class PurchasesService {
     );
     const totalAmount = lines.reduce((sum, line) => sum.add(line.lineTotal), new Prisma.Decimal(0));
 
+    // Defaults to the full total: a cash purchase, exactly as before this field existed.
+    const paidAmount =
+      dto.paidAmount === undefined ? totalAmount : toDecimal(dto.paidAmount);
+    if (paidAmount.lessThan(0) || paidAmount.greaterThan(totalAmount)) {
+      throw badRequest(
+        'PAID_AMOUNT_TOO_LARGE',
+        'paidAmount cannot be more than the purchase total',
+        'paidAmount',
+      );
+    }
+    const paymentMethod = dto.paymentMethod?.trim() || 'cash';
+    if (paidAmount.greaterThan(0) && !config.supplierPaymentMethods.includes(paymentMethod)) {
+      throw badRequest(
+        'PAYMENT_METHOD_UNKNOWN',
+        'Not one of this business’s methods',
+        'paymentMethod',
+      );
+    }
+
     try {
       const id = await db.$transaction(async (tx) => {
         const number = await this.counters.next(tx, access.businessId, 'purchase');
@@ -255,6 +278,8 @@ export class PurchasesService {
             code: formatCode(config.codePrefixes.purchase, number, PURCHASE_CODE_WIDTH),
             supplierId: supplier.id,
             purchaseDate: toDbDate(purchaseDate),
+            paymentMethod,
+            paidAmount,
             totalQuantity,
             totalAmount,
             note: dto.note || null,
@@ -275,6 +300,8 @@ export class PurchasesService {
             purchaseDate: toDbDate(purchaseDate),
           })),
         });
+        // Supplier before product, the same lock order every path uses.
+        await this.supplierAccounts.lock(tx, access.businessId, supplier.id);
         await this.ledger.apply(
           tx,
           access.businessId,
@@ -322,14 +349,27 @@ export class PurchasesService {
           periodOf(purchaseDate),
           totalQuantity,
         );
+        // Only the paid portion is real cash out now; the rest is the supplier's due,
+        // moved and recorded below.
         await this.businessLedger.append(tx, access.businessId, actor.userId, {
           type: 'purchase',
           direction: 'out',
-          amount: totalAmount,
+          amount: paidAmount,
           method: purchase.paymentMethod,
           referenceType: 'purchase',
           referenceId: purchase.id,
           entryDate: purchaseDate,
+        });
+        await this.supplierAccounts.move(tx, access.businessId, actor.userId, supplier.id, {
+          purchased: totalAmount,
+          paid: paidAmount,
+          ledger: {
+            kind: 'purchase',
+            entryDate: purchaseDate,
+            sourceType: 'purchase',
+            sourceId: purchase.id,
+            reason: null,
+          },
         });
         await this.audit.record(
           {
@@ -344,6 +384,8 @@ export class PurchasesService {
               supplierId: supplier.id,
               totalQuantity: quantityString(totalQuantity),
               totalAmount: moneyString(totalAmount),
+              paidAmount: moneyString(paidAmount),
+              paymentMethod,
               lines: lines.length,
             },
             ip: actor.ip ?? null,
@@ -462,6 +504,8 @@ export class PurchasesService {
     if (dto.purchaseDate !== undefined) values['purchaseDate'] = dto.purchaseDate;
     if (dto.note !== undefined) values['note'] = dto.note;
     if (dto.supplierReference !== undefined) values['supplierReference'] = dto.supplierReference;
+    if (dto.paidAmount !== undefined) values['paidAmount'] = dto.paidAmount;
+    if (dto.paymentMethod !== undefined) values['paymentMethod'] = dto.paymentMethod;
     for (const item of dto.items ?? []) {
       if (item.quantity !== undefined) values[`items.${item.id}.quantity`] = item.quantity;
       if (item.unitPrice !== undefined) values[`items.${item.id}.unitPrice`] = item.unitPrice;

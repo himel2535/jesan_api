@@ -37,10 +37,12 @@ describe('parseDealershipConfig', () => {
       delivery: 'DEL',
       collection: 'COL',
       expense: 'RE',
+      supplierPayment: 'SPAY',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
     expect(config.expenseMethods).toEqual(['cash', 'bank']);
+    expect(config.supplierPaymentMethods).toEqual(['cash', 'bkash']);
     expect(config.cashMethodKeys).toEqual(['cash', 'petty_cash']);
     expect(config).toMatchObject({
       timezone: 'Asia/Kolkata',
@@ -78,11 +80,13 @@ describe('parseDealershipConfig', () => {
       delivery: 'DEL',
       collection: 'COL',
       expense: 'EXP',
+      supplierPayment: 'SPAY',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);
-    // With no list of its own, expenses use the same methods as collections.
+    // With no list of its own, expenses and supplier payments use the collection methods.
     expect(config.expenseMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);
+    expect(config.supplierPaymentMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);
     expect(config.cashMethodKeys).toEqual(['cash']);
     expect(config).toMatchObject({
       timezone: 'Asia/Dhaka',

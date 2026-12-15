@@ -10,11 +10,13 @@ import {
   CreateCategoryDto,
   CreateCustomerDto,
   CreateProductDto,
+  CreateSupplierDto,
   ListQueryDto,
   ProductListQueryDto,
   UpdateCategoryDto,
   UpdateCustomerDto,
   UpdateProductDto,
+  UpdateSupplierDto,
 } from './dto/requests';
 import {
   CategoryListResponse,
@@ -191,5 +193,30 @@ export class SuppliersController {
   @SerializeWith(SupplierResponse)
   get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
     return this.suppliers.get(access, id);
+  }
+
+  @Post()
+  @RequirePermission('supplier.manage')
+  @SerializeWith(SupplierResponse)
+  create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateSupplierDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.suppliers.create(access, body, actorOf(auth, request));
+  }
+
+  @Patch(':id')
+  @RequirePermission('supplier.manage')
+  @SerializeWith(SupplierResponse)
+  update(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: UpdateSupplierDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.suppliers.update(access, id, body, actorOf(auth, request));
   }
 }

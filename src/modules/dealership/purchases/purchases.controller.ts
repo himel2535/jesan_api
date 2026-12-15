@@ -21,18 +21,28 @@ import { Actor } from '../master-data/master-data.common';
 import {
   CounterQueryDto,
   CreatePurchaseDto,
+  CreateSupplierPaymentDto,
   PurchaseListQueryDto,
   PurchaseSummaryQueryDto,
+  SupplierLedgerQueryDto,
+  SupplierPaymentListQueryDto,
   UpdatePurchaseDto,
+  UpdateSupplierPaymentDto,
   VoidPurchaseDto,
+  VoidSupplierPaymentDto,
 } from './dto/requests';
 import {
   PurchaseCounterResponse,
   PurchaseListResponse,
   PurchaseResponse,
   PurchaseSummaryResponse,
+  SupplierLedgerResponse,
+  SupplierPaymentListResponse,
+  SupplierPaymentMethodsResponse,
+  SupplierPaymentResponse,
 } from './dto/responses';
 import { PurchasesService } from './purchases.service';
+import { SupplierPaymentsService } from './supplier-payments.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
   return { userId: auth.userId, ip: request.ip };
@@ -126,5 +136,104 @@ export class PurchaseCountersController {
   @SerializeWith(PurchaseCounterResponse)
   list(@CurrentAccess() access: BusinessAccess, @Query() query: CounterQueryDto) {
     return this.purchases.monthlyCounters(access, query.year);
+  }
+}
+
+@Controller('b/:businessSlug/supplier-payments')
+export class SupplierPaymentsController {
+  constructor(private readonly payments: SupplierPaymentsService) {}
+
+  /** Optional `Idempotency-Key` header: the same key again returns the same payment (200). */
+  @Post()
+  @RequirePermission('supplier.payment.create')
+  @SerializeWith(SupplierPaymentResponse)
+  async create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateSupplierPaymentDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.payments.create(
+      access,
+      body,
+      actorOf(auth, request),
+      idempotencyKeyOf(idempotencyKey),
+    );
+    response.status(result.created ? 201 : 200);
+    return result.payment;
+  }
+
+  @Get()
+  @RequirePermission('supplier.payment.view')
+  @SerializeWith(SupplierPaymentListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: SupplierPaymentListQueryDto) {
+    return this.payments.list(access, query);
+  }
+
+  @Get(':id')
+  @RequirePermission('supplier.payment.view')
+  @SerializeWith(SupplierPaymentResponse)
+  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
+    return this.payments.get(access, id);
+  }
+
+  /** Direct correction; the service checks the permission for each field. */
+  @Patch(':id')
+  @RequirePermission('supplier.payment.view')
+  @SerializeWith(SupplierPaymentResponse)
+  update(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: UpdateSupplierPaymentDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.payments.updateDirect(access, id, body, actorOf(auth, request));
+  }
+
+  @Post(':id/void')
+  @RequirePermission('supplier.payment.void')
+  @SerializeWith(SupplierPaymentResponse)
+  void(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: VoidSupplierPaymentDto,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.status(200);
+    return this.payments.voidDirect(access, id, body.reason, actorOf(auth, request));
+  }
+}
+
+@Controller('b/:businessSlug/supplier-payment-methods')
+export class SupplierPaymentMethodsController {
+  constructor(private readonly payments: SupplierPaymentsService) {}
+
+  @Get()
+  @RequirePermission('supplier.payment.create')
+  @SerializeWith(SupplierPaymentMethodsResponse)
+  list(@CurrentAccess() access: BusinessAccess) {
+    return this.payments.methods(access);
+  }
+}
+
+@Controller('b/:businessSlug/suppliers')
+export class SupplierLedgerController {
+  constructor(private readonly payments: SupplierPaymentsService) {}
+
+  /** A supplier's statement (balance changes from purchases and payments). */
+  @Get(':id/ledger')
+  @RequirePermission('supplier.due.view')
+  @SerializeWith(SupplierLedgerResponse)
+  ledger(
+    @CurrentAccess() access: BusinessAccess,
+    @Param('id', ParseIdPipe) id: string,
+    @Query() query: SupplierLedgerQueryDto,
+  ) {
+    return this.payments.ledger(access, id, query);
   }
 }

@@ -409,6 +409,132 @@ describe.skipIf(!hasDatabase)('purchases', () => {
     });
   });
 
+  describe('cash, credit and partial purchases', () => {
+    async function supplierOf(id: string) {
+      const row = await t.prisma.forBusiness(shop.id).supplier.findUniqueOrThrow({
+        where: { id },
+        select: { currentBalance: true, purchasedAmount: true, paidAmount: true },
+      });
+      return {
+        balance: row.currentBalance.toFixed(2),
+        purchased: row.purchasedAmount.toFixed(2),
+        paid: row.paidAmount.toFixed(2),
+      };
+    }
+
+    it('defaults to fully paid cash, as before paidAmount existed', async () => {
+      const opc = await newProduct();
+      const created = (
+        await buy('manager', [{ productId: opc, quantity: '10', unitPrice: '500' }]).expect(201)
+      ).body as PurchaseBody & { paidAmount?: string; paymentMethod?: string };
+      expect(created.paidAmount).toBe('5000.00');
+      expect(created.paymentMethod).toBe('cash');
+      const after = await supplierOf(created.supplier.id);
+      expect(after.balance).toBe('0.00');
+    });
+
+    it('supports buying fully on credit (paidAmount 0) and raises the supplier’s due', async () => {
+      const opc = await newProduct();
+      const marker = (
+        await buy('manager', [{ productId: opc, quantity: '1', unitPrice: '1' }]).expect(201)
+      ).body as PurchaseBody;
+      const before = await supplierOf(marker.supplier.id);
+      const created = (
+        await buy('manager', [{ productId: opc, quantity: '20', unitPrice: '500' }], {
+          paidAmount: '0',
+        }).expect(201)
+      ).body as PurchaseBody & { paidAmount?: string };
+      expect(created.paidAmount).toBe('0.00');
+      const after = await supplierOf(created.supplier.id);
+      expect(Number(after.balance)).toBe(Number(before.balance) + 10000);
+    });
+
+    it('supports part cash, part credit in the same purchase', async () => {
+      const opc = await newProduct();
+      const created = (
+        await buy('manager', [{ productId: opc, quantity: '10', unitPrice: '500' }], {
+          paidAmount: '3000',
+          paymentMethod: 'bkash',
+        }).expect(201)
+      ).body as PurchaseBody & { paidAmount?: string; paymentMethod?: string };
+      expect(created.paidAmount).toBe('3000.00');
+      expect(created.paymentMethod).toBe('bkash');
+      const after = await supplierOf(created.supplier.id);
+      // 5000 total, 3000 paid: 2000 added to what the supplier is owed.
+      expect(after.balance).not.toBe('0.00');
+    });
+
+    it('refuses paidAmount above the total and an unknown payment method', async () => {
+      const opc = await newProduct();
+      const tooMuch = await buy('manager', [{ productId: opc, quantity: '1', unitPrice: '100' }], {
+        paidAmount: '200',
+      }).expect(400);
+      expect(tooMuch.body).toMatchObject({ code: 'PAID_AMOUNT_TOO_LARGE', field: 'paidAmount' });
+      const badMethod = await buy(
+        'manager',
+        [{ productId: opc, quantity: '1', unitPrice: '100' }],
+        { paymentMethod: 'crypto' },
+      ).expect(400);
+      expect(badMethod.body).toMatchObject({
+        code: 'PAYMENT_METHOD_UNKNOWN',
+        field: 'paymentMethod',
+      });
+    });
+
+    it('reverses the supplier’s due when a credit purchase is voided', async () => {
+      const opc = await newProduct();
+      const created = (
+        await buy('manager', [{ productId: opc, quantity: '10', unitPrice: '500' }], {
+          paidAmount: '0',
+        }).expect(201)
+      ).body as PurchaseBody;
+      const before = await supplierOf(created.supplier.id);
+      await send(
+        t.server,
+        'post',
+        path(`purchases/${created.id}/void`),
+        who('ownerRole'),
+        { reason: 'cancelled by supplier' },
+      ).expect(200);
+      const after = await supplierOf(created.supplier.id);
+      expect(Number(after.balance)).toBe(Number(before.balance) - 5000);
+      expect(after.purchased).toBe((Number(before.purchased) - 5000).toFixed(2));
+    });
+
+    it('keeps a fully-paid purchase fully paid when a line edit changes its total', async () => {
+      const opc = await newProduct();
+      const created = (
+        await buy('manager', [{ productId: opc, quantity: '10', unitPrice: '500' }]).expect(201)
+      ).body as PurchaseBody;
+      const before = await supplierOf(created.supplier.id);
+      const request = await send(
+        t.server,
+        'post',
+        path('change-requests'),
+        who('manager'),
+        {
+          entityType: 'purchase',
+          entityId: created.id,
+          kind: 'edit',
+          reason: 'Quantity was wrong',
+          proposedChange: { [`items.${created.items[0]?.id ?? ''}.quantity`]: '8' },
+        },
+      ).expect(201);
+      await send(
+        t.server,
+        'post',
+        path(`change-requests/${(request.body as { id: string }).id}/approve`),
+        who('ownerRole'),
+      ).expect(200);
+      const updated = await get(t.server, path(`purchases/${created.id}`), who('manager')).expect(
+        200,
+      );
+      expect((updated.body as PurchaseBody & { paidAmount?: string }).paidAmount).toBe('4000.00');
+      const after = await supplierOf(created.supplier.id);
+      expect(after.balance).toBe(before.balance); // still fully paid, so no change to the due
+    });
+  });
+
   describe('reading purchases', () => {
     it('lists ten per page, newest first, with filters', async () => {
       const shopList = await data.createBusiness('buy-list');

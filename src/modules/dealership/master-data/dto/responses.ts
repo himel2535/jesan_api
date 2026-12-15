@@ -97,7 +97,14 @@ export class SupplierResponse {
   @Expose() phone!: string | null;
   @Expose() address!: string | null;
   @Expose() isPrincipal!: boolean;
+  @VisibleWith('supplier.due.view') openingBalance!: string;
+  @VisibleWith('supplier.due.view') currentBalance!: string;
+  @VisibleWith('supplier.due.view') creditLimit!: string | null;
+  @VisibleWith('supplier.due.view') purchasedAmount!: string;
+  @VisibleWith('supplier.due.view') paidAmount!: string;
   @Expose() isActive!: boolean;
+  @Expose() createdAt!: string;
+  @Expose() updatedAt!: string;
 }
 
 export class SupplierListResponse {

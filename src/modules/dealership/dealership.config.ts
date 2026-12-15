@@ -19,6 +19,7 @@ export interface DealershipConfig {
     delivery: string;
     collection: string;
     expense: string;
+    supplierPayment: string;
   };
   principalSupplier: { nameEn: string; nameBn: string } | null;
   /** IANA time zone for business dates (purchase dates, months). */
@@ -33,6 +34,11 @@ export interface DealershipConfig {
   collectionMethods: string[];
   /** Ways an expense may be paid (keys); defaults to the collection methods. */
   expenseMethods: string[];
+  /**
+   * Ways a supplier may be paid (keys); defaults to the collection methods.
+   * Used both for the paid portion of a purchase and for later supplier payments.
+   */
+  supplierPaymentMethods: string[];
   /**
    * Which of those methods are physical cash. Everything else counts as bank or
    * mobile banking in the cash book.
@@ -140,6 +146,7 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
       delivery: prefix(prefixes['delivery'], 'DEL'),
       collection: prefix(prefixes['collection'], 'COL'),
       expense: prefix(prefixes['expense'], 'EXP'),
+      supplierPayment: prefix(prefixes['supplierPayment'], 'SPAY'),
     },
     principalSupplier: principalName
       ? { nameEn: principalName, nameBn: text(principal['nameBn'], principalName) }
@@ -150,6 +157,7 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
     creditLimitMode: config['creditLimitMode'] === 'block' ? 'block' : 'warn',
     collectionMethods,
     expenseMethods: methodList(config['expenseMethods'], collectionMethods),
+    supplierPaymentMethods: methodList(config['supplierPaymentMethods'], collectionMethods),
     cashMethodKeys: methodList(config['cashMethodKeys'], DEFAULT_CASH_METHOD_KEYS),
   };
 }

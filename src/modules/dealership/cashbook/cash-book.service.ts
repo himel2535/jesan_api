@@ -157,7 +157,12 @@ export class CashBookService {
     // Every configured method appears even with no activity, so the frontend
     // never has to guess the business's method list. `unassigned` is not a configured
     // method, so it only appears when money with no method actually moved.
-    for (const method of [...config.collectionMethods, ...config.expenseMethods]) methodOf(method);
+    for (const method of [
+      ...config.collectionMethods,
+      ...config.expenseMethods,
+      ...config.supplierPaymentMethods,
+    ])
+      methodOf(method);
 
     const sortedDates = [...days.keys()].sort();
     const total = sortedDates.length;

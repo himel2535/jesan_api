@@ -200,6 +200,10 @@ export class TestData {
         businessIds,
       ),
       db.$executeRawUnsafe(
+        'DELETE FROM supplier_ledger_entries WHERE business_id = ANY($1::uuid[])',
+        businessIds,
+      ),
+      db.$executeRawUnsafe(
         'DELETE FROM delivery_item_allocations WHERE business_id = ANY($1::uuid[])',
         businessIds,
       ),
@@ -232,6 +236,7 @@ export class TestData {
       'deliveries',
       'sales_order_items',
       'sales_orders',
+      'supplier_payments',
       'purchase_items',
       'purchases',
       'monthly_purchase_counters',
