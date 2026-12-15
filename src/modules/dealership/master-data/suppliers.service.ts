@@ -1,8 +1,29 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
+import { AuditService } from '../../../core/audit/audit.service';
+import { moneyString, moneyStringOrNull, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
+import { badRequest } from '../../../core/errors';
 import { PrismaService } from '../../../core/database/prisma.service';
-import { ListQueryDto } from './dto/requests';
-import { PAGE_SIZE, activeFilter, notFound } from './master-data.common';
+import {
+  DocumentCounterService,
+  formatCode,
+} from '../../../core/numbering/document-counter.service';
+import { CreateSupplierDto, ListQueryDto, UpdateSupplierDto } from './dto/requests';
+import { DealershipContext } from './master-data.context';
+import {
+  Actor,
+  PAGE_SIZE,
+  Page,
+  activeFilter,
+  diff,
+  notFound,
+  requirePermission,
+  requireReason,
+  rethrowUnique,
+} from './master-data.common';
+
+const SUPPLIER_CODE_WIDTH = 3;
 
 const select = {
   id: true,
@@ -12,17 +33,60 @@ const select = {
   phone: true,
   address: true,
   isPrincipal: true,
+  openingBalance: true,
+  currentBalance: true,
+  creditLimit: true,
+  purchasedAmount: true,
+  paidAmount: true,
   isActive: true,
+  createdAt: true,
+  updatedAt: true,
 } as const;
 
-/** Read-only for now: the principal supplier comes from the business config (seed). */
+type SupplierRow = Prisma.SupplierGetPayload<{ select: typeof select }>;
+
+function toResponse(row: SupplierRow) {
+  return {
+    ...row,
+    openingBalance: moneyString(row.openingBalance),
+    currentBalance: moneyString(row.currentBalance),
+    creditLimit: moneyStringOrNull(row.creditLimit),
+    purchasedAmount: moneyString(row.purchasedAmount),
+    paidAmount: moneyString(row.paidAmount),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+const emptyToNull = (value: string | null | undefined): string | null | undefined =>
+  value === '' ? null : value;
+
+/** Suppliers a business buys from: the principal supplier (seed) plus any the business adds. */
 @Injectable()
 export class SuppliersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly counters: DocumentCounterService,
+    private readonly context: DealershipContext,
+  ) {}
 
-  async list(access: BusinessAccess, query: ListQueryDto) {
+  /** Search matches name (English or Bangla), phone and code. */
+  async list(access: BusinessAccess, query: ListQueryDto): Promise<Page<unknown>> {
     const db = this.prisma.forBusiness(access.businessId);
-    const where = activeFilter(query.active);
+    const where: Prisma.SupplierWhereInput = {
+      ...activeFilter(query.active),
+      ...(query.search
+        ? {
+            OR: [
+              { nameEn: { contains: query.search, mode: 'insensitive' } },
+              { nameBn: { contains: query.search, mode: 'insensitive' } },
+              { phone: { contains: query.search.replace(/[\s-]/g, '') } },
+              { code: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
     const [items, total] = await Promise.all([
       db.supplier.findMany({
         where,
@@ -33,13 +97,157 @@ export class SuppliersService {
       }),
       db.supplier.count({ where }),
     ]);
-    return { items, page: query.page, pageSize: PAGE_SIZE, total };
+    return { items: items.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
   }
 
   async get(access: BusinessAccess, id: string) {
     const row = await this.prisma
       .forBusiness(access.businessId)
       .supplier.findUnique({ where: { id }, select });
-    return row ?? notFound('Supplier');
+    return row ? toResponse(row) : notFound('Supplier');
+  }
+
+  async create(access: BusinessAccess, dto: CreateSupplierDto, actor: Actor) {
+    // A manager may add a supplier with just the name; balances need due access.
+    if (dto.openingBalance !== undefined || (dto.creditLimit ?? null) !== null) {
+      requirePermission(access, 'supplier.due.view');
+    }
+    const opening = toDecimal(dto.openingBalance ?? '0');
+    const db = this.prisma.forBusiness(access.businessId);
+    const config = await this.context.config(access.businessId);
+
+    try {
+      const row = await db.$transaction(async (tx) => {
+        const number = await this.counters.next(tx, access.businessId, 'supplier');
+        const created = await tx.supplier.create({
+          data: {
+            businessId: access.businessId,
+            code: formatCode(config.codePrefixes.supplier, number, SUPPLIER_CODE_WIDTH),
+            nameEn: dto.nameEn,
+            nameBn: dto.nameBn,
+            phone: emptyToNull(dto.phone) ?? null,
+            address: emptyToNull(dto.address) ?? null,
+            openingBalance: opening,
+            currentBalance: opening,
+            creditLimit: dto.creditLimit ? toDecimal(dto.creditLimit) : null,
+            createdBy: actor.userId,
+          },
+          select,
+        });
+        await this.audit.record(
+          {
+            businessId: access.businessId,
+            actorUserId: actor.userId,
+            action: 'supplier.created',
+            entityType: 'supplier',
+            entityId: created.id,
+            changes: {
+              code: created.code,
+              nameEn: created.nameEn,
+              openingBalance: moneyString(created.openingBalance),
+              creditLimit: moneyStringOrNull(created.creditLimit),
+            },
+            ip: actor.ip ?? null,
+          },
+          tx,
+        );
+        return created;
+      });
+      return toResponse(row);
+    } catch (error) {
+      rethrowUnique(error, {});
+    }
+  }
+
+  /**
+   * Contact details need supplier.manage. Opening balance and credit limit need
+   * supplier.balance.edit, (de)activation supplier.deactivate, both with a reason.
+   * Changing the opening balance moves the current balance by the same amount.
+   */
+  async update(access: BusinessAccess, id: string, dto: UpdateSupplierDto, actor: Actor) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const current = await db.supplier.findUnique({ where: { id }, select });
+    if (!current) {
+      notFound('Supplier');
+    }
+    const creditLimit =
+      dto.creditLimit === undefined
+        ? undefined
+        : dto.creditLimit === null
+          ? null
+          : toDecimal(dto.creditLimit).toFixed(2);
+    const changes = diff(toResponse(current), {
+      nameEn: dto.nameEn,
+      nameBn: dto.nameBn,
+      phone: emptyToNull(dto.phone),
+      address: emptyToNull(dto.address),
+      openingBalance: dto.openingBalance && toDecimal(dto.openingBalance).toFixed(2),
+      creditLimit,
+      isActive: dto.isActive,
+    });
+    if (Object.keys(changes).length === 0) {
+      throw badRequest('NOTHING_TO_CHANGE', 'Nothing to change');
+    }
+
+    let reason: string | undefined;
+    if ('openingBalance' in changes || 'creditLimit' in changes) {
+      requirePermission(access, 'supplier.due.view');
+      requirePermission(access, 'supplier.balance.edit');
+      reason = requireReason(dto.reason);
+    }
+    if ('isActive' in changes) {
+      requirePermission(access, 'supplier.deactivate');
+      reason = requireReason(dto.reason);
+    }
+
+    const delta =
+      dto.openingBalance === undefined
+        ? undefined
+        : toDecimal(dto.openingBalance).minus(current.openingBalance);
+
+    try {
+      const row = await db.$transaction(async (tx) => {
+        const updated = await tx.supplier.update({
+          where: { id },
+          data: {
+            // Every change bumps the version, so pending change requests go stale.
+            version: { increment: 1 },
+            updatedBy: actor.userId,
+            nameEn: dto.nameEn,
+            nameBn: dto.nameBn,
+            phone: emptyToNull(dto.phone),
+            address: emptyToNull(dto.address),
+            openingBalance:
+              dto.openingBalance === undefined ? undefined : toDecimal(dto.openingBalance),
+            // Atomic: never read-modify-write a balance in JavaScript.
+            currentBalance: delta && !delta.isZero() ? { increment: delta } : undefined,
+            creditLimit:
+              creditLimit === undefined
+                ? undefined
+                : creditLimit === null
+                  ? null
+                  : toDecimal(creditLimit),
+            isActive: dto.isActive,
+          },
+          select,
+        });
+        await this.audit.record(
+          {
+            businessId: access.businessId,
+            actorUserId: actor.userId,
+            action: 'supplier.updated',
+            entityType: 'supplier',
+            entityId: id,
+            changes: { ...changes, ...(reason ? { reason } : {}) },
+            ip: actor.ip ?? null,
+          },
+          tx,
+        );
+        return updated;
+      });
+      return toResponse(row);
+    } catch (error) {
+      rethrowUnique(error, {});
+    }
   }
 }

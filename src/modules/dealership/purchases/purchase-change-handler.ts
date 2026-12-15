@@ -25,6 +25,7 @@ import { parseDealershipConfig } from '../dealership.config';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
 import { StockEntry, StockLedger, quantityString, stockInsufficient } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
+import { SupplierAccounts } from './supplier-accounts';
 import { QUANTITY_PATTERN } from './dto/requests';
 import { PURCHASE_COUNTER_TABLE, fitsUnit, lineTotalOf } from './purchases.service';
 
@@ -34,6 +35,12 @@ const FIELDS: Record<string, FieldRule> = {
   purchaseDate: { label: 'Purchase date', directPermission: 'purchase.edit' },
   note: { label: 'Note', directPermission: 'purchase.create' },
   supplierReference: { label: 'Supplier reference', directPermission: 'purchase.create' },
+  paidAmount: {
+    label: 'Paid amount',
+    directPermission: 'purchase.edit',
+    visibleWith: 'product.cost.view',
+  },
+  paymentMethod: { label: 'Payment method', directPermission: 'purchase.edit' },
 };
 
 const QUANTITY_RULE: FieldRule = { label: 'Line quantity', directPermission: 'purchase.edit' };
@@ -60,11 +67,15 @@ interface PurchaseState {
   code: string;
   status: string;
   purchaseDate: string;
+  supplierId: string;
   /** Mirrored onto the purchase's general-ledger entry when it is restated. */
   paymentMethod: string;
+  paidAmount: Prisma.Decimal;
   createdAt: Date;
   timezone: string;
   lines: Line[];
+  /** This business's payment methods (paidAmount's channel). */
+  methods: string[];
 }
 
 const ZERO = new Prisma.Decimal(0);
@@ -105,6 +116,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
     private readonly periods: PeriodCounterService,
     private readonly businessLedger: BusinessLedgerService,
     private readonly costing: InventoryCostingService,
+    private readonly supplierAccounts: SupplierAccounts,
   ) {}
 
   fieldRule(key: string): FieldRule | undefined {
@@ -132,7 +144,9 @@ export class PurchaseChangeHandler implements ChangeHandler {
           code: true,
           status: true,
           purchaseDate: true,
+          supplierId: true,
           paymentMethod: true,
+          paidAmount: true,
           note: true,
           supplierReference: true,
           version: true,
@@ -154,6 +168,10 @@ export class PurchaseChangeHandler implements ChangeHandler {
     if (!purchase) {
       return null;
     }
+    if (options.forUpdate) {
+      // Supplier before product, the same lock order every path uses.
+      await this.supplierAccounts.lock(tx, ctx.businessId, purchase.supplierId);
+    }
     const config = parseDealershipConfig(business.config);
     const decimalsOf = new Map(config.units.map((unit) => [unit.key, unit.decimals]));
     const state: PurchaseState = {
@@ -161,9 +179,12 @@ export class PurchaseChangeHandler implements ChangeHandler {
       code: purchase.code,
       status: purchase.status,
       purchaseDate: fromDbDate(purchase.purchaseDate),
+      supplierId: purchase.supplierId,
       paymentMethod: purchase.paymentMethod,
+      paidAmount: purchase.paidAmount,
       createdAt: purchase.createdAt,
       timezone: config.timezone,
+      methods: config.supplierPaymentMethods,
       lines: purchase.items.map((item) => ({
         id: item.id,
         productId: item.productId,
@@ -179,6 +200,8 @@ export class PurchaseChangeHandler implements ChangeHandler {
       purchaseDate: state.purchaseDate,
       note: purchase.note,
       supplierReference: purchase.supplierReference,
+      paidAmount: moneyString(state.paidAmount),
+      paymentMethod: state.paymentMethod,
     };
     for (const line of state.lines) {
       values[`items.${line.id}.quantity`] = quantityString(line.quantity);
@@ -213,6 +236,24 @@ export class PurchaseChangeHandler implements ChangeHandler {
           );
         }
         values[key] = value;
+        continue;
+      }
+      if (key === 'paymentMethod') {
+        if (typeof value !== 'string' || !state.methods.includes(value)) {
+          throw badRequest('PAYMENT_METHOD_UNKNOWN', 'Not one of this business’s methods', field(key));
+        }
+        values[key] = value;
+        continue;
+      }
+      if (key === 'paidAmount') {
+        if (typeof value !== 'string' || !MONEY_PATTERN.test(value)) {
+          throw badRequest(
+            'PAID_AMOUNT_INVALID',
+            'paidAmount must be a whole Taka amount like "570" (as a string)',
+            field(key),
+          );
+        }
+        values[key] = moneyString(toDecimal(value));
         continue;
       }
       if (key === 'note' || key === 'supplierReference') {
@@ -252,6 +293,18 @@ export class PurchaseChangeHandler implements ChangeHandler {
           );
         }
         values[key] = moneyString(toDecimal(value));
+      }
+    }
+    if ('paidAmount' in values) {
+      const next = this.nextState(state, { kind: 'edit', values });
+      const total = this.totalOf(state.lines, next.quantities, next.prices);
+      const paid = toDecimal(values['paidAmount'] as string);
+      if (paid.greaterThan(total)) {
+        throw badRequest(
+          'PAID_AMOUNT_TOO_LARGE',
+          'paidAmount cannot be more than the purchase total',
+          field('paidAmount'),
+        );
       }
     }
     return values;
@@ -321,6 +374,24 @@ export class PurchaseChangeHandler implements ChangeHandler {
         after: totalAfter.toFixed(2),
         delta: signedMoney(totalAfter.sub(totalBefore)),
         visibleWith: 'product.cost.view',
+      });
+    }
+
+    // Supplier's payable balance.
+    const paidAfter = next.void ? ZERO : next.paidAmount;
+    const balanceDelta = totalAfter.sub(totalBefore).sub(paidAfter.sub(state.paidAmount));
+    if (!balanceDelta.isZero()) {
+      const supplier = await tx.supplier.findUniqueOrThrow({
+        where: { id: state.supplierId },
+        select: { currentBalance: true },
+      });
+      lines.push({
+        key: 'supplier.currentBalance',
+        label: 'Supplier balance',
+        before: moneyString(supplier.currentBalance),
+        after: moneyString(supplier.currentBalance.add(balanceDelta)),
+        delta: signedMoney(balanceDelta),
+        visibleWith: 'supplier.due.view',
       });
     }
 
@@ -416,12 +487,15 @@ export class PurchaseChangeHandler implements ChangeHandler {
       ZERO,
     );
     const totalAmount = this.totalOf(state.lines, next.quantities, next.prices);
+    const stateTotalAmount = this.totalOf(state.lines, new Map(), new Map());
     await tx.purchase.update({
       where: { id },
       data: {
         purchaseDate: toDbDate(next.purchaseDate),
         totalQuantity,
         totalAmount,
+        paidAmount: next.paidAmount,
+        paymentMethod: next.paymentMethod,
         ...('note' in values ? { note: values['note'] as string | null } : {}),
         ...('supplierReference' in values
           ? { supplierReference: values['supplierReference'] as string | null }
@@ -431,11 +505,29 @@ export class PurchaseChangeHandler implements ChangeHandler {
       },
     });
 
+    await this.supplierAccounts.move(tx, ctx.businessId, ctx.actorUserId, state.supplierId, {
+      purchased: totalAmount.sub(stateTotalAmount),
+      paid: next.paidAmount.sub(state.paidAmount),
+      ledger: {
+        kind: 'purchase_edit',
+        entryDate: today,
+        sourceType: 'purchase',
+        sourceId: id,
+        reason: reason || 'Purchase corrected',
+      },
+    });
+
     // The general ledger mirrors the purchase, so a correction restates its
     // entry: without this the Accounts summary and ledger keep the old amount
     // while the cash book (which counts the purchase rows themselves) shows the
-    // new one. Date changes move the entry with the purchase's own month.
-    if (next.purchaseDate !== state.purchaseDate || changedLines.length > 0) {
+    // new one. Date changes move the entry with the purchase's own month. Only
+    // the paid portion is ever real cash out; the rest stays the supplier's due.
+    if (
+      next.purchaseDate !== state.purchaseDate ||
+      changedLines.length > 0 ||
+      !next.paidAmount.equals(state.paidAmount) ||
+      next.paymentMethod !== state.paymentMethod
+    ) {
       await this.businessLedger.restateByReference(
         tx,
         ctx.businessId,
@@ -444,8 +536,8 @@ export class PurchaseChangeHandler implements ChangeHandler {
         {
           type: 'purchase',
           direction: 'out',
-          amount: totalAmount,
-          method: state.paymentMethod,
+          amount: next.paidAmount,
+          method: next.paymentMethod,
           entryDate: next.purchaseDate,
         },
       );
@@ -547,6 +639,18 @@ export class PurchaseChangeHandler implements ChangeHandler {
       { kind: 'purchase_void', reason, sourceType: 'purchase', sourceId: id, today },
     );
     await this.businessLedger.voidByReference(tx, ctx.businessId, 'purchase', id);
+    const stateTotalAmount = this.totalOf(state.lines, new Map(), new Map());
+    await this.supplierAccounts.move(tx, ctx.businessId, ctx.actorUserId, state.supplierId, {
+      purchased: stateTotalAmount.negated(),
+      paid: state.paidAmount.negated(),
+      ledger: {
+        kind: 'purchase_void',
+        entryDate: today,
+        sourceType: 'purchase',
+        sourceId: id,
+        reason,
+      },
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -564,12 +668,29 @@ export class PurchaseChangeHandler implements ChangeHandler {
     const prices = new Map<string, Prisma.Decimal>();
     if (change.kind === 'void') {
       for (const line of state.lines) quantities.set(line.id, ZERO);
-      return { void: true, purchaseDate: state.purchaseDate, quantities, prices };
+      return {
+        void: true,
+        purchaseDate: state.purchaseDate,
+        quantities,
+        prices,
+        paidAmount: ZERO,
+        paymentMethod: state.paymentMethod,
+      };
     }
     let purchaseDate = state.purchaseDate;
+    let paidAmount = state.paidAmount;
+    let paymentMethod = state.paymentMethod;
     for (const [key, value] of Object.entries(change.values)) {
       if (key === 'purchaseDate' && typeof value === 'string') {
         purchaseDate = value;
+        continue;
+      }
+      if (key === 'paidAmount' && typeof value === 'string') {
+        paidAmount = toDecimal(value);
+        continue;
+      }
+      if (key === 'paymentMethod' && typeof value === 'string') {
+        paymentMethod = value;
         continue;
       }
       const match = ITEM_FIELD.exec(key);
@@ -577,7 +698,15 @@ export class PurchaseChangeHandler implements ChangeHandler {
         (match[2] === 'quantity' ? quantities : prices).set(match[1] ?? '', toDecimal(value));
       }
     }
-    return { void: false, purchaseDate, quantities, prices };
+    // A purchase paid in full stays paid in full across a line edit that moves the total,
+    // the same assumption as before paidAmount existed (an explicit paidAmount overrides this).
+    if (!('paidAmount' in change.values)) {
+      const stateTotal = this.totalOf(state.lines, new Map(), new Map());
+      if (state.paidAmount.equals(stateTotal)) {
+        paidAmount = this.totalOf(state.lines, quantities, prices);
+      }
+    }
+    return { void: false, purchaseDate, quantities, prices, paidAmount, paymentMethod };
   }
 
   private totalOf(

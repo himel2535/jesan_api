@@ -53,8 +53,17 @@ import {
 } from './commission/commission.controller';
 import { CommissionService } from './commission/commission.service';
 import { PurchaseChangeHandler } from './purchases/purchase-change-handler';
-import { PurchaseCountersController, PurchasesController } from './purchases/purchases.controller';
+import {
+  PurchaseCountersController,
+  PurchasesController,
+  SupplierLedgerController,
+  SupplierPaymentMethodsController,
+  SupplierPaymentsController,
+} from './purchases/purchases.controller';
 import { PurchasesService } from './purchases/purchases.service';
+import { SupplierAccounts } from './purchases/supplier-accounts';
+import { SupplierPaymentChangeHandler } from './purchases/supplier-payment-change-handler';
+import { SupplierPaymentsService } from './purchases/supplier-payments.service';
 import { ProductStockChangeHandler } from './stock/product-stock-handler';
 import { StockLedger } from './stock/stock-ledger';
 import { InventoryCostingService } from './stock/inventory-costing.service';
@@ -93,6 +102,9 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     SuppliersController,
     PurchasesController,
     PurchaseCountersController,
+    SupplierPaymentsController,
+    SupplierPaymentMethodsController,
+    SupplierLedgerController,
     StockController,
     BatchesController,
     OrdersController,
@@ -121,6 +133,9 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     InventoryCostingService,
     PurchasesService,
     PurchaseChangeHandler,
+    SupplierAccounts,
+    SupplierPaymentsService,
+    SupplierPaymentChangeHandler,
     StockService,
     BatchesService,
     FifoBackfillService,
@@ -155,6 +170,7 @@ export class DealershipModule {
     registry: PermissionRegistry,
     changeHandlers: ChangeHandlerRegistry,
     purchaseHandler: PurchaseChangeHandler,
+    supplierPaymentHandler: SupplierPaymentChangeHandler,
     stockHandler: ProductStockChangeHandler,
     orderHandler: SalesOrderChangeHandler,
     deliveryHandler: DeliveryChangeHandler,
@@ -169,6 +185,8 @@ export class DealershipModule {
     changeHandlers.register(categoryChangeHandler);
     // Purchases: void and correct through the same workflow (Step 5a).
     changeHandlers.register(purchaseHandler);
+    // Supplier payments: void and correct the same way (collection's own mirror).
+    changeHandlers.register(supplierPaymentHandler);
     // Stock adjustments above the daily limit.
     changeHandlers.register(stockHandler);
     // Orders, deliveries and collections (Step 5b).

@@ -36,6 +36,7 @@ export class PurchaseListItemResponse {
   @Expose() purchaseDate!: string;
   @Expose() @Type(() => SupplierRef) supplier!: SupplierRef;
   @Expose() paymentMethod!: string;
+  @VisibleWith('product.cost.view') paidAmount!: string;
   @Expose() itemCount!: number;
   @Expose() totalQuantity!: string;
   @VisibleWith('product.cost.view') totalAmount!: string;
@@ -80,4 +81,80 @@ class CounterMonth {
 export class PurchaseCounterResponse {
   @Expose() year!: number;
   @Expose() @Type(() => CounterMonth) months!: CounterMonth[];
+}
+
+// --- Supplier payments ---------------------------------------------------------
+
+class DocRef {
+  @Expose() id!: string;
+  @Expose() code!: string;
+}
+
+export class SupplierPaymentResponse {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() @Type(() => SupplierRef) supplier!: SupplierRef;
+  @Expose() @Type(() => DocRef) purchase!: DocRef | null;
+  @Expose() paymentDate!: string;
+  @Expose() method!: string;
+  @Expose() amount!: string;
+  @Expose() reference!: string | null;
+  @Expose() note!: string | null;
+  @Expose() status!: string;
+  @Expose() version!: number;
+  @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
+  @Expose() createdAt!: string;
+  @Expose() voidedAt!: string | null;
+  @Expose() voidReason!: string | null;
+  @Expose() @Type(() => PersonRef) voidedBy!: PersonRef | null;
+  @Expose() updatedAt!: string;
+}
+
+export class SupplierPaymentListResponse {
+  @Expose() @Type(() => SupplierPaymentResponse) items!: SupplierPaymentResponse[];
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+}
+
+export class SupplierPaymentMethodsResponse {
+  @Expose() items!: string[];
+}
+
+// --- Supplier ledger ---------------------------------------------------------
+
+class SupplierLedgerSource {
+  @Expose() type!: string;
+  @Expose() id!: string;
+  @Expose() code!: string | null;
+}
+
+class SupplierLedgerEntryResponse {
+  @Expose() id!: string;
+  @Expose() kind!: string;
+  @Expose() amount!: string;
+  @Expose() entryDate!: string;
+  @Expose() @Type(() => SupplierLedgerSource) source!: SupplierLedgerSource;
+  @Expose() reason!: string | null;
+  @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
+  @Expose() createdAt!: string;
+}
+
+class SupplierLedgerSupplier {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() nameEn!: string;
+  @Expose() openingBalance!: string;
+  @Expose() purchasedAmount!: string;
+  @Expose() paidAmount!: string;
+  @Expose() currentBalance!: string;
+  @Expose() creditLimit!: string | null;
+}
+
+export class SupplierLedgerResponse {
+  @Expose() @Type(() => SupplierLedgerSupplier) supplier!: SupplierLedgerSupplier;
+  @Expose() @Type(() => SupplierLedgerEntryResponse) items!: SupplierLedgerEntryResponse[];
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
 }

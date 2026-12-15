@@ -52,6 +52,8 @@ model Business {
   deliveryItems            DeliveryItem[]
   collections              Collection[]
   customerLedger           CustomerLedgerEntry[]
+  supplierLedger           SupplierLedgerEntry[]
+  supplierPayments         SupplierPayment[]
   expenseCategories        ExpenseCategory[]
   expenses                 Expense[]
   commissionReceipts       CommissionReceipt[]
@@ -115,6 +117,10 @@ model User {
   createdOpeningBalances   OpeningBalance[]          @relation("createdOpeningBalances")
   updatedOpeningBalances   OpeningBalance[]          @relation("updatedOpeningBalances")
   ledgerEntries            CustomerLedgerEntry[]
+  supplierLedgerEntries    SupplierLedgerEntry[]
+  createdSupplierPayments  SupplierPayment[]         @relation("createdSupplierPayments")
+  updatedSupplierPayments  SupplierPayment[]         @relation("updatedSupplierPayments")
+  voidedSupplierPayments   SupplierPayment[]         @relation("voidedSupplierPayments")
   createdLedgerEntries     BusinessLedgerEntry[]
   stockMovements           StockMovement[]
   inventoryCostCorrections InventoryCostCorrection[]
@@ -437,6 +443,18 @@ model Supplier {
   /// The principal supplier of a dealership (one per business, enforced by a
   /// partial unique index in the migration).
   isPrincipal Boolean  @default(false) @map("is_principal")
+  /// Null means no limit. Informational only: a purchase on credit is never
+  /// blocked by it (owner's decision, 2026-12-15).
+  creditLimit Decimal? @map("credit_limit") @db.Decimal(14, 2)
+  /// Positive: we owe the supplier. Negative: an advance we paid ahead of purchases.
+  openingBalance  Decimal @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  /// Kept up to date in the same transaction as every purchase and payment,
+  /// so due lists never add up all transactions.
+  currentBalance  Decimal @default(0) @map("current_balance") @db.Decimal(14, 2)
+  /// Value of active purchases and sum of active payments. Always:
+  /// current_balance = opening_balance + purchased_amount - paid_amount.
+  purchasedAmount Decimal @default(0) @map("purchased_amount") @db.Decimal(14, 2)
+  paidAmount      Decimal @default(0) @map("paid_amount") @db.Decimal(14, 2)
   isActive    Boolean  @default(true) @map("is_active")
   createdBy   String?  @map("created_by") @db.Uuid
   updatedBy   String?  @map("updated_by") @db.Uuid
@@ -449,7 +467,9 @@ model Supplier {
   creator  User?    @relation("createdSuppliers", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?    @relation("updatedSuppliers", fields: [updatedBy], references: [id], onDelete: Restrict)
 
-  purchases Purchase[]
+  purchases       Purchase[]
+  ledgerEntries   SupplierLedgerEntry[]
+  payments        SupplierPayment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -512,7 +532,8 @@ model ChangeRequest {
 // DELETE). Composite foreign keys keep every row inside one business.
 // ---------------------------------------------------------------------------
 
-/// A cash purchase from a supplier (the principal supplier by default).
+/// A purchase from a supplier (the principal supplier by default), cash, on
+/// credit, or part of each (paid_amount < total_amount: the rest is payable).
 model Purchase {
   id                String    @id @default(uuid(7)) @db.Uuid
   businessId        String    @map("business_id") @db.Uuid
@@ -521,8 +542,12 @@ model Purchase {
   supplierId        String    @map("supplier_id") @db.Uuid
   /// The business's calendar date (its time zone, Asia/Dhaka by default).
   purchaseDate      DateTime  @map("purchase_date") @db.Date
-  /// Only "cash" for now: every purchase is fully paid.
+  /// One of the business's methods (cash, bkash, nagad, bank, cheque by
+  /// default): how paid_amount was paid. Meaningless when paid_amount is 0.
   paymentMethod     String    @default("cash") @map("payment_method") @db.VarChar(16)
+  /// Paid at purchase time, 0 to total_amount; the rest is the supplier's due
+  /// (owner's decision, 2026-12-15: cash, credit and part-cash-part-credit all allowed).
+  paidAmount        Decimal   @default(0) @map("paid_amount") @db.Decimal(14, 2)
   totalQuantity     Decimal   @map("total_quantity") @db.Decimal(14, 3)
   totalAmount       Decimal   @map("total_amount") @db.Decimal(14, 2)
   /// active or void (CHECK in the migration).
@@ -547,6 +572,7 @@ model Purchase {
   updater  User?          @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider   User?          @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
   items    PurchaseItem[]
+  payments SupplierPayment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1165,6 +1191,77 @@ model CustomerLedgerEntry {
   @@index([businessId, sourceType, sourceId])
   @@index([createdBy])
   @@map("customer_ledger_entries")
+}
+
+/// Every change to a supplier's payable balance, append-only like the customer ledger.
+model SupplierLedgerEntry {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  supplierId String   @map("supplier_id") @db.Uuid
+  /// purchase, purchase_edit, purchase_void, payment, payment_edit, payment_void.
+  kind       String   @db.VarChar(16)
+  /// + increases what we owe, - decreases it (a payment, or its reversal).
+  amount     Decimal  @db.Decimal(14, 2)
+  /// The business date it counts on: the document's date, or the day of an edit or void.
+  entryDate  DateTime @map("entry_date") @db.Date
+  sourceType String   @map("source_type") @db.VarChar(16)
+  sourceId   String   @map("source_id") @db.Uuid
+  reason     String?  @db.VarChar(500)
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  creator  User     @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([businessId, supplierId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([businessId, sourceType, sourceId])
+  @@index([createdBy])
+  @@map("supplier_ledger_entries")
+}
+
+/// Money paid to a supplier after a purchase, to bring down what is owed (or,
+/// beyond that, an advance). Not tied to any one purchase: a reference is
+/// allowed but is never an allocation, exactly like a customer collection.
+model SupplierPayment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  /// From document_counters, e.g. SPAY-0001.
+  code           String    @db.VarChar(32)
+  supplierId     String    @map("supplier_id") @db.Uuid
+  /// The purchase this happens to settle, if any (reference only).
+  purchaseId     String?   @map("purchase_id") @db.Uuid
+  paymentDate    DateTime  @map("payment_date") @db.Date
+  /// One of the business's methods (cash, bkash, nagad, bank, cheque by default).
+  method         String    @db.VarChar(16)
+  amount         Decimal   @db.Decimal(14, 2)
+  /// Transaction id, cheque number and the like.
+  reference      String?   @db.VarChar(64)
+  status         String    @default("active") @db.VarChar(8)
+  note           String?   @db.VarChar(500)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  supplier Supplier  @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  purchase Purchase? @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: Restrict)
+  creator  User      @relation("createdSupplierPayments", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?     @relation("updatedSupplierPayments", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?     @relation("voidedSupplierPayments", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, supplierId, paymentDate(sort: Desc)])
+  @@index([businessId, status, paymentDate(sort: Desc)])
+  @@index([businessId, purchaseId])
+  @@map("supplier_payments")
 }
 
 /// A kind of day-to-day expense (salary, rent, electricity, ...). Per business,

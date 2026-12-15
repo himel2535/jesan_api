@@ -166,14 +166,23 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/customers/:id` | হ্যাঁ | `customer.view` | 200 |
 | POST | `/b/:businessSlug/customers` | হ্যাঁ | `customer.manage` (+ বাকি/সীমায় `customer.due.view`) | 201 |
 | PATCH | `/b/:businessSlug/customers/:id` | হ্যাঁ | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`) | 200 |
-| GET | `/b/:businessSlug/suppliers?active=&page=` | হ্যাঁ | `supplier.view` | 200 |
+| GET | `/b/:businessSlug/suppliers?search=&active=&page=` | হ্যাঁ | `supplier.view` | 200 |
 | GET | `/b/:businessSlug/suppliers/:id` | হ্যাঁ | `supplier.view` | 200 |
+| POST | `/b/:businessSlug/suppliers` | হ্যাঁ | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view`) | 201 |
+| PATCH | `/b/:businessSlug/suppliers/:id` | হ্যাঁ | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view` ও `supplier.balance.edit`, নিষ্ক্রিয়ে `supplier.deactivate`) | 200 |
+| GET | `/b/:businessSlug/suppliers/:id/ledger?from=&to=&page=` | হ্যাঁ | `supplier.due.view` | 200 |
 | POST | `/b/:businessSlug/purchases` | হ্যাঁ | `purchase.create` + `product.cost.view` | 201 (একই `Idempotency-Key` আবার: 200) |
 | GET | `/b/:businessSlug/purchases?from=&to=&supplierId=&productId=&status=&page=` | হ্যাঁ | `purchase.view` | 200 |
 | GET | `/b/:businessSlug/purchases/summary?from=&to=` | হ্যাঁ | `purchase.view` (টাকায় `product.cost.view`) | 200 |
 | GET | `/b/:businessSlug/purchases/:id` | হ্যাঁ | `purchase.view` | 200 |
-| PATCH | `/b/:businessSlug/purchases/:id` | হ্যাঁ | নোট/রেফারেন্সে `purchase.create`; তারিখ/বস্তা/দামে `purchase.edit` + `reason` | 200 |
+| PATCH | `/b/:businessSlug/purchases/:id` | হ্যাঁ | নোট/রেফারেন্সে `purchase.create`; তারিখ/বস্তা/দাম/`paidAmount`/`paymentMethod`-এ `purchase.edit` + `reason` | 200 |
 | POST | `/b/:businessSlug/purchases/:id/void` | হ্যাঁ | `purchase.void` | 200 |
+| POST | `/b/:businessSlug/supplier-payments` | হ্যাঁ | `supplier.payment.create` | 201 (একই `Idempotency-Key` আবার: 200) |
+| GET | `/b/:businessSlug/supplier-payments?from=&to=&supplierId=&purchaseId=&method=&status=&page=` | হ্যাঁ | `supplier.payment.view` | 200 |
+| GET | `/b/:businessSlug/supplier-payments/:id` | হ্যাঁ | `supplier.payment.view` | 200 |
+| PATCH | `/b/:businessSlug/supplier-payments/:id` | হ্যাঁ | `supplier.payment.edit` + `reason` | 200 |
+| POST | `/b/:businessSlug/supplier-payments/:id/void` | হ্যাঁ | `supplier.payment.void` | 200 |
+| GET | `/b/:businessSlug/supplier-payment-methods` | হ্যাঁ | `supplier.payment.create` | 200 |
 | GET | `/b/:businessSlug/stock?search=&categoryId=&active=&page=` | হ্যাঁ | `stock.view` | 200 |
 | GET | `/b/:businessSlug/stock/:productId/movements?from=&to=&kind=&page=` | হ্যাঁ | `stock.view` | 200 |
 | POST | `/b/:businessSlug/stock/adjustments` | হ্যাঁ | `stock.adjust` (দৈনিক সীমার বেশি হলে `stock.adjust.large`) | 201 |
@@ -885,11 +894,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ত্রুটি: একই ফোন 409 `PHONE_DUPLICATE` (`phone`); ভুল ফোন 400 `PHONE_INVALID` (`phone`); বিক্রয়কর্মী বাকি পাঠালে 403 `ACCESS_DENIED`।
 
-### সরবরাহকারী (শুধু দেখা)
+### সরবরাহকারী
 
-প্রিন্সিপাল সরবরাহকারী (যেমন Akij Cement) ব্যবসার settings থেকে আসে; যোগ বা বদলের API এখন নেই।
+প্রিন্সিপাল সরবরাহকারী (যেমন Akij Cement) ব্যবসার settings থেকে আসে। এখন সরবরাহকারী সফটওয়্যারেই তৈরি করা যায় (Akij, BSRM, Unique ছাড়াও যতগুলো লাগে): "constant" কোনো তালিকা নয়।
 
-`GET suppliers`:
+`GET suppliers?search=akij`, ম্যানেজার বা হিসাবরক্ষকের উত্তর:
 
 ```json
 {
@@ -902,7 +911,14 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "phone": null,
       "address": null,
       "isPrincipal": true,
-      "isActive": true
+      "openingBalance": "0.00",
+      "currentBalance": "0.00",
+      "creditLimit": null,
+      "purchasedAmount": "394000.00",
+      "paidAmount": "394000.00",
+      "isActive": true,
+      "createdAt": "2026-11-17T08:38:04.236Z",
+      "updatedAt": "2026-11-17T08:38:04.236Z"
     }
   ],
   "page": 1,
@@ -911,13 +927,27 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-`GET suppliers/:id` একটা সরবরাহকারী, একই রূপে।
+- অনুমতি: `supplier.view`। `openingBalance`, `currentBalance`, `creditLimit`, `purchasedAmount`, `paidAmount` শুধু `supplier.due.view` থাকলে; না থাকলে ঘরগুলোই নেই।
+- বাকি: ধনাত্মক = আমরা সরবরাহকারীকে দেনা (বাকিতে কেনা); **ঋণাত্মক = অগ্রিম** (সরবরাহকারী আমাদের কাছে দেনা, যেমন advance payment)। `currentBalance = openingBalance + purchasedAmount − paidAmount`, সার্ভার নিজে হালনাগাদ রাখে (কেনা ও supplier payment-এ, নিচে)।
+- **`creditLimit` শুধু তথ্যের জন্য** (সরবরাহকারী কোম্পানি কত বাকি দেয় তা দেখার সুবিধা): কোনো কেনাকে এটা আটকায় না।
+
+`POST suppliers` (অনুমতি `supplier.manage`; নাম বাধ্যতামূলক):
+
+```json
+{ "nameEn": "BSRM Steel", "nameBn": "বিএসআরএম স্টিল", "phone": "01700000000", "creditLimit": "500000" }
+```
+
+→ 201 (`"code": "S-002"`)। `openingBalance`, `creditLimit` দিতে `supplier.due.view` লাগে।
+
+`PATCH suppliers/:id`: `nameEn`, `nameBn`, `phone`, `address` (`supplier.manage`); `openingBalance`, `creditLimit` (`supplier.due.view` + `supplier.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`supplier.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে।
+
+`GET suppliers/:id/ledger?from=&to=&page=`: সরবরাহকারীর খাতা (অংশ ১০-এ, কেনা ও supplier payment একসাথে)।
 
 ---
 
 ## ১০. কেনা ও স্টক
 
-Akij থেকে নগদে কেনা, স্টক আর মাসিক কেনার কাউন্টার। সব পথ `/api/v1/b/:businessSlug/...`-এর নিচে।
+নগদ, বাকি বা আংশিক — যেকোনো সরবরাহকারীর কাছ থেকে কেনা, স্টক আর মাসিক কেনার কাউন্টার। সব পথ `/api/v1/b/:businessSlug/...`-এর নিচে।
 
 ### সাধারণ নিয়ম
 
@@ -936,6 +966,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 {
   "supplierReference": "AK-CHALLAN-5521",
   "note": "Truck 12",
+  "paidAmount": "200000",
+  "paymentMethod": "bkash",
   "items": [
     { "productId": "01a1efa4-085a-7532-a66e-540998a1c2b1", "quantity": "500", "unitPrice": "570" },
     { "productId": "01a1efa4-0861-7465-81f3-11c47699ba70", "quantity": "200", "unitPrice": "545" }
@@ -951,6 +983,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | `purchaseDate` | ঐচ্ছিক, না দিলে আজ। ভবিষ্যৎ নয়। `purchase.edit` না থাকলে শুধু শেষ ৭ দিন (ব্যবসার Settings: `backdateLimitDays`) |
 | `supplierId` | ঐচ্ছিক, না দিলে প্রিন্সিপাল সরবরাহকারী (Akij); সক্রিয় হতে হবে |
 | `note` (৫০০), `supplierReference` (৬৪) | ঐচ্ছিক |
+| `paidAmount` | ঐচ্ছিক, না দিলে পুরো `totalAmount` (নগদ কেনা, আগের মতোই)। `"0"` = পুরো বাকি; মাঝের যেকোনো মান = আংশিক নগদ + আংশিক বাকি। মোটের বেশি হলে 400 `PAID_AMOUNT_TOO_LARGE` |
+| `paymentMethod` | ঐচ্ছিক, না দিলে `"cash"`। `paidAmount` শূন্যের বেশি হলে ব্যবসার `GET supplier-payment-methods`-এর একটা হতে হবে, নইলে 400 `PAYMENT_METHOD_UNKNOWN` |
 
 উত্তর 201 (`GET purchases/:id`-এর রূপ):
 
@@ -960,7 +994,8 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
   "code": "PUR-0001",
   "purchaseDate": "2026-11-18",
   "supplier": { "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452", "code": "S-001", "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
-  "paymentMethod": "cash",
+  "paymentMethod": "bkash",
+  "paidAmount": "200000.00",
   "itemCount": 2,
   "totalQuantity": "700",
   "totalAmount": "394000.00",
@@ -1085,7 +1120,7 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 - মোট, লাইন-মোট আর শেষ কেনা-দাম আবার হিসাব হয়।
 - তারিখের মাস বদলালে বস্তা পুরনো মাসের কাউন্টার থেকে নতুন মাসে যায়।
 
-**অনুরোধে ঘরের নাম:** `purchaseDate`, `note`, `supplierReference`, আর লাইনের জন্য `items.<itemId>.quantity` / `items.<itemId>.unitPrice` (`itemId` = লাইনের `id`)। যেমন:
+**অনুরোধে ঘরের নাম:** `purchaseDate`, `note`, `supplierReference`, `paidAmount` (`product.cost.view` দেখায়), `paymentMethod`, আর লাইনের জন্য `items.<itemId>.quantity` / `items.<itemId>.unitPrice` (`itemId` = লাইনের `id`)। লাইন বদলালে আর `paidAmount` আলাদা না দিলে, আগে পুরো পরিশোধ থাকলে (নগদ কেনা) নতুন মোটও পুরো পরিশোধ থাকে (বাকি রাখা অংশ বদলায় না); আংশিক/বাকি কেনায় `paidAmount` অপরিবর্তিত থাকে, তাই নতুন মোট কমলে বাড়তি পরিশোধ সরবরাহকারীর অগ্রিম হয়ে যায়। `paidAmount` মোটের বেশি হলে 400 `PAID_AMOUNT_TOO_LARGE`, অচেনা `paymentMethod`-এ 400 `PAYMENT_METHOD_UNKNOWN`। যেমন:
 
 ```json
 {
@@ -1110,8 +1145,103 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 লাইনের `key`:
 - `stock.<productId>`
 - `purchase.totalAmount` (`product.cost.view`)
+- `supplier.currentBalance` (`supplier.due.view`): মোট বা `paidAmount` বদলালে সরবরাহকারীর বাকির উপর প্রভাব
 - `lastPurchasePrice.<productId>` (`product.cost.view`)
 - `purchaseCounter.<YYYY-MM>`: শুধু `commission.view`, অর্থাৎ platform owner। ম্যানেজারের উত্তরে এই লাইন **থাকে না**।
+
+বাতিলে সরবরাহকারীর পুরো বাকি (এই কেনার `totalAmount` আর `paidAmount`, দুটোই) ফেরত যায়: যা বাকি ছিল তা শূন্য হয়, যা নগদ/বাকি-পরিশোধ হয়েছিল তাও হিসাব থেকে সরে।
+
+### সরবরাহকারীর পেমেন্ট (supplier payments)
+
+কেনার পরে বাকি সরবরাহকারীকে টাকা দেওয়া — ঠিক `collections`-এর (অংশ ১১) সরবরাহকারীর পিঠ। `purchaseId` শুধু রেফারেন্স, কোনো allocation নয় (`collections`-এর `orderId`-এর মতোই); না দিলেও পেমেন্ট করা যায়, সেই টাকা সাধারণভাবে বাকি কমায়, বাকি না থাকলে **অগ্রিম**।
+
+`POST supplier-payments` (অনুমতি `supplier.payment.create`; ঐচ্ছিক header `Idempotency-Key`):
+
+```json
+{
+  "supplierId": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452",
+  "purchaseId": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9",
+  "method": "bkash",
+  "amount": "100000",
+  "reference": "TRX99812"
+}
+```
+
+| ঘর | নিয়ম |
+|---|---|
+| `supplierId` | বাধ্যতামূলক, সক্রিয় সরবরাহকারী |
+| `purchaseId` | ঐচ্ছিক; দিলে সেই `supplierId`-র নিজের কেনা হতে হবে, নইলে 404 `PURCHASE_NOT_FOUND` |
+| `paymentDate` | ঐচ্ছিক, না দিলে আজ |
+| `method` | বাধ্যতামূলক, `GET supplier-payment-methods`-এর একটা, নইলে 400 `PAYMENT_METHOD_UNKNOWN` |
+| `amount` | শূন্যের বেশি টাকা, নইলে 400 `AMOUNT_TOO_SMALL` |
+| `reference` (৬৪), `note` (৫০০) | ঐচ্ছিক |
+
+→ 201:
+
+```json
+{
+  "id": "01a27b00-0000-7000-8000-000000000001",
+  "code": "SPAY-0001",
+  "supplier": { "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452", "code": "S-001", "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+  "purchase": { "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9", "code": "PUR-0001" },
+  "paymentDate": "2026-12-15",
+  "method": "bkash",
+  "amount": "100000.00",
+  "reference": "TRX99812",
+  "note": null,
+  "status": "active",
+  "version": 1,
+  "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
+  "createdAt": "2026-12-15T10:00:00.000Z",
+  "voidedAt": null,
+  "voidReason": null,
+  "voidedBy": null,
+  "updatedAt": "2026-12-15T10:00:00.000Z"
+}
+```
+
+`GET supplier-payments?from=&to=&supplierId=&purchaseId=&method=&status=&page=` ও `GET supplier-payments/:id` (অনুমতি `supplier.payment.view`)।
+
+**বাতিল ও সংশোধন** (purchase-এর মতোই, change-request বা সরাসরি, মালিক-স্তরে):
+- `POST supplier-payments/:id/void` (অনুমতি `supplier.payment.void`, body `{ "reason": "..." }`): বাকি আবার বেড়ে যায় (এই টাকা দেওয়াই হয়নি ধরে)।
+- `PATCH supplier-payments/:id` (অনুমতি `supplier.payment.edit` + `reason`): `paymentDate`, `method`, `amount`, `reference`, `note`। `amount` বদলালে বাকি পার্থক্যটুকু সরে।
+- `entityType: "supplier_payment"` দিয়ে অংশ ১২-এর change-request পথও চলে।
+
+`GET supplier-payment-methods` (অনুমতি `supplier.payment.create`): `{ "items": ["cash", "bkash", "nagad", "bank", "cheque"] }` (ব্যবসার Settings: `supplierPaymentMethods`, না থাকলে `collectionMethods`-ই ব্যবহার হয়)।
+
+`GET suppliers/:id/ledger?from=&to=&page=`: সরবরাহকারীর খাতা, নতুন আগে (অনুমতি `supplier.due.view`)।
+
+```json
+{
+  "supplier": {
+    "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452",
+    "code": "S-001",
+    "nameEn": "Akij Cement",
+    "openingBalance": "0.00",
+    "purchasedAmount": "394000.00",
+    "paidAmount": "300000.00",
+    "currentBalance": "94000.00",
+    "creditLimit": null
+  },
+  "items": [
+    {
+      "id": "01a27b00-0000-7000-8000-000000000002",
+      "kind": "payment",
+      "amount": "-100000.00",
+      "entryDate": "2026-12-15",
+      "source": { "type": "supplier_payment", "id": "01a27b00-0000-7000-8000-000000000001", "code": "SPAY-0001" },
+      "reason": null,
+      "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
+      "createdAt": "2026-12-15T10:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 1
+}
+```
+
+`kind`: `purchase` / `purchase_edit` / `purchase_void` / `payment` / `payment_edit` / `payment_void`। `amount` ধনাত্মক মানে বাকি বাড়ল (কেনা), ঋণাত্মক মানে কমল (পেমেন্ট)।
 
 ### `GET stock?search=&categoryId=&active=&page=`
 
@@ -1256,11 +1386,17 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | 400 | `SUPPLIER_NOT_FOUND_OR_INACTIVE` (`supplierId`) | সরবরাহকারী নেই বা নিষ্ক্রিয় |
 | 400 | `PURCHASE_DATE_INVALID` / `PURCHASE_DATE_IN_FUTURE` / `PURCHASE_DATE_TOO_OLD` (`purchaseDate`) | আসল তারিখ নয় / ভবিষ্যৎ / অনুমতির বাইরে পুরনো |
 | 400 | `REASON_REQUIRED` (`reason`) | বস্তা, দাম বা তারিখ সংশোধনে কারণ নেই |
+| 400 | `PAID_AMOUNT_TOO_LARGE` (`paidAmount`) | `paidAmount` কেনার মোটের বেশি |
+| 400 | `PAID_AMOUNT_INVALID` (`paidAmount`) | `paidAmount` পূর্ণ টাকার স্ট্রিং নয় |
+| 400 | `PAYMENT_METHOD_UNKNOWN` (`paymentMethod` / `method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
+| 400 | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`) | supplier payment-এর টাকা শূন্য বা তার নিচে |
 | 403 | `ACCESS_DENIED` | অনুমতি নেই |
 | 403 | `ADJUSTMENT_APPROVAL_REQUIRED` (`quantity`) | দৈনিক সমন্বয়-সীমা পার |
-| 404 | `PURCHASE_NOT_FOUND`, `PRODUCT_NOT_FOUND` | নেই বা অন্য ব্যবসার |
+| 404 | `PURCHASE_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `SUPPLIER_NOT_FOUND` | নেই বা অন্য ব্যবসার |
+| 404 | `SUPPLIER_PAYMENT_NOT_FOUND` | নেই বা অন্য ব্যবসার |
 | 409 | `STOCK_INSUFFICIENT` | স্টক শূন্যের নিচে নামত (`details`-এ উপলব্ধ) |
 | 409 | `PURCHASE_ALREADY_VOID` | বাতিল কেনায় বাতিল বা সংশোধন |
+| 409 | `SUPPLIER_PAYMENT_ALREADY_VOID` | বাতিল পেমেন্টে বাতিল বা সংশোধন |
 
 ### কমিশন: পাওয়া টাকা ও কারণ (Akij)
 
@@ -1681,7 +1817,11 @@ Akij থেকে নগদে কেনা, স্টক আর মাসিক
 | `purchase` | `purchaseDate`, `items.<itemId>.quantity` | - | `purchase.edit` |
 | `purchase` | `items.<itemId>.unitPrice` | `product.cost.view` | `purchase.edit` |
 | `purchase` | `note`, `supplierReference` | - | `purchase.create` |
+| `purchase` | `paidAmount` | `product.cost.view` | `purchase.edit` |
+| `purchase` | `paymentMethod` | - | `purchase.edit` |
 | `purchase` | বাতিল (`kind: "void"`) | - | `purchase.void` |
+| `supplier_payment` | `paymentDate`, `reference`, `note`; বাতিল | - | `supplier.payment.edit`; বাতিলে `supplier.payment.void` |
+| `supplier_payment` | `method`, `amount` | `amount`: `supplier.payment.view` | `supplier.payment.edit` |
 | `product_stock` | `adjustBy` (চিহ্নসহ পরিমাণ) | - | `stock.adjust.large` |
 | `sales_order` | `orderDate`, `deliveryWindow`, `deliverBy`, `note`, `items.<itemId>.quantity`, `items.<itemId>.unitPrice`; বাতিল | - | `sale.edit`; বাতিলে `sale.void` |
 | `delivery` | `deliveryDate`, `transportReference`, `note`, `items.<itemId>.quantity`; বাতিল | - | `delivery.edit`; বাতিলে `delivery.void` |

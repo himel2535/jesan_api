@@ -250,3 +250,84 @@ export class UpdateCustomerDto extends WithReason {
   @IsBoolean()
   isActive?: boolean;
 }
+
+export class CreateSupplierDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  nameEn!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  nameBn!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  address?: string;
+
+  /** Needs supplier.due.view. Negative means an advance we already paid. Defaults to "0". */
+  @IsOptional()
+  @IsString()
+  @Matches(SIGNED_MONEY_PATTERN, { message: `openingBalance ${SIGNED_MONEY_MESSAGE}` })
+  openingBalance?: string;
+
+  /** Needs supplier.due.view. Leave out (or null) for no limit; informational only. */
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `creditLimit ${MONEY_MESSAGE}` })
+  creditLimit?: string | null;
+}
+
+export class UpdateSupplierDto extends WithReason {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  nameEn?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  nameBn?: string;
+
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
+
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  address?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Matches(SIGNED_MONEY_PATTERN, { message: `openingBalance ${SIGNED_MONEY_MESSAGE}` })
+  openingBalance?: string;
+
+  /** null removes the limit. */
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `creditLimit ${MONEY_MESSAGE}` })
+  creditLimit?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
