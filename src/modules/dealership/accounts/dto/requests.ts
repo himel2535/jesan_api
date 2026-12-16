@@ -34,7 +34,18 @@ export class LedgerListQueryDto {
   to?: string;
 
   @IsOptional()
-  @IsIn(['collection', 'expense', 'purchase', 'commission_receipt', 'manual', 'supplier_payment'])
+  @IsIn([
+    'collection',
+    'expense',
+    'purchase',
+    'commission_receipt',
+    'manual',
+    'supplier_payment',
+    'capital_in',
+    'capital_out',
+    'transfer_in',
+    'transfer_out',
+  ])
   type?: string;
 }
 

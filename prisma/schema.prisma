@@ -28,37 +28,40 @@ model Business {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  access                   UserBusinessAccess[]
-  rolePermissions          RolePermission[]
-  auditLogs                AuditLog[]
-  documentCounters         DocumentCounter[]
-  productCategories        ProductCategory[]
-  products                 Product[]
-  customers                Customer[]
-  suppliers                Supplier[]
-  changeRequests           ChangeRequest[]
-  purchases                Purchase[]
-  purchaseItems            PurchaseItem[]
-  stockMovements           StockMovement[]
-  inventoryCostCorrections InventoryCostCorrection[]
-  inventoryBatches         InventoryBatch[]
-  inventoryBatchEvents     InventoryBatchEvent[]
-  deliveryAllocations      DeliveryItemAllocation[]
-  inventoryBackfillRuns    InventoryBackfillRun[]
-  purchaseCounters         MonthlyPurchaseCounter[]
-  salesOrders              SalesOrder[]
-  salesOrderItems          SalesOrderItem[]
-  deliveries               Delivery[]
-  deliveryItems            DeliveryItem[]
-  collections              Collection[]
-  customerLedger           CustomerLedgerEntry[]
-  supplierLedger           SupplierLedgerEntry[]
-  supplierPayments         SupplierPayment[]
-  expenseCategories        ExpenseCategory[]
-  expenses                 Expense[]
-  commissionReceipts       CommissionReceipt[]
-  ledgerEntries            BusinessLedgerEntry[]
-  openingBalances          OpeningBalance[]
+  access                     UserBusinessAccess[]
+  rolePermissions            RolePermission[]
+  auditLogs                  AuditLog[]
+  documentCounters           DocumentCounter[]
+  productCategories          ProductCategory[]
+  products                   Product[]
+  customers                  Customer[]
+  suppliers                  Supplier[]
+  changeRequests             ChangeRequest[]
+  purchases                  Purchase[]
+  purchaseItems              PurchaseItem[]
+  stockMovements             StockMovement[]
+  inventoryCostCorrections   InventoryCostCorrection[]
+  inventoryBatches           InventoryBatch[]
+  inventoryBatchEvents       InventoryBatchEvent[]
+  deliveryAllocations        DeliveryItemAllocation[]
+  inventoryBackfillRuns      InventoryBackfillRun[]
+  purchaseCounters           MonthlyPurchaseCounter[]
+  salesOrders                SalesOrder[]
+  salesOrderItems            SalesOrderItem[]
+  deliveries                 Delivery[]
+  deliveryItems              DeliveryItem[]
+  collections                Collection[]
+  customerLedger             CustomerLedgerEntry[]
+  supplierLedger             SupplierLedgerEntry[]
+  supplierPayments           SupplierPayment[]
+  expenseCategories          ExpenseCategory[]
+  expenses                   Expense[]
+  commissionReceipts         CommissionReceipt[]
+  ledgerEntries              BusinessLedgerEntry[]
+  openingBalances            OpeningBalance[]
+  capitalEntries             CapitalEntry[]
+  fundTransfers              FundTransfer[]            @relation("fundTransferBusiness")
+  fundTransfersAsCounterpart FundTransfer[]            @relation("fundTransferCounterpart")
 
   @@map("businesses")
 }
@@ -122,6 +125,10 @@ model User {
   updatedSupplierPayments  SupplierPayment[]         @relation("updatedSupplierPayments")
   voidedSupplierPayments   SupplierPayment[]         @relation("voidedSupplierPayments")
   createdLedgerEntries     BusinessLedgerEntry[]
+  createdCapitalEntries    CapitalEntry[]            @relation("createdCapitalEntries")
+  voidedCapitalEntries     CapitalEntry[]            @relation("voidedCapitalEntries")
+  createdFundTransfers     FundTransfer[]            @relation("createdFundTransfers")
+  voidedFundTransfers      FundTransfer[]            @relation("voidedFundTransfers")
   stockMovements           StockMovement[]
   inventoryCostCorrections InventoryCostCorrection[]
   inventoryBatchEvents     InventoryBatchEvent[]
@@ -433,43 +440,43 @@ model Customer {
 }
 
 model Supplier {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  businessId  String   @map("business_id") @db.Uuid
-  code        String   @db.VarChar(32)
-  nameEn      String   @map("name_en") @db.VarChar(120)
-  nameBn      String   @map("name_bn") @db.VarChar(120)
-  phone       String?  @db.VarChar(20)
-  address     String?  @db.VarChar(255)
+  id              String   @id @default(uuid(7)) @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  code            String   @db.VarChar(32)
+  nameEn          String   @map("name_en") @db.VarChar(120)
+  nameBn          String   @map("name_bn") @db.VarChar(120)
+  phone           String?  @db.VarChar(20)
+  address         String?  @db.VarChar(255)
   /// The principal supplier of a dealership (one per business, enforced by a
   /// partial unique index in the migration).
-  isPrincipal Boolean  @default(false) @map("is_principal")
+  isPrincipal     Boolean  @default(false) @map("is_principal")
   /// Null means no limit. Informational only: a purchase on credit is never
   /// blocked by it (owner's decision, 2026-12-15).
-  creditLimit Decimal? @map("credit_limit") @db.Decimal(14, 2)
+  creditLimit     Decimal? @map("credit_limit") @db.Decimal(14, 2)
   /// Positive: we owe the supplier. Negative: an advance we paid ahead of purchases.
-  openingBalance  Decimal @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  openingBalance  Decimal  @default(0) @map("opening_balance") @db.Decimal(14, 2)
   /// Kept up to date in the same transaction as every purchase and payment,
   /// so due lists never add up all transactions.
-  currentBalance  Decimal @default(0) @map("current_balance") @db.Decimal(14, 2)
+  currentBalance  Decimal  @default(0) @map("current_balance") @db.Decimal(14, 2)
   /// Value of active purchases and sum of active payments. Always:
   /// current_balance = opening_balance + purchased_amount - paid_amount.
-  purchasedAmount Decimal @default(0) @map("purchased_amount") @db.Decimal(14, 2)
-  paidAmount      Decimal @default(0) @map("paid_amount") @db.Decimal(14, 2)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdBy   String?  @map("created_by") @db.Uuid
-  updatedBy   String?  @map("updated_by") @db.Uuid
+  purchasedAmount Decimal  @default(0) @map("purchased_amount") @db.Decimal(14, 2)
+  paidAmount      Decimal  @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdBy       String?  @map("created_by") @db.Uuid
+  updatedBy       String?  @map("updated_by") @db.Uuid
   /// Bumped on every change; a change request is stale when it no longer matches.
-  version     Int      @default(1)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   creator  User?    @relation("createdSuppliers", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?    @relation("updatedSuppliers", fields: [updatedBy], references: [id], onDelete: Restrict)
 
-  purchases       Purchase[]
-  ledgerEntries   SupplierLedgerEntry[]
-  payments        SupplierPayment[]
+  purchases     Purchase[]
+  ledgerEntries SupplierLedgerEntry[]
+  payments      SupplierPayment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -566,11 +573,11 @@ model Purchase {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  supplier Supplier       @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
-  creator  User           @relation("createdPurchases", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?          @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?          @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
+  business Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  supplier Supplier          @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  creator  User              @relation("createdPurchases", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?             @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?             @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
   items    PurchaseItem[]
   payments SupplierPayment[]
 
@@ -909,7 +916,8 @@ model CommissionReceipt {
 model BusinessLedgerEntry {
   id             String   @id @default(uuid(7)) @db.Uuid
   businessId     String   @map("business_id") @db.Uuid
-  /// collection, expense, purchase, commission_receipt, manual, supplier_payment.
+  /// collection, expense, purchase, commission_receipt, manual, supplier_payment,
+  /// capital_in, capital_out, transfer_in, transfer_out (CHECK in the migrations).
   type           String   @db.VarChar(32)
   /// in or out (CHECK in the migration).
   direction      String   @db.VarChar(4)
@@ -1342,4 +1350,99 @@ model Expense {
   @@index([updatedBy])
   @@index([voidedBy])
   @@map("expenses")
+}
+
+// ---------------------------------------------------------------------------
+// Capital module (2026-12-16): the owner's own money in and out of each
+// business, and money moved between the owner's businesses. Business data,
+// never deleted (void). Every active row owns exactly one active row in
+// `business_ledger_entries` (capital_in / capital_out / transfer_in /
+// transfer_out), written in the same transaction, so the cash book, the
+// Accounts summary and the fund balance can never disagree.
+// ---------------------------------------------------------------------------
+
+/// The owner putting money into the business (investment) or taking it out
+/// (withdrawal). Not income, not an expense: it moves the fund and the
+/// owner's net capital only. Never edited; a mistake is voided and re-entered.
+model CapitalEntry {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  /// From document_counters, e.g. CAP-0001.
+  code           String    @db.VarChar(32)
+  /// investment or withdrawal (CHECK in the migration).
+  kind           String    @db.VarChar(12)
+  entryDate      DateTime  @map("entry_date") @db.Date
+  /// One of the business's methods (cash, bank, bkash, ...).
+  method         String    @db.VarChar(16)
+  amount         Decimal   @db.Decimal(14, 2)
+  /// Transaction id, cheque number and the like.
+  reference      String?   @db.VarChar(64)
+  note           String?   @db.VarChar(500)
+  /// active or void (CHECK in the migration).
+  status         String    @default("active") @db.VarChar(8)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator  User     @relation("createdCapitalEntries", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider   User?    @relation("voidedCapitalEntries", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "capital_entries_business_date_idx")
+  @@index([businessId, kind, status], map: "capital_entries_business_kind_status_idx")
+  @@map("capital_entries")
+}
+
+/// Money moved from one of the owner's businesses to another. One transfer is
+/// two rows sharing `pairId`, one per business (`side` out in the sender, in
+/// the receiver), so each business only ever reads rows of its own and the
+/// usual business-data isolation holds. Both are written, and both voided, in
+/// one transaction. `kind` says what the money is: a loan (comes back later),
+/// a repayment of such a loan, or a capital transfer (stays, moves the owner's
+/// capital from one business to the other).
+model FundTransfer {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  businessId            String    @map("business_id") @db.Uuid
+  /// The same on both rows of one transfer.
+  pairId                String    @map("pair_id") @db.Uuid
+  /// out: this business sent the money; in: this business received it.
+  side                  String    @db.VarChar(3)
+  counterpartBusinessId String    @map("counterpart_business_id") @db.Uuid
+  /// From this business's document_counters, e.g. FTR-0001.
+  code                  String    @db.VarChar(32)
+  /// loan, repayment or capital (CHECK in the migration).
+  kind                  String    @db.VarChar(12)
+  entryDate             DateTime  @map("entry_date") @db.Date
+  method                String    @db.VarChar(16)
+  amount                Decimal   @db.Decimal(14, 2)
+  note                  String?   @db.VarChar(500)
+  status                String    @default("active") @db.VarChar(8)
+  /// Only on the out row (the person who sends repeats the request).
+  idempotencyKey        String?   @map("idempotency_key") @db.VarChar(64)
+  version               Int       @default(1)
+  createdBy             String    @map("created_by") @db.Uuid
+  voidedBy              String?   @map("voided_by") @db.Uuid
+  voidedAt              DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason            String?   @map("void_reason") @db.VarChar(500)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business    Business @relation("fundTransferBusiness", fields: [businessId], references: [id], onDelete: Restrict)
+  counterpart Business @relation("fundTransferCounterpart", fields: [counterpartBusinessId], references: [id], onDelete: Restrict)
+  creator     User     @relation("createdFundTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider      User?    @relation("voidedFundTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@unique([pairId, side])
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "fund_transfers_business_date_idx")
+  @@index([businessId, counterpartBusinessId, status], map: "fund_transfers_business_counterpart_idx")
+  @@map("fund_transfers")
 }

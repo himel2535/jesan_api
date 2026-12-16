@@ -20,6 +20,10 @@
 // - each supplier: current_balance = opening + purchased - paid, the ledger
 //   sums to purchased - paid, purchased = active purchases' totals, paid =
 //   active purchases' paid_amount plus active supplier payments.
+// - capital entries and fund transfers: every active row has exactly one active ledger line of
+//   the right type and amount, a void row has none, no capital/transfer ledger line lacks its
+//   row, every transfer is a pair (two rows, opposite sides, same kind/amount/date/status,
+//   pointing at each other), and no business has repaid more than it borrowed.
 // Prints any mismatch (ids and numbers only) and exits 1 if one is found.
 // Changes nothing.
 import { connect } from './seed-helpers.mjs';
@@ -131,6 +135,12 @@ try {
         SELECT business_id, CASE WHEN direction = 'in' THEN amount ELSE -amount END
           FROM business_ledger_entries
          WHERE status = 'active' AND type = 'manual'
+        UNION ALL
+        SELECT business_id, CASE WHEN kind = 'investment' THEN amount ELSE -amount END
+          FROM capital_entries WHERE status = 'active'
+        UNION ALL
+        SELECT business_id, CASE WHEN side = 'in' THEN amount ELSE -amount END
+          FROM fund_transfers WHERE status = 'active'
       ) x GROUP BY business_id)
     SELECT coalesce(l.business_id, d.business_id) AS business_id,
            coalesce(l.net, 0)::text AS ledger_net,
@@ -194,6 +204,72 @@ try {
       FROM expenses e
       LEFT JOIN expense_categories c ON c.business_id = e.business_id AND c.id = e.category_id
      WHERE e.status = 'active' AND c.id IS NULL`);
+  const capitalLines = await client.query(`
+    SELECT 'capital_entries' AS source, c.business_id, c.id, c.code
+      FROM capital_entries c
+     WHERE (SELECT count(*) FROM business_ledger_entries l
+             WHERE l.business_id = c.business_id AND l.reference_type = 'capital_entry'
+               AND l.reference_id = c.id AND l.status = 'active'
+               AND l.amount = c.amount
+               AND l.type = CASE c.kind WHEN 'investment' THEN 'capital_in' ELSE 'capital_out' END)
+           <> CASE c.status WHEN 'active' THEN 1 ELSE 0 END
+        OR (c.status = 'void' AND EXISTS (
+             SELECT 1 FROM business_ledger_entries l
+              WHERE l.business_id = c.business_id AND l.reference_type = 'capital_entry'
+                AND l.reference_id = c.id AND l.status = 'active'))
+    UNION ALL
+    SELECT 'fund_transfers', f.business_id, f.id, f.code
+      FROM fund_transfers f
+     WHERE (SELECT count(*) FROM business_ledger_entries l
+             WHERE l.business_id = f.business_id AND l.reference_type = 'fund_transfer'
+               AND l.reference_id = f.id AND l.status = 'active'
+               AND l.amount = f.amount
+               AND l.type = CASE f.side WHEN 'out' THEN 'transfer_out' ELSE 'transfer_in' END)
+           <> CASE f.status WHEN 'active' THEN 1 ELSE 0 END
+    UNION ALL
+    SELECT 'orphan ledger line', l.business_id, l.id, l.type
+      FROM business_ledger_entries l
+     WHERE l.status = 'active' AND l.type IN ('capital_in', 'capital_out', 'transfer_in', 'transfer_out')
+       AND NOT EXISTS (
+             SELECT 1 FROM capital_entries c WHERE c.business_id = l.business_id AND c.id = l.reference_id)
+       AND NOT EXISTS (
+             SELECT 1 FROM fund_transfers f WHERE f.business_id = l.business_id AND f.id = l.reference_id)`);
+  const transferPairs = await client.query(`
+    SELECT f.business_id, f.id, f.code
+      FROM fund_transfers f
+      LEFT JOIN fund_transfers o
+        ON o.pair_id = f.pair_id AND o.side <> f.side
+       AND o.business_id = f.counterpart_business_id
+       AND o.counterpart_business_id = f.business_id
+       AND o.kind = f.kind AND o.amount = f.amount
+       AND o.entry_date = f.entry_date AND o.status = f.status AND o.method = f.method
+     WHERE o.id IS NULL`);
+  const overRepaid = await client.query(`
+    SELECT business_id, counterpart_business_id,
+           sum(CASE WHEN kind = 'loan' AND side = 'in' THEN amount ELSE 0 END)::text AS borrowed,
+           sum(CASE WHEN kind = 'repayment' AND side = 'out' THEN amount ELSE 0 END)::text AS repaid
+      FROM fund_transfers
+     WHERE status = 'active' AND kind IN ('loan', 'repayment')
+     GROUP BY business_id, counterpart_business_id
+    HAVING sum(CASE WHEN kind = 'repayment' AND side = 'out' THEN amount ELSE 0 END)
+         > sum(CASE WHEN kind = 'loan' AND side = 'in' THEN amount ELSE 0 END)`);
+  for (const row of capitalLines.rows) {
+    console.error(
+      `capital/transfer ledger mismatch (${row.source}): business ${row.business_id} ${row.code} (${row.id})`,
+    );
+  }
+  for (const row of transferPairs.rows) {
+    console.error(
+      `fund transfer pair mismatch: business ${row.business_id} ${row.code} (${row.id}): ` +
+        `the other side is missing or differs`,
+    );
+  }
+  for (const row of overRepaid.rows) {
+    console.error(
+      `loan mismatch: business ${row.business_id} repaid ${row.repaid} to business ` +
+        `${row.counterpart_business_id} but borrowed only ${row.borrowed}`,
+    );
+  }
   for (const row of customers.rows) {
     console.error(
       `customer mismatch: business ${row.business_id} customer ${row.code} (${row.id}): ` +
@@ -277,7 +353,10 @@ try {
     batches.rows.length ||
     snapshots.rows.length ||
     revenue.rows.length ||
-    expenseCategories.rows.length
+    expenseCategories.rows.length ||
+    capitalLines.rows.length ||
+    transferPairs.rows.length ||
+    overRepaid.rows.length
   ) {
     process.exitCode = 1;
   } else {

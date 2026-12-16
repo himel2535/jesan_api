@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDealershipConfig } from './dealership.config';
+import { allMethods, parseDealershipConfig } from './dealership.config';
 
 describe('parseDealershipConfig', () => {
   it('reads units, the default unit, code prefixes and the principal supplier', () => {
@@ -38,6 +38,8 @@ describe('parseDealershipConfig', () => {
       collection: 'COL',
       expense: 'RE',
       supplierPayment: 'SPAY',
+      capital: 'CAP',
+      fundTransfer: 'FTR',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
@@ -81,6 +83,8 @@ describe('parseDealershipConfig', () => {
       collection: 'COL',
       expense: 'EXP',
       supplierPayment: 'SPAY',
+      capital: 'CAP',
+      fundTransfer: 'FTR',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);
@@ -95,5 +99,24 @@ describe('parseDealershipConfig', () => {
     });
     expect(config.principalSupplier).toBeNull();
     expect(parseDealershipConfig(null).units).toHaveLength(1);
+    // Nothing is blocked until the owner switches it on.
+    expect(config.fundControl).toBe('off');
+  });
+
+  it('reads the fund control switch, and treats anything but "block" as off', () => {
+    expect(parseDealershipConfig({ fundControl: 'block' }).fundControl).toBe('block');
+    expect(parseDealershipConfig({ fundControl: 'off' }).fundControl).toBe('off');
+    expect(parseDealershipConfig({ fundControl: 'BLOCK' }).fundControl).toBe('off');
+    expect(parseDealershipConfig({ fundControl: true }).fundControl).toBe('off');
+    expect(parseDealershipConfig({}).fundControl).toBe('off');
+  });
+
+  it('lists every payment method once across the three method lists', () => {
+    const config = parseDealershipConfig({
+      collectionMethods: ['cash', 'bkash'],
+      expenseMethods: ['cash', 'bank'],
+      supplierPaymentMethods: ['cheque', 'cash'],
+    });
+    expect(allMethods(config).sort()).toEqual(['bank', 'bkash', 'cash', 'cheque']);
   });
 });

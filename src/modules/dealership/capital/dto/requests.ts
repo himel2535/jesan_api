@@ -1,0 +1,176 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+
+const trim = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_MESSAGE = 'must be a date like "2026-11-18"';
+/** The slug of a business, as in `/b/:businessSlug`. */
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+// --- Capital entries -------------------------------------------------------------
+
+export class CreateCapitalEntryDto {
+  /** investment: the owner puts money in. withdrawal: the owner takes money out. */
+  @IsIn(['investment', 'withdrawal'])
+  kind!: 'investment' | 'withdrawal';
+
+  /** The business's calendar date; today (business time zone) when left out. */
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `entryDate ${DATE_MESSAGE}` })
+  entryDate?: string;
+
+  @IsString()
+  @MaxLength(16)
+  method!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(64)
+  reference?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class CapitalListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+
+  @IsOptional()
+  @IsIn(['investment', 'withdrawal'])
+  kind?: 'investment' | 'withdrawal';
+
+  @IsOptional()
+  @IsIn(['active', 'void'])
+  status?: 'active' | 'void';
+}
+
+export class VoidCapitalDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
+// --- Fund transfers between businesses ---------------------------------------------
+
+export class CreateFundTransferDto {
+  /** The business that receives the money (its slug); one the owner can enter. */
+  @IsString()
+  @Matches(SLUG_PATTERN, { message: 'toBusinessSlug must be a business slug' })
+  toBusinessSlug!: string;
+
+  /**
+   * loan: comes back later (the sender is owed, the receiver owes). repayment: pays a loan back
+   * (the sender owes the receiver). capital: stays for good and moves the owner's capital from
+   * the sender to the receiver.
+   */
+  @IsIn(['loan', 'repayment', 'capital'])
+  kind!: 'loan' | 'repayment' | 'capital';
+
+  /** The business's calendar date; today (business time zone) when left out. */
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `entryDate ${DATE_MESSAGE}` })
+  entryDate?: string;
+
+  /** A method both businesses use (cash, bank, ...). */
+  @IsString()
+  @MaxLength(16)
+  method!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class FundTransferListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+
+  @IsOptional()
+  @IsIn(['loan', 'repayment', 'capital'])
+  kind?: 'loan' | 'repayment' | 'capital';
+
+  /** out: money this business sent. in: money it received. */
+  @IsOptional()
+  @IsIn(['out', 'in'])
+  side?: 'out' | 'in';
+
+  @IsOptional()
+  @IsIn(['active', 'void'])
+  status?: 'active' | 'void';
+}
+
+export class VoidFundTransferDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
+// --- Fund settings ----------------------------------------------------------------
+
+export class UpdateFundSettingsDto {
+  /** off: nothing is checked. block: money may not leave a business that does not hold it. */
+  @IsIn(['off', 'block'])
+  fundControl!: 'off' | 'block';
+}
+
+export class FundPositionQueryDto {
+  /** `false` skips the profit cross-check (the slow part); default true. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'false' || value === '0' || value === false ? false : true,
+  )
+  check: boolean = true;
+}

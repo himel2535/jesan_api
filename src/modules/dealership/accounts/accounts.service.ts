@@ -22,6 +22,10 @@ const LEDGER_TYPES: LedgerEntryType[] = [
   'commission_receipt',
   'manual',
   'supplier_payment',
+  'capital_in',
+  'capital_out',
+  'transfer_in',
+  'transfer_out',
 ];
 
 /** A manual entry may be dated at most this many days back. */

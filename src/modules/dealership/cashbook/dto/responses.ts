@@ -20,6 +20,12 @@ class CashBookTotals {
   /** Entered by hand on the Accounts page, in and out. */
   @Expose() manualIn!: string;
   @Expose() manualOut!: string;
+  /** The owner's capital put in / taken out (Capital page). */
+  @Expose() capitalIn!: string;
+  @Expose() capitalOut!: string;
+  /** Money received from / sent to another of the owner's businesses. */
+  @Expose() transferIn!: string;
+  @Expose() transferOut!: string;
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;

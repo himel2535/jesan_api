@@ -305,6 +305,7 @@ class CombinedProfitBridge {
   @Expose() creditSales!: string;
   @Expose() stockBuildUp!: string;
   @Expose() manualNet!: string;
+  @Expose() financingNet!: string;
 }
 
 class CombinedProfit {

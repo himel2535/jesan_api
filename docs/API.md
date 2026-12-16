@@ -2059,6 +2059,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "totals": {
     "collections": "9500.00", "commission": "0.00", "expenses": "2000.00", "purchases": "1000.00",
     "supplierPayments": "0.00", "manualIn": "0.00", "manualOut": "0.00",
+    "capitalIn": "0.00", "capitalOut": "0.00", "transferIn": "0.00", "transferOut": "0.00",
     "in": "9500.00", "out": "3000.00", "net": "6500.00",
     "cashIn": "6000.00", "cashOut": "2500.00", "cashNet": "3500.00"
   },
@@ -2077,6 +2078,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - `days` শুধু কিছু ঘটেছে এমন দিনগুলো, পুরনো থেকে নতুন; পাতাভাগ দিনের উপর (১০টা)।
 - **প্রতিটা দিনের সারিতে** `in` = `collections` + `commission` + `otherIn`, আর `out` = `expenses` + `purchases` + `otherOut`; `closing` = `opening` + `in` − `out`। `otherIn`/`otherOut` = হাতে বসানো এন্ট্রি (`manual`) ও সরবরাহকারী পেমেন্ট (`supplier_payment`), অর্থাৎ উপরে নাম ধরে না থাকা প্রতিটা ধরন (নতুন ২০২৬-১২-০৯)।
 - `totals.commission` / `supplierPayments` / `manualIn` / `manualOut` ঘরগুলোও নতুন ২০২৬-১২-০৯।
+- `totals.capitalIn` / `capitalOut` / `transferIn` / `transferOut` নতুন ২০২৬-১২-১৬ (পুঁজি ও ব্যবসাগুলোর মধ্যে টাকা সরানো, §১৪-গ)। দিনের সারিতে এগুলো `otherIn`/`otherOut`-এ পড়ে, তাই যোগফল আগের মতোই মেলে।
 - `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা। পদ্ধতি ছাড়া টাকা (কমিশন রসিদের `method` থাকে না) **`"unassigned"`** সারিতে আসে, `isCash: false` — শুধু যখন এমন টাকা সত্যিই নড়েছে (নতুন ২০২৬-১২-০৯; এটা ব্যবসার কোনো পদ্ধতি নয়, তাই কাজ না হলে সারিটাও নেই)। `dashboard/cashbook`-এর `unassigned` বালতির মতোই।
 - বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না (তাদের খাতার সারির `status` তখন `void`)।
 - **`cashIn`/`cashOut`/`cashNet`**: শুধু যেসব সারির `method` ব্যবসার `cashMethodKeys`-এ আছে। পদ্ধতি ছাড়া টাকা (কমিশন) আর টাইপ করা মাস — কোনোটাই নগদ বা ব্যাংক নয়, তাই এতে নেই।
@@ -2254,6 +2256,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ব্যবসার সব টাকার movement এক জায়গায় (general ledger): আদায়, খরচ, কেনা, কমিশন রসিদ — এগুলো নিজ নিজ module থেকেই স্বয়ংক্রিয়ভাবে বসে — আর হাতে দেওয়া entry ও সরবরাহকারীর পেমেন্ট, এই দুটো সরাসরি এখানে। সব পথ `/api/v1/b/:businessSlug/accounts/...`-এর নিচে। `GET reports/dues` (অংশ ১৩) অপরিবর্তিত; `totalDue`/`totalAdvance` এখানে আর তার হিসাব একই উৎস (গ্রাহকের `currentBalance`), কিন্তু এখানে তারিখ-নিরপেক্ষ সার্বক্ষণিক স্নাপশট।
 
 ### সারাংশ
+
+**`byType`-এ নতুন (২০২৬-১২-১৬) `capital_in`, `capital_out`, `transfer_in`, `transfer_out`; `GET accounts/ledger?type=`-ও এই চারটা নেয়।**
 
 **`GET accounts/summary?from=&to=`** (`ledger.view`): **`net` হলো নিট নগদ প্রবাহ (টাকা ঢোকা − টাকা বেরোনো), লাভ নয়** — বিক্রির টাকা এতে নেই (শুধু আদায়), আর কেনার পুরো টাকা এতে আছে (গুদামে পড়ে থাকা মালও), তাই একই সময়ে লাভ ধনাত্মক আর এই `net` ঋণাত্মক হওয়া স্বাভাবিক। লাভ আর এই সংখ্যার পুরো পার্থক্যটা `dashboard/finance-summary`-র `cashFlowNet` + `bridge`-এ ভেঙে দেখানো আছে, আর frontend-এ নামটাই "নিট নগদ প্রবাহ"। না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ)। এই টাইপ করা অংশ `byType`-এর শেষ লাইন `opening_balance`-এ আলাদা দেখায় (**নতুন, ২০২৬-১২-০৯**), তাই `byType`-এর সব `in` যোগ করলে `totalIn` আর সব `out` যোগ করলে `totalOut` হয়। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
 
@@ -2466,7 +2470,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 **নিট লাভ ≠ নিট নগদ প্রবাহ, আর সেটা ভুল নয়** (নতুন ২০২৬-১২-০৯): `cashFlowNet` ঘরে একই সময়ের **টাকা ঢোকা − টাকা বেরোনো** আসে, অর্থাৎ `accounts/summary`-র `net`-এর হুবহু সমান সংখ্যা, আর `bridge` ঘরে পুরো পার্থক্যটা কী দিয়ে তৈরি:
 
 ```
-netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = cashFlowNet   (হুবহু, পয়সাসহ)
+netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + bridge.financingNet = cashFlowNet   (হুবহু, পয়সাসহ)
 ```
 
 | ঘর | মানে | হিসাব |
@@ -2474,6 +2478,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 | `bridge.creditSales` | বাকিতে বিক্রি — ডেলিভারি হয়েছে, টাকা আসেনি | `sales − collection` |
 | `bridge.stockBuildUp` | গুদামে জমা মাল — টাকা বেরিয়েছে, এখনো খরচ নয় | খাতার `purchase` + `supplier_payment` − `cogs` |
 | `bridge.manualNet` | Accounts পেজে হাতে বসানো এন্ট্রি, যা লাভের হিসাবে নেই | `manual` out − `manual` in |
+| `bridge.financingNet` | পুঁজি ঢোকা/বেরোনো ও অন্য ব্যবসার সাথে টাকা সরানো (নতুন ২০২৬-১২-১৬): লাভও নয়, মালও নয় | (`capital_in` + `transfer_in`) − (`capital_out` + `transfer_out`) |
 
 টাইপ করা মাসের কেনা দুই দিকেই (ওই মাসের cost হিসেবে আর নগদ out হিসেবে) থাকে, তাই এই অভেদে কাটাকাটি হয়ে যায়। `bridge`-এর কেনা ও সরবরাহকারী পেমেন্ট **খাতা** থেকে (Accounts পেজের মতো), উপরের `totalPurchase` কার্ডের মতো `purchases` টেবিল থেকে নয়। অভেদটা টেস্টে বাঁধা (`test/profit-and-cash-agree.e2e-spec.ts`)।
 
@@ -2497,7 +2502,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
   "openingStockValue": "356000.00", "closingStockValue": "588000.00",
   "cogs": "454750.00", "grossProfit": "30450.00", "netProfit": "60450.00",
   "cashFlowNet": "45750.00",
-  "bridge": { "creditSales": "159450.00", "stockBuildUp": "-144750.00", "manualNet": "0.00" },
+  "bridge": { "creditSales": "159450.00", "stockBuildUp": "-144750.00", "manualNet": "0.00", "financingNet": "0.00" },
   "uncostedQuantityDelivered": "0.000", "uncostedQuantityOnHand": "0.000",
   "uncostedDeliveryLines": 0, "productsWithUnknownCostStock": 0, "costComplete": true
 }
@@ -2674,6 +2679,86 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet = 
 | 400 | `NOTHING_TO_CHANGE` | সংশোধনে কোনো ঘরই বদলায়নি |
 | 404 | `OPENING_BALANCE_NOT_FOUND` | সারি নেই বা অন্য ব্যবসার |
 | 409 | `OPENING_BALANCE_DUPLICATE` | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
+
+---
+
+## ১৪-গ. পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ড (নতুন ২০২৬-১২-১৬)
+
+মালিক একজনই; তিনি ভিন্ন ভিন্ন ব্যবসায় টাকা ঢালেন। তাই অংশীদার বা লাভ-ভাগ নেই। প্রতিটা ব্যবসা জানে তার হাতে কত টাকা আছে, মালিকের নিজের পুঁজি কত, আর বাকিটা কী (মাল, গ্রাহকের বাকি, সরবরাহকারীর দেনা)।
+
+**সব endpoint owner-only** (`capital.view` / `capital.manage`): শুধু platform owner; ব্যবসা-স্তরের `owner` রোলও 403। টাকার প্রতিটা নড়াচড়া ব্যবসার একই খাতায় (`business_ledger_entries`) নতুন চার ধরনে ওঠে (`capital_in`, `capital_out`, `transfer_in`, `transfer_out`), তাই ক্যাশ বই, Accounts, ড্যাশবোর্ড আর ফান্ডের সংখ্যা সবসময় এক। কিছু মোছা হয় না, বাতিল (void) হয় — খাতার সারিও একই transaction-এ বাতিল। টাকা পুরো টাকার অঙ্কে (`"500000"`), পয়সা নয়।
+
+### পুঁজি: `b/:businessSlug/capital`
+
+- **`POST capital`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200 ও আগেরটাই): `{ "kind": "investment" | "withdrawal", "method": "cash", "amount": "2000000", "entryDate"?: "YYYY-MM-DD", "reference"?, "note"? }`। সাড়া 201: `{ id, code ("CAP-0001"), kind, entryDate, method, amount, reference, note, status, version, createdBy, createdAt, voidedAt, voidReason, voidedBy }`। `investment` = মালিক ব্যবসায় টাকা দিলেন (ফান্ড বাড়ে); `withdrawal` = মালিক টাকা তুললেন (ফান্ড কমে; ফান্ড-নিয়ন্ত্রণ চালু থাকলে ব্যবসার হাতে না থাকলে আটকায়)। তারিখ না দিলে আজ (ব্যবসার সময়-অঞ্চল); পেছনের তারিখ চলে, ভবিষ্যতের নয়।
+- **`GET capital?kind=&status=&from=&to=&page=`** (`capital.view`): `{ items, page, pageSize, total }`। **`GET capital/:id`**।
+- **`POST capital/:id/void`** (`capital.manage`): `{ "reason": "..." }` (৩–৫০০ অক্ষর)। বিনিয়োগ বাতিল করলে ব্যবসার হাতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT` (ফান্ড-নিয়ন্ত্রণ চালু থাকলে)।
+
+### ব্যবসাগুলোর মধ্যে টাকা সরানো: `b/:businessSlug/fund-transfers`
+
+একটা সরানো = দুই ব্যবসায় দুটো সারি (`side: "out"` ও `"in"`, একই `pairId`) আর দুই খাতার দুটো সারি, সব একই transaction-এ। এক ব্যবসা শুধু নিজের সারি দেখে। প্রাপক ব্যবসা অবশ্যই এমন হতে হবে যেখানে মালিকের `capital.manage` আছে।
+
+- **`POST fund-transfers`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক): `{ "toBusinessSlug": "pr-trade", "kind": "loan" | "repayment" | "capital", "method": "cash", "amount": "300000", "entryDate"?, "note"? }`। এই ব্যবসা (URL-এর) টাকা **পাঠায়**।
+  - `loan`: ফেরত আসবে। প্রেরক পাবে (প্রাপ্য), প্রাপক দেবে (দেনা)। কোনো ব্যবসার লাভ-ক্ষতি বদলায় না।
+  - `repayment`: ঋণ শোধ। পাঠানো ব্যবসা যত ধার নিয়েছে তার বেশি ফেরত দেওয়া যায় না (409 `REPAYMENT_TOO_LARGE`)।
+  - `capital`: স্থায়ী। প্রেরকের পুঁজি কমে, প্রাপকের বাড়ে।
+  - সাড়া 201: প্রেরকের সারি `{ id, code ("FTR-0001"), pairId, side: "out", counterpart: { slug, nameEn, nameBn }, kind, entryDate, method, amount, note, status, version, createdBy, createdAt, voidedAt, voidReason, voidedBy }`।
+  - প্রেরকের ফান্ডে না থাকলে (নিয়ন্ত্রণ চালু) 409 `FUND_INSUFFICIENT`।
+- **`GET fund-transfers?kind=&side=&status=&from=&to=&page=`**, **`GET fund-transfers/:id`** (`capital.view`)।
+- **`POST fund-transfers/:id/void`** (`capital.manage`, `{ "reason" }`): যেকোনো পাশ থেকে বাতিল করা যায়; দুই ব্যবসার সারি ও খাতা একসাথে বাতিল। প্রাপকের হাতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT`; যে ঋণের উপর শোধ আছে তা বাতিল করতে চাইলে 409 `FUND_TRANSFER_HAS_REPAYMENTS` (আগে শোধ বাতিল করুন)।
+
+### ফান্ড: `b/:businessSlug/fund`
+
+- **`GET fund/position?check=true`** (`capital.view`): ব্যবসার আজকের অবস্থান।
+
+```json
+{
+  "asOf": "2026-12-16", "fundControl": "off",
+  "fund": { "total": "1200000.00", "ledgerNet": "1200000.00", "openingMonthsNet": "0.00",
+            "byMethod": [{ "method": "cash", "in": "2400000.00", "out": "1200000.00", "net": "1200000.00" }] },
+  "capital": { "invested": "2000000.00", "withdrawn": "0.00", "transferredIn": "0.00", "transferredOut": "0.00", "net": "2000000.00" },
+  "stock": { "value": "900000.00", "uncostedQuantity": "0.000", "costComplete": true },
+  "assets": { "fund": "1200000.00", "stock": "900000.00", "customerReceivable": "300000.00",
+              "supplierAdvance": "0.00", "interBusinessReceivable": "0.00", "total": "2400000.00" },
+  "liabilities": { "supplierPayable": "300000.00", "customerAdvance": "0.00", "interBusinessPayable": "0.00", "total": "300000.00" },
+  "netWorth": "2100000.00", "retained": "100000.00", "safeToMove": "900000.00",
+  "profitCheck": { "netProfit": "100000.00", "manualNet": "0.00", "customerOpeningBalances": "0.00",
+                   "supplierOpeningBalances": "0.00", "openingMonthsCreditSales": "0.00",
+                   "expectedRetained": "100000.00", "retained": "100000.00", "difference": "0.00", "balanced": true }
+}
+```
+
+  - `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
+  - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
+  - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
+- **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
+- **`GET fund/settings`** (`capital.view`) → `{ fundControl: "off" | "block", fundBalance }`। **`PATCH fund/settings`** (`capital.manage`) `{ "fundControl": "block" }` → একই আকারের সাড়া। বদল audit-এ (আগের/পরের মান)।
+
+### ফান্ড-নিয়ন্ত্রণ (`fundControl`)
+
+`block` চালু থাকলে **ব্যবসার হাতে যত টাকা আছে তার বেশি বেরোতে পারে না**: কেনার নগদ অংশ, সরবরাহকারীকে পেমেন্ট, খরচ, হাতে-দেওয়া out এন্ট্রি, পুঁজি তোলা, টাকা পাঠানো, এবং এগুলোর যেকোনোটা পরে বাড়িয়ে সংশোধন (শুধু বাড়তি অংশ ধরা হয়)। বাকিতে কেনায় টাকা বেরোয় না, তাই আটকায় না। ডিফল্ট `off`: চালু না করা পর্যন্ত কিছু বদলায় না। দুটো একসঙ্গে খরচ করলেও একটা ব্যবসার ভেতরে ক্রমানুসারে চেক হয় (দুটোই একই ব্যালেন্সে পাস করতে পারে না)।
+
+সীমা: ইতিমধ্যে থাকা অন্য মডিউলের টাকা-ঢোকা এন্ট্রি (যেমন আদায়) পরে বাতিল করলে ফান্ড ঋণাত্মক হতে পারে; এটা আটকানো হয় না, `fund/position`-এ ঋণাত্মক ফান্ড হিসেবে দেখা যায়।
+
+### ত্রুটি
+
+| Status | `code` (`field`) | কখন |
+|---|---|---|
+| 400 | `AMOUNT_TOO_SMALL` (`amount`) | টাকা শূন্য |
+| 400 | `CAPITAL_METHOD_UNKNOWN` (`method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
+| 400 | `CAPITAL_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের |
+| 400 | `TRANSFER_METHOD_UNKNOWN` (`method`) | পদ্ধতি দুই ব্যবসার কোনো একটার তালিকায় নেই |
+| 400 | `TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | একই |
+| 400 | `COUNTERPART_BUSINESS_INVALID` (`toBusinessSlug`) | নিজের ব্যবসাতেই পাঠানো |
+| 404 | `COUNTERPART_BUSINESS_NOT_FOUND` (`toBusinessSlug`) | ব্যবসা নেই, বা মালিক সেখানে ঢুকতে পারেন না (দুটোর উত্তর হুবহু এক) |
+| 404 | `CAPITAL_ENTRY_NOT_FOUND` | এই ব্যবসায় এমন entry নেই (অন্য ব্যবসারটাও একই) |
+| 404 | `FUND_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন সরানো নেই (অন্য ব্যবসারটাও একই) |
+| 409 | `FUND_INSUFFICIENT` | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না |
+| 409 | `REPAYMENT_TOO_LARGE` (`amount`) | যত ধার নিয়েছে/ফেরত দেয়নি তার বেশি শোধ |
+| 409 | `CAPITAL_ENTRY_ALREADY_VOID` | আগেই বাতিল |
+| 409 | `FUND_TRANSFER_ALREADY_VOID` | আগেই বাতিল |
+| 409 | `FUND_TRANSFER_HAS_REPAYMENTS` | যে ঋণের উপর শোধ আছে তা বাতিল |
+| 403 | — | `capital.*` অনুমতি নেই (মালিক ছাড়া সবাই) |
 
 ---
 
@@ -2911,6 +2996,8 @@ Retry-After: 60
 | `users.manage` | core | **হ্যাঁ** | | | | ইউজার তৈরি, রোল বদল, নিষ্ক্রিয়, রিসেট |
 | `roles.manage` | core | **হ্যাঁ** | | | | রোলের অনুমতি দেখা ও বদলানো |
 | `audit.view` | core | **হ্যাঁ** | | | | audit log দেখা (API পরে) |
+| `capital.view` | dealership | **হ্যাঁ** | | | | পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ডের অবস্থান দেখা |
+| `capital.manage` | dealership | **হ্যাঁ** | | | | পুঁজি যোগ/তোলা, টাকা সরানো, বাতিল, ফান্ড-নিয়ন্ত্রণ চালু/বন্ধ |
 | `change.request` | core | | ✓ | ✓ | ✓ | সংশোধন/বাতিলের অনুরোধ পাঠানো |
 | `change.view.own` | core | | ✓ | ✓ | ✓ | নিজের অনুরোধ দেখা ও তুলে নেওয়া |
 | `change.view.all` | core | | | | | সবার অনুরোধ দেখা, ব্যাজ |

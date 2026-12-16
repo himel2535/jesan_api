@@ -4,7 +4,8 @@
 //          user_business_access, businesses (the table structure is untouched).
 // DELETED: products, product and expense categories, customers, suppliers,
 //          purchases, stock, orders, deliveries, collections, ledgers,
-//          expenses, opening balances, commission receipts, change requests,
+//          expenses, opening balances, commission receipts, capital entries,
+//          fund transfers, change requests,
 //          audit logs, document counters (numbering starts again).
 // Afterwards `npm run db:seed` puts back each business's principal supplier
 // and its default expense kinds (it never touches users or roles).
@@ -18,6 +19,8 @@ import { connect } from './seed-helpers.mjs';
 
 // Children before parents (foreign keys are RESTRICT).
 const TABLES = [
+  { table: 'fund_transfers' },
+  { table: 'capital_entries' },
   { table: 'delivery_item_allocations' },
   { table: 'inventory_batch_events' },
   { table: 'inventory_cost_corrections' },
