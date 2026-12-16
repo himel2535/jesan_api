@@ -546,7 +546,8 @@ export class DashboardService {
     //   creditSales   bags sold but not yet paid for (sales the cash has not arrived for)
     //   stockBuildUp  money paid for bags still in the warehouse (paid out, not yet a cost)
     //   manualNet     cash moved by hand that profit knows nothing about
-    // Identity, held by a test: netProfit − creditSales − stockBuildUp − manualNet is exactly
+    //   financingNet  capital in/out and money moved to or from other businesses
+    // Identity, held by a test: netProfit − creditSales − stockBuildUp − manualNet + financingNet is exactly
     // `cashFlowNet`, and `cashFlowNet` is exactly `accounts/summary.net` over the same window
     // (the owner-typed months' purchase cancels: it is this period's cost and its cash out).
     // The purchase and supplier-payment figures come from the ledger, like the Accounts page,
@@ -556,7 +557,17 @@ export class DashboardService {
       .add(amountOf('supplier_payment', 'out'))
       .sub(cogs);
     const manualNet = amountOf('manual', 'out').sub(amountOf('manual', 'in'));
-    const cashFlowNet = netProfit.sub(creditSales).sub(stockBuildUp).sub(manualNet);
+    // Capital put in or taken out, and money moved to or from another business, are cash that
+    // is neither profit nor stock: the fourth and last difference.
+    const financingNet = amountOf('capital_in', 'in')
+      .add(amountOf('transfer_in', 'in'))
+      .sub(amountOf('capital_out', 'out'))
+      .sub(amountOf('transfer_out', 'out'));
+    const cashFlowNet = netProfit
+      .sub(creditSales)
+      .sub(stockBuildUp)
+      .sub(manualNet)
+      .add(financingNet);
 
     return {
       from,
@@ -582,6 +593,7 @@ export class DashboardService {
         creditSales: moneyString(creditSales.toDecimalPlaces(2)),
         stockBuildUp: moneyString(stockBuildUp.toDecimalPlaces(2)),
         manualNet: moneyString(manualNet.toDecimalPlaces(2)),
+        financingNet: moneyString(financingNet.toDecimalPlaces(2)),
       },
       // Non-zero means cost of goods sold is understated by an unknown amount,
       // so the dashboard warns rather than presenting the profit as complete.

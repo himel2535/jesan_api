@@ -32,6 +32,8 @@ class ProfitCashBridge {
   @Expose() stockBuildUp!: string;
   /** Cash moved by hand on the Accounts page, out minus in; profit knows nothing of it. */
   @Expose() manualNet!: string;
+  /** Capital put in or taken out, and money moved to or from other businesses: in minus out. */
+  @Expose() financingNet!: string;
 }
 
 export class FinanceSummaryResponse {
@@ -73,7 +75,7 @@ export class FinanceSummaryResponse {
    * answer different questions and their difference is not an error.
    */
   @VisibleWith('profit.view') cashFlowNet!: string;
-  /** netProfit − creditSales − stockBuildUp − manualNet = cashFlowNet, exactly. */
+  /** netProfit − creditSales − stockBuildUp − manualNet + financingNet = cashFlowNet, exactly. */
   @VisibleWith('profit.view') @Type(() => ProfitCashBridge) bridge!: ProfitCashBridge;
   /** Bags delivered in the window with no cost basis; above zero, cogs is understated. */
   @VisibleWith('profit.view') uncostedQuantityDelivered!: string;

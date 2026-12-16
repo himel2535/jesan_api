@@ -91,6 +91,15 @@ import {
 } from './sales/sales.controllers';
 import { OpeningBalancesController } from './opening-balances/opening-balances.controller';
 import { OpeningBalancesService } from './opening-balances/opening-balances.service';
+import {
+  CapitalController,
+  FundController,
+  FundTransfersController,
+} from './capital/capital.controller';
+import { CapitalService } from './capital/capital.service';
+import { FundPositionService } from './capital/fund-position.service';
+import { FundTransfersService } from './capital/fund-transfers.service';
+import { FundService } from './capital/fund.service';
 
 @Module({
   imports: [PermissionsModule, ApprovalsModule],
@@ -122,6 +131,9 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     AccountsController,
     DashboardController,
     OpeningBalancesController,
+    CapitalController,
+    FundTransfersController,
+    FundController,
   ],
   providers: [
     DealershipContext,
@@ -163,6 +175,10 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
     AccountsService,
     DashboardService,
     OpeningBalancesService,
+    FundService,
+    CapitalService,
+    FundTransfersService,
+    FundPositionService,
   ],
 })
 export class DealershipModule {

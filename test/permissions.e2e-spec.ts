@@ -17,6 +17,8 @@ const OWNER_ONLY = [
   'users.manage',
   'roles.manage',
   'audit.view',
+  'capital.view',
+  'capital.manage',
 ];
 
 interface MeBody {

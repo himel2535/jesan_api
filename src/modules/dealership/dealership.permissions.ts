@@ -29,6 +29,8 @@ export const DEALERSHIP_TENANT_MODELS = [
   'CommissionReceipt',
   'BusinessLedgerEntry',
   'OpeningBalance',
+  'CapitalEntry',
+  'FundTransfer',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
@@ -123,5 +125,10 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     // Who can set the owner's dashboard preferences (e.g. the monthly purchase
     // target bags). Owner only: a staff member never changes the owner's targets.
     { key: 'dashboard.settings.manage', ownerOnly: true },
+    // The owner's own money: capital put in or taken out, money moved between the
+    // owner's businesses, the fund position and the "block when there is not enough
+    // money" switch. Owner only: nobody but the platform owner can hold these.
+    { key: 'capital.view', ownerOnly: true },
+    { key: 'capital.manage', ownerOnly: true },
   ],
 };

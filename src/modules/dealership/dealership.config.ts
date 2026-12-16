@@ -20,6 +20,8 @@ export interface DealershipConfig {
     collection: string;
     expense: string;
     supplierPayment: string;
+    capital: string;
+    fundTransfer: string;
   };
   principalSupplier: { nameEn: string; nameBn: string } | null;
   /** IANA time zone for business dates (purchase dates, months). */
@@ -44,7 +46,18 @@ export interface DealershipConfig {
    * mobile banking in the cash book.
    */
   cashMethodKeys: string[];
+  /**
+   * What happens when money would leave a business that does not hold enough of it:
+   * 'off' (the default: nothing is checked, as before the capital module) or 'block'
+   * (a purchase payment, supplier payment, expense, withdrawal or transfer beyond the
+   * fund balance is refused with 409 FUND_INSUFFICIENT). Switched by the owner per
+   * business (`PUT fund/settings`), never on by itself, so a business that has not yet
+   * recorded its capital is not stopped.
+   */
+  fundControl: FundControlMode;
 }
+
+export type FundControlMode = 'off' | 'block';
 
 const DEFAULT_TIMEZONE = 'Asia/Dhaka';
 
@@ -74,6 +87,17 @@ function methodList(value: unknown, fallback: readonly string[]): string[] {
       )
     : [];
   return listed.length > 0 ? listed : [...fallback];
+}
+
+/** Every way money may move in or out of a business: the three method lists together. */
+export function allMethods(config: DealershipConfig): string[] {
+  return [
+    ...new Set([
+      ...config.collectionMethods,
+      ...config.expenseMethods,
+      ...config.supplierPaymentMethods,
+    ]),
+  ];
 }
 
 const FALLBACK_UNIT: DealershipUnit = { key: 'unit', nameEn: 'Unit', nameBn: 'একক', decimals: 0 };
@@ -147,6 +171,8 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
       collection: prefix(prefixes['collection'], 'COL'),
       expense: prefix(prefixes['expense'], 'EXP'),
       supplierPayment: prefix(prefixes['supplierPayment'], 'SPAY'),
+      capital: prefix(prefixes['capital'], 'CAP'),
+      fundTransfer: prefix(prefixes['fundTransfer'], 'FTR'),
     },
     principalSupplier: principalName
       ? { nameEn: principalName, nameBn: text(principal['nameBn'], principalName) }
@@ -159,5 +185,6 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
     expenseMethods: methodList(config['expenseMethods'], collectionMethods),
     supplierPaymentMethods: methodList(config['supplierPaymentMethods'], collectionMethods),
     cashMethodKeys: methodList(config['cashMethodKeys'], DEFAULT_CASH_METHOD_KEYS),
+    fundControl: config['fundControl'] === 'block' ? 'block' : 'off',
   };
 }
