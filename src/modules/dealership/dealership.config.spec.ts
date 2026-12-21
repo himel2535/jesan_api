@@ -40,6 +40,7 @@ describe('parseDealershipConfig', () => {
       supplierPayment: 'SPAY',
       capital: 'CAP',
       fundTransfer: 'FTR',
+      investor: 'INV',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
@@ -85,6 +86,7 @@ describe('parseDealershipConfig', () => {
       supplierPayment: 'SPAY',
       capital: 'CAP',
       fundTransfer: 'FTR',
+      investor: 'INV',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);

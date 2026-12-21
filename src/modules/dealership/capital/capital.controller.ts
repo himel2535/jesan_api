@@ -24,9 +24,12 @@ import {
   CapitalListQueryDto,
   CreateCapitalEntryDto,
   CreateFundTransferDto,
+  CreateInvestorDto,
   FundPositionQueryDto,
   FundTransferListQueryDto,
+  InvestorListQueryDto,
   UpdateFundSettingsDto,
+  UpdateInvestorDto,
   VoidCapitalDto,
   VoidFundTransferDto,
 } from './dto/requests';
@@ -38,9 +41,12 @@ import {
   FundTransferListResponse,
   FundTransferResponse,
   InterBusinessResponse,
+  InvestorListResponse,
+  InvestorResponse,
 } from './dto/responses';
 import { FundPositionService } from './fund-position.service';
 import { FundTransfersService } from './fund-transfers.service';
+import { InvestorsService } from './investors.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
   return { userId: auth.userId, ip: request.ip };
@@ -197,5 +203,68 @@ export class FundController {
     @Req() request: AppRequest,
   ) {
     return this.position.updateSettings(access, body, actorOf(auth, request));
+  }
+}
+
+/** The people (and other businesses) who put money into this business. Owner only. */
+@Controller('b/:businessSlug/investors')
+export class InvestorsController {
+  constructor(private readonly investors: InvestorsService) {}
+
+  /** Optional `Idempotency-Key` header: the same key again returns the same investor (200). */
+  @Post()
+  @RequirePermission('capital.manage')
+  @SerializeWith(InvestorResponse)
+  async create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateInvestorDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.investors.create(
+      access,
+      body,
+      actorOf(auth, request),
+      idempotencyKeyOf(idempotencyKey),
+    );
+    response.status(result.created ? 201 : 200);
+    return result.investor;
+  }
+
+  @Get()
+  @RequirePermission('capital.view')
+  @SerializeWith(InvestorListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: InvestorListQueryDto) {
+    return this.investors.list(access, query);
+  }
+
+  /** Another business of the owner, as an investor of this one (read from fund transfers). */
+  @Get('from-business/:slug')
+  @RequirePermission('capital.view')
+  @SerializeWith(InvestorResponse)
+  fromBusiness(@CurrentAccess() access: BusinessAccess, @Param('slug') slug: string) {
+    return this.investors.getBusiness(access, slug);
+  }
+
+  @Get(':id')
+  @RequirePermission('capital.view')
+  @SerializeWith(InvestorResponse)
+  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
+    return this.investors.get(access, id);
+  }
+
+  @Patch(':id')
+  @RequirePermission('capital.manage')
+  @SerializeWith(InvestorResponse)
+  update(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: UpdateInvestorDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.investors.update(access, id, body, actorOf(auth, request));
   }
 }

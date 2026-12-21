@@ -62,6 +62,9 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
   let a: { id: string; slug: string };
   let b: { id: string; slug: string };
   let c: { id: string; slug: string };
+  // One investor per business, created in beforeAll (every capital entry names one).
+  let invA = '';
+  let invB = '';
   const as: Record<string, Cookies> = {};
   let expenseCategoryId: string;
 
@@ -77,7 +80,12 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
     read<CashBook>(path(`cash-book?from=2000-01-01&to=${TODAY}`));
   const position = (path: (s: string) => string) => read<Position>(path('fund/position'));
   const invest = (path: (s: string) => string, amount: string, kind = 'investment') =>
-    post(path('capital'), { kind, method: 'cash', amount });
+    post(path('capital'), {
+      investorId: path('x').includes(`/${a.slug}/`) ? invA : invB,
+      kind,
+      method: 'cash',
+      amount,
+    });
   const control = (path: (s: string) => string, fundControl: 'off' | 'block') =>
     send(t.server, 'patch', path('fund/settings'), who('owner'), { fundControl }).expect(200);
   const transfer = (kind: string, amount: string, to = b.slug) =>
@@ -121,6 +129,14 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
     const partial = await data.createUser({ name: 'Partial' });
     await data.giveAccess(partial.id, a.id, 'owner');
     as['partial'] = (await login(t.server, partial.email ?? '', partial.password)).cookies;
+    const person = async (slug: string, name: string) =>
+      (
+        (await post(`/b/${slug}/investors`, { name }).expect(201)).body as {
+          id: string;
+        }
+      ).id;
+    invA = await person(a.slug, 'Rahim Investor');
+    invB = await person(b.slug, 'Karim Investor');
     expenseCategoryId =
       (
         (await get(t.server, pa('expense-categories'), who('owner')).expect(200)).body as {
@@ -185,11 +201,21 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
   it('validates input and keeps one entry per idempotency key', async () => {
     expectCode(await invest(pa, '0.00').expect(400), 'AMOUNT_TOO_SMALL');
     expectCode(
-      await post(pa('capital'), { kind: 'investment', method: 'nope', amount: '5' }).expect(400),
+      await post(pa('capital'), {
+        investorId: invA,
+        kind: 'investment',
+        method: 'nope',
+        amount: '5',
+      }).expect(400),
       'CAPITAL_METHOD_UNKNOWN',
     );
-    await post(pa('capital'), { kind: 'gift', method: 'cash', amount: '5' }).expect(400);
-    const body = { kind: 'investment', method: 'cash', amount: '1.00' };
+    await post(pa('capital'), {
+      investorId: invA,
+      kind: 'gift',
+      method: 'cash',
+      amount: '5',
+    }).expect(400);
+    const body = { investorId: invA, kind: 'investment', method: 'cash', amount: '1.00' };
     const first = await send(t.server, 'post', pa('capital'), who('owner'), body)
       .set('Idempotency-Key', 'cap-key-1')
       .expect(201);
@@ -276,6 +302,7 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
 
     // The owner can spend only what the business holds.
     const big = await post(pa('capital'), {
+      investorId: invA,
       kind: 'withdrawal',
       method: 'cash',
       amount: '1200001',
@@ -349,7 +376,12 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
     const before = Number((await position(pa)).fund.total);
     const results = await Promise.all(
       Array.from({ length: 4 }, () =>
-        post(pa('capital'), { kind: 'withdrawal', method: 'cash', amount: String(before * 0.4) }),
+        post(pa('capital'), {
+          investorId: invA,
+          kind: 'withdrawal',
+          method: 'cash',
+          amount: String(before * 0.4),
+        }),
       ),
     );
     const ok = results.filter((r) => r.status === 201).length;
@@ -456,7 +488,12 @@ describe.skipIf(!hasDatabase)('capital and fund transfers', () => {
     expect((await position(pb)).fund.total).toBe('300000.00');
     // The receiver spent the money? Voiding the loan is then refused (B would go negative).
     await control(pb, 'block');
-    await post(pb('capital'), { kind: 'withdrawal', method: 'cash', amount: '250000' }).expect(201);
+    await post(pb('capital'), {
+      investorId: invB,
+      kind: 'withdrawal',
+      method: 'cash',
+      amount: '250000',
+    }).expect(201);
     expectCode(
       await post(pa(`fund-transfers/${loan?.id ?? ''}/void`), { reason: 'give it back' }).expect(
         409,

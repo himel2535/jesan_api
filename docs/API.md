@@ -2690,9 +2690,24 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ### পুঁজি: `b/:businessSlug/capital`
 
-- **`POST capital`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200 ও আগেরটাই): `{ "kind": "investment" | "withdrawal", "method": "cash", "amount": "2000000", "entryDate"?: "YYYY-MM-DD", "reference"?, "note"? }`। সাড়া 201: `{ id, code ("CAP-0001"), kind, entryDate, method, amount, reference, note, status, version, createdBy, createdAt, voidedAt, voidReason, voidedBy }`। `investment` = মালিক ব্যবসায় টাকা দিলেন (ফান্ড বাড়ে); `withdrawal` = মালিক টাকা তুললেন (ফান্ড কমে; ফান্ড-নিয়ন্ত্রণ চালু থাকলে ব্যবসার হাতে না থাকলে আটকায়)। তারিখ না দিলে আজ (ব্যবসার সময়-অঞ্চল); পেছনের তারিখ চলে, ভবিষ্যতের নয়।
-- **`GET capital?kind=&status=&from=&to=&page=`** (`capital.view`): `{ items, page, pageSize, total }`। **`GET capital/:id`**।
+- **`POST capital`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200 ও আগেরটাই): `{ "investorId": "<uuid>", "kind": "investment" | "withdrawal", "method": "cash", "amount": "2000000", "entryDate"?: "YYYY-MM-DD", "reference"?, "note"? }`। সাড়া 201: `{ id, code ("CAP-0001"), kind, investor: { id, code, name }, entryDate, method, amount, reference, note, status, version, createdBy, createdAt, voidedAt, voidReason, voidedBy }`। `investment` = মালিক ব্যবসায় টাকা দিলেন (ফান্ড বাড়ে); `withdrawal` = মালিক টাকা তুললেন (ফান্ড কমে; ফান্ড-নিয়ন্ত্রণ চালু থাকলে ব্যবসার হাতে না থাকলে আটকায়)। তারিখ না দিলে আজ (ব্যবসার সময়-অঞ্চল); পেছনের তারিখ চলে, ভবিষ্যতের নয়। **`investorId` বাধ্যতামূলক (২০২৬-১২-২১):** এই ব্যবসার একটা সক্রিয় investor; না দিলে 400 `INVESTOR_REQUIRED`, অন্য ব্যবসার/না-থাকা/নিষ্ক্রিয় হলে 400 `INVESTOR_NOT_FOUND_OR_INACTIVE` (দুটোর উত্তর একই)।
+- **`GET capital?kind=&status=&investorId=&from=&to=&page=`** (`capital.view`): `{ items, page, pageSize, total }`। **`GET capital/:id`**।
 - **`POST capital/:id/void`** (`capital.manage`): `{ "reason": "..." }` (৩–৫০০ অক্ষর)। বিনিয়োগ বাতিল করলে ব্যবসার হাতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT` (ফান্ড-নিয়ন্ত্রণ চালু থাকলে)।
+
+### Investor: `b/:businessSlug/investors`
+
+**নতুন, ২০২৬-১২-২১।** কে এই ব্যবসায় টাকা দিল বা তুলল তার রেকর্ড। শুধু রেকর্ড: লগইন নেই, লাভের ভাগ নেই। ব্যবসা-পিছু আলাদা তালিকা, কিছু মোছা হয় না (নিষ্ক্রিয়)। সব endpoint owner-only (`capital.view` / `capital.manage`)।
+
+- **`POST investors`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200 ও আগেরটাই): `{ "name" (১–১২০), "phone"? (01XXXXXXXXX বা +8801XXXXXXXXX; ব্যবসার ভেতরে unique), "address"? (২৫৫), "note"? (৫০০) }`। সাড়া 201: investor (নিচে)। কোড `INV-0001` (প্রতি ব্যবসায় আলাদা গোনা)।
+- **`GET investors?search=&active=true|false|all&page=`** (`capital.view`): `{ items, summary, page, pageSize, total }`, পাতায় ১০ সারি। `search` নাম, কোড বা ফোন মেলায় (ব্যবসা-সারির বেলায় ব্যবসার নাম)। `active` ডিফল্ট `true` (নিষ্ক্রিয়রা লুকানো; `all` বা `false` দিলে দেখা যায়; ব্যবসা-সারি `false`-এ আসে না)।
+  - **ক্রম:** আগে রেকর্ড-করা investor (নামের ক্রমে), তারপর ব্যবসা-সারি (ব্যবসার নামের ক্রমে)।
+  - **সারি (`type: "person"`):** `{ type, id, code, name, business: null, phone, address, note, isActive, version, timesInvested, totalInvested, timesWithdrawn, totalWithdrawn, net, capitalNet: null, loanNet: null, lastEntryDate, createdAt }`। সংখ্যাগুলো শুধু **সক্রিয়** পুঁজি-এন্ট্রি থেকে (বাতিল গোনা হয় না): `timesInvested`/`totalInvested` = `investment`, `timesWithdrawn`/`totalWithdrawn` = `withdrawal`, `net` = দেওয়া − তোলা (ঋণাত্মক হতে পারে; আটকানো হয় না)।
+  - **সারি (`type: "business"`):** অন্য যে ব্যবসা এই ব্যবসায় টাকা পাঠিয়েছে, `fund_transfers` থেকে সরাসরি পড়া (আলাদা কিছু লেখা বা সংরক্ষণ হয় না): `id`/`code`/`version`/`createdAt` null, `business: { slug, nameEn, nameBn }`, `name` = ব্যবসার ইংরেজি নাম। **দেওয়া** = সেই ব্যবসা থেকে আসা `capital` ও `loan`; **ফেরত/তোলা** = তাকে যাওয়া `capital` ও `repayment`। `capitalNet` = আসা capital − যাওয়া capital; `loanNet` = আসা loan − শোধ; `net` = দুটোর যোগ। এই ব্যবসা যে ধার দিয়েছে বা যে শোধ পেয়েছে (উল্টো দিক) এখানে গোনা হয় না। বাতিল সরানো গোনা হয় না।
+  - **`summary`** (ফিল্টার/পাতা নির্বিশেষে সবকিছুর যোগ, নিষ্ক্রিয় investor-সহ): `{ investorCount, businessCount, totalInvested, totalWithdrawn, net, capitalNet, loanNet }`। `capitalNet` সবসময় `fund/position`-এর `capital.net`-এর সমান।
+- **`GET investors/:id`** (`capital.view`): একজন investor, একই আকারে। অন্য ব্যবসার বা না-থাকা id → 404 `INVESTOR_NOT_FOUND`।
+- **`GET investors/from-business/:slug`** (`capital.view`): অন্য একটা ব্যবসা এই ব্যবসার investor হিসেবে, `type: "business"` আকারে। সেই ব্যবসা থেকে কখনো capital/ঋণ না এলে (বা slug না থাকলে) হুবহু একই 404 `INVESTOR_NOT_FOUND`। তার প্রতিটা সরানো দেখতে `GET fund-transfers?counterpart=<slug>`।
+- **`PATCH investors/:id`** (`capital.manage`): শুধু বদলানো ঘর: `{ name?, phone? ("" বা null মুছে দেয়), address?, note?, isActive?, reason? }`। `isActive` বদলালে `reason` (৩–৫০০ অক্ষর) বাধ্যতামূলক (400 `REASON_REQUIRED`); কিছুই না বদলালে 400 `NOTHING_TO_CHANGE`। নিষ্ক্রিয় investor-এর নামে নতুন পুঁজি-এন্ট্রি হয় না, পুরনো এন্ট্রি আগের মতোই থাকে ও গোনা হয়। audit-এ আগের/পরের মান।
+- **পুরনো এন্ট্রি:** এই বদলের আগের পুঁজি-এন্ট্রি থাকা প্রতিটা ব্যবসায় migration একটা investor "Owner (earlier entries)" (`INV-0001`) বানিয়ে সেগুলো তার নামে বসিয়েছে; নতুন investor `INV-0002` থেকে।
 
 ### ব্যবসাগুলোর মধ্যে টাকা সরানো: `b/:businessSlug/fund-transfers`
 
@@ -2704,7 +2719,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
   - `capital`: স্থায়ী। প্রেরকের পুঁজি কমে, প্রাপকের বাড়ে।
   - সাড়া 201: প্রেরকের সারি `{ id, code ("FTR-0001"), pairId, side: "out", counterpart: { slug, nameEn, nameBn }, kind, entryDate, method, amount, note, status, version, createdBy, createdAt, voidedAt, voidReason, voidedBy }`।
   - প্রেরকের ফান্ডে না থাকলে (নিয়ন্ত্রণ চালু) 409 `FUND_INSUFFICIENT`।
-- **`GET fund-transfers?kind=&side=&status=&from=&to=&page=`**, **`GET fund-transfers/:id`** (`capital.view`)।
+- **`GET fund-transfers?kind=&side=&status=&counterpart=&from=&to=&page=`**, **`GET fund-transfers/:id`** (`capital.view`)। `counterpart` = অন্য ব্যবসার slug (শুধু তার সাথের সরানো)।
 - **`POST fund-transfers/:id/void`** (`capital.manage`, `{ "reason" }`): যেকোনো পাশ থেকে বাতিল করা যায়; দুই ব্যবসার সারি ও খাতা একসাথে বাতিল। প্রাপকের হাতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT`; যে ঋণের উপর শোধ আছে তা বাতিল করতে চাইলে 409 `FUND_TRANSFER_HAS_REPAYMENTS` (আগে শোধ বাতিল করুন)।
 
 ### ফান্ড: `b/:businessSlug/fund`
@@ -2751,6 +2766,11 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 | 400 | `TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | একই |
 | 400 | `COUNTERPART_BUSINESS_INVALID` (`toBusinessSlug`) | নিজের ব্যবসাতেই পাঠানো |
 | 404 | `COUNTERPART_BUSINESS_NOT_FOUND` (`toBusinessSlug`) | ব্যবসা নেই, বা মালিক সেখানে ঢুকতে পারেন না (দুটোর উত্তর হুবহু এক) |
+| 400 | `INVESTOR_REQUIRED` (`investorId`) | পুঁজি-এন্ট্রিতে investor দেওয়া হয়নি |
+| 400 | `INVESTOR_NOT_FOUND_OR_INACTIVE` (`investorId`) | investor এই ব্যবসার সক্রিয় কেউ নয় (অন্য ব্যবসার বা না-থাকা id-তেও একই) |
+| 400 | `PHONE_INVALID` (`phone`) | investor-এর ফোন আসল নয় |
+| 409 | `PHONE_DUPLICATE` (`phone`) | ফোন এই ব্যবসার অন্য investor-এর |
+| 404 | `INVESTOR_NOT_FOUND` | এই ব্যবসায় এমন investor নেই (অন্য ব্যবসারটাও একই), বা `from-business`-এ সেই ব্যবসা কখনো টাকা পাঠায়নি |
 | 404 | `CAPITAL_ENTRY_NOT_FOUND` | এই ব্যবসায় এমন entry নেই (অন্য ব্যবসারটাও একই) |
 | 404 | `FUND_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন সরানো নেই (অন্য ব্যবসারটাও একই) |
 | 409 | `FUND_INSUFFICIENT` | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না |

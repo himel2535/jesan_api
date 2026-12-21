@@ -227,6 +227,7 @@ export class TestData {
     for (const table of [
       'fund_transfers',
       'capital_entries',
+      'investors',
       'change_requests',
       'opening_balances',
       'business_ledger_entries',

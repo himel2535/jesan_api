@@ -204,6 +204,13 @@ try {
       FROM expenses e
       LEFT JOIN expense_categories c ON c.business_id = e.business_id AND c.id = e.category_id
      WHERE e.status = 'active' AND c.id IS NULL`);
+  // Defensive: every capital entry names an investor of its own business (the composite foreign
+  // key already guarantees this; this just says so).
+  const capitalInvestors = await client.query(`
+    SELECT c.business_id, c.id, c.code
+      FROM capital_entries c
+      LEFT JOIN investors i ON i.business_id = c.business_id AND i.id = c.investor_id
+     WHERE i.id IS NULL`);
   const capitalLines = await client.query(`
     SELECT 'capital_entries' AS source, c.business_id, c.id, c.code
       FROM capital_entries c
@@ -253,6 +260,11 @@ try {
      GROUP BY business_id, counterpart_business_id
     HAVING sum(CASE WHEN kind = 'repayment' AND side = 'out' THEN amount ELSE 0 END)
          > sum(CASE WHEN kind = 'loan' AND side = 'in' THEN amount ELSE 0 END)`);
+  for (const row of capitalInvestors.rows) {
+    console.error(
+      `capital entry without an investor of its business: ${row.business_id} ${row.code} (${row.id})`,
+    );
+  }
   for (const row of capitalLines.rows) {
     console.error(
       `capital/transfer ledger mismatch (${row.source}): business ${row.business_id} ${row.code} (${row.id})`,
@@ -354,6 +366,7 @@ try {
     snapshots.rows.length ||
     revenue.rows.length ||
     expenseCategories.rows.length ||
+    capitalInvestors.rows.length ||
     capitalLines.rows.length ||
     transferPairs.rows.length ||
     overRepaid.rows.length
