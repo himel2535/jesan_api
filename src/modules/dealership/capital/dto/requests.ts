@@ -283,3 +283,66 @@ export class InvestorListQueryDto {
   @IsIn(['true', 'false', 'all'])
   active: 'true' | 'false' | 'all' = 'true';
 }
+
+// --- Moving money between a business's own methods (cash, bank, ...) --------------------
+
+export class CreateMethodTransferDto {
+  /** The business's calendar date; today (business time zone) when left out. */
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `entryDate ${DATE_MESSAGE}` })
+  entryDate?: string;
+
+  /** The method the money leaves (one of the business's methods). */
+  @IsString()
+  @MaxLength(16)
+  fromMethod!: string;
+
+  /** The method the money arrives in (another of the business's methods). */
+  @IsString()
+  @MaxLength(16)
+  toMethod!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(64)
+  reference?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class MethodTransferListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+
+  @IsOptional()
+  @IsIn(['active', 'void'])
+  status?: 'active' | 'void';
+}
+
+export class VoidMethodTransferDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}

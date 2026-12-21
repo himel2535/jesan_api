@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
-import { conflict } from '../../../core/errors';
+import { errorBody } from '../../../core/errors';
 import { FundControlMode } from '../dealership.config';
 import { DealershipContext } from '../master-data/master-data.context';
 
@@ -11,6 +11,22 @@ const FUND_LOCK_NAMESPACE = 1174;
 
 /** The scoped client, the guarded client or a transaction: anything that can run these reads. */
 type Db = Prisma.TransactionClient;
+
+/**
+ * The 409 when money would leave a business, or one of its pockets, that does not hold it. It
+ * names the pocket (a method key) and nothing else: no balance, so a person who may not see the
+ * cash book learns nothing from being stopped.
+ */
+export function fundInsufficient(method?: string | null): ConflictException {
+  const body = errorBody(
+    HttpStatus.CONFLICT,
+    'FUND_INSUFFICIENT',
+    method
+      ? `The ${method} balance of this business is not enough for this`
+      : 'The business does not hold enough money for this',
+  );
+  return new ConflictException(method ? { ...body, details: { method } } : body);
+}
 
 export interface FundBalance {
   /** What the business holds right now: `ledgerNet` + `openingMonthsNet`. */
@@ -28,6 +44,12 @@ export interface FundBalance {
 /**
  * How much money a business holds, and the one check that stops money leaving a business that
  * does not hold enough of it.
+ *
+ * Each payment method is its own pocket (cash, bank, bKash, ...): a payment by method M is
+ * checked against what M holds, not against the whole fund, so money that came in by bank cannot
+ * be spent in cash until it is moved there (`MethodTransfersService`). Money with no method of
+ * its own (a commission receipt, the typed pre-platform months) sits in the first cash method's
+ * pocket: those are the owner's hand money, and leaving them out would leave them unspendable.
  *
  * Nothing here is a second source of truth: the balance is the cash book's closing balance
  * (the business ledger in less out, plus the typed pre-platform months), read the same way,
@@ -85,21 +107,57 @@ export class FundService {
   }
 
   /**
-   * Refuses (409 `FUND_INSUFFICIENT`) when the business, with the fund control switched on, does
-   * not hold `amount`. Does nothing when the control is off or the amount is not above zero.
-   * Call it in the transaction that records the money leaving (or that takes money in away, as
-   * voiding an investment does), before the row is written.
-   *
-   * The error says only that the money is not there: no balance, so a person who may not see
-   * the cash book learns nothing from being stopped.
+   * What each pocket (method key) holds now. Ledger money with no method and the typed
+   * pre-platform months join the first cash method's pocket (see the class comment); the cash
+   * method itself always has an entry, even at zero.
    */
-  async assertCanSpend(tx: Db, businessId: string, amount: Prisma.Decimal): Promise<void> {
+  async pockets(db: Db, businessId: string): Promise<Map<string, Prisma.Decimal>> {
+    const config = await this.context.config(businessId);
+    const cashKey = config.cashMethodKeys[0] ?? 'cash';
+    const [ledger, { openingMonthsNet }] = await Promise.all([
+      db.businessLedgerEntry.groupBy({
+        by: ['method', 'direction'],
+        where: { businessId, status: 'active' },
+        _sum: { amount: true },
+      }),
+      this.balance(db, businessId),
+    ]);
+    const pockets = new Map<string, Prisma.Decimal>([[cashKey, openingMonthsNet]]);
+    for (const row of ledger) {
+      const key = row.method ?? cashKey;
+      const amount = row._sum.amount ?? ZERO;
+      pockets.set(
+        key,
+        (pockets.get(key) ?? ZERO).add(row.direction === 'in' ? amount : amount.negated()),
+      );
+    }
+    return pockets;
+  }
+
+  /**
+   * Refuses (409 `FUND_INSUFFICIENT`) when the business, with the fund control switched on, does
+   * not hold `amount`: in the `method` pocket when a method is given (and in the whole fund
+   * too), in the whole fund otherwise. Does nothing when the control is off or the amount is not
+   * above zero. Call it in the transaction that records the money leaving (or that takes money
+   * in away, as voiding an investment does), before the row is written.
+   *
+   * The error names the pocket and nothing else: no balance, so a person who may not see the
+   * cash book learns nothing from being stopped.
+   */
+  async assertCanSpend(
+    tx: Db,
+    businessId: string,
+    amount: Prisma.Decimal,
+    method?: string | null,
+  ): Promise<void> {
     if (!amount.greaterThan(0)) return;
     if ((await this.mode(businessId)) !== 'block') return;
     await this.lock(tx, businessId);
-    const { total } = await this.balance(tx, businessId);
-    if (total.lessThan(amount)) {
-      throw conflict('FUND_INSUFFICIENT', 'The business does not hold enough money for this');
+    if (method) {
+      const held = (await this.pockets(tx, businessId)).get(method) ?? ZERO;
+      if (held.lessThan(amount)) throw fundInsufficient(method);
     }
+    const { total } = await this.balance(tx, businessId);
+    if (total.lessThan(amount)) throw fundInsufficient();
   }
 }

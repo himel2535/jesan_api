@@ -16,7 +16,19 @@ export type LedgerEntryType =
   | 'capital_in'
   | 'capital_out'
   | 'transfer_in'
-  | 'transfer_out';
+  | 'transfer_out'
+  // Money moved between two pockets (methods) of the same business: the total never changes.
+  | 'method_transfer_in'
+  | 'method_transfer_out';
+
+/**
+ * Lines that only move money between two pockets of the same business: they are in the list and
+ * the per-method figures, but never in "money in" / "money out" (nothing entered or left).
+ */
+export const INTERNAL_LEDGER_TYPES: LedgerEntryType[] = [
+  'method_transfer_in',
+  'method_transfer_out',
+];
 
 export type LedgerDirection = 'in' | 'out';
 
@@ -56,7 +68,7 @@ export class BusinessLedgerService {
   ): Promise<string | null> {
     if (!entry.amount.greaterThan(0)) return null;
     if (entry.direction === 'out') {
-      await this.fund.assertCanSpend(tx, businessId, entry.amount);
+      await this.fund.assertCanSpend(tx, businessId, entry.amount, entry.method);
     }
     const row = await tx.businessLedgerEntry.create({
       data: {
@@ -97,23 +109,23 @@ export class BusinessLedgerService {
     entry: Omit<LedgerEntryInput, 'referenceType' | 'referenceId'>,
   ): Promise<void> {
     if (entry.direction === 'out') {
-      const current = await tx.businessLedgerEntry.aggregate({
+      const current = await tx.businessLedgerEntry.findMany({
         where: {
           businessId,
           referenceType: reference.referenceType,
           referenceId: reference.referenceId,
           status: 'active',
         },
-        _sum: { amount: true },
-        _count: true,
+        select: { amount: true, method: true },
       });
-      // With no active line, `append` below checks the whole amount itself.
-      if (current._count > 0) {
-        await this.fund.assertCanSpend(
-          tx,
-          businessId,
-          entry.amount.sub(current._sum.amount ?? ZERO),
-        );
+      // With no active line, `append` below checks the whole amount itself. Otherwise only
+      // the part that is new to the method's pocket is checked: what the entry already took
+      // out of it is not taken twice, and a change of method needs the whole amount there.
+      if (current.length > 0) {
+        const sameMethod = current
+          .filter((row) => row.method === (entry.method ?? null))
+          .reduce((sum, row) => sum.add(row.amount), ZERO);
+        await this.fund.assertCanSpend(tx, businessId, entry.amount.sub(sameMethod), entry.method);
       }
     }
     const { count } = await tx.businessLedgerEntry.updateMany({

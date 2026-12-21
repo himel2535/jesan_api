@@ -40,6 +40,7 @@ describe('parseDealershipConfig', () => {
       supplierPayment: 'SPAY',
       capital: 'CAP',
       fundTransfer: 'FTR',
+      methodTransfer: 'MTR',
       investor: 'INV',
     });
     expect(config.creditLimitMode).toBe('block');
@@ -86,6 +87,7 @@ describe('parseDealershipConfig', () => {
       supplierPayment: 'SPAY',
       capital: 'CAP',
       fundTransfer: 'FTR',
+      methodTransfer: 'MTR',
       investor: 'INV',
     });
     expect(config.creditLimitMode).toBe('warn');

@@ -28,6 +28,9 @@ import {
   FundPositionQueryDto,
   FundTransferListQueryDto,
   InvestorListQueryDto,
+  CreateMethodTransferDto,
+  MethodTransferListQueryDto,
+  VoidMethodTransferDto,
   UpdateFundSettingsDto,
   UpdateInvestorDto,
   VoidCapitalDto,
@@ -43,10 +46,13 @@ import {
   InterBusinessResponse,
   InvestorListResponse,
   InvestorResponse,
+  MethodTransferListResponse,
+  MethodTransferResponse,
 } from './dto/responses';
 import { FundPositionService } from './fund-position.service';
 import { FundTransfersService } from './fund-transfers.service';
 import { InvestorsService } from './investors.service';
+import { MethodTransfersService } from './method-transfers.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
   return { userId: auth.userId, ip: request.ip };
@@ -266,5 +272,61 @@ export class InvestorsController {
     @Req() request: AppRequest,
   ) {
     return this.investors.update(access, id, body, actorOf(auth, request));
+  }
+}
+
+/** Money moved between this business's own methods (cash, bank, bKash, ...). Owner only. */
+@Controller('b/:businessSlug/method-transfers')
+export class MethodTransfersController {
+  constructor(private readonly transfers: MethodTransfersService) {}
+
+  /** Optional `Idempotency-Key` header: the same key again returns the same transfer (200). */
+  @Post()
+  @RequirePermission('capital.manage')
+  @SerializeWith(MethodTransferResponse)
+  async create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateMethodTransferDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.transfers.create(
+      access,
+      body,
+      actorOf(auth, request),
+      idempotencyKeyOf(idempotencyKey),
+    );
+    response.status(result.created ? 201 : 200);
+    return result.transfer;
+  }
+
+  @Get()
+  @RequirePermission('capital.view')
+  @SerializeWith(MethodTransferListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: MethodTransferListQueryDto) {
+    return this.transfers.list(access, query);
+  }
+
+  @Get(':id')
+  @RequirePermission('capital.view')
+  @SerializeWith(MethodTransferResponse)
+  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
+    return this.transfers.get(access, id);
+  }
+
+  @Post(':id/void')
+  @HttpCode(200)
+  @RequirePermission('capital.manage')
+  @SerializeWith(MethodTransferResponse)
+  void(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: VoidMethodTransferDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.transfers.void(access, id, body.reason, actorOf(auth, request));
   }
 }

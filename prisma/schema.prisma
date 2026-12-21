@@ -60,6 +60,7 @@ model Business {
   ledgerEntries              BusinessLedgerEntry[]
   openingBalances            OpeningBalance[]
   capitalEntries             CapitalEntry[]
+  methodTransfers            MethodTransfer[]
   investors                  Investor[]
   fundTransfers              FundTransfer[]            @relation("fundTransferBusiness")
   fundTransfersAsCounterpart FundTransfer[]            @relation("fundTransferCounterpart")
@@ -128,6 +129,8 @@ model User {
   createdLedgerEntries     BusinessLedgerEntry[]
   createdCapitalEntries    CapitalEntry[]            @relation("createdCapitalEntries")
   voidedCapitalEntries     CapitalEntry[]            @relation("voidedCapitalEntries")
+  createdMethodTransfers   MethodTransfer[]          @relation("createdMethodTransfers")
+  voidedMethodTransfers    MethodTransfer[]          @relation("voidedMethodTransfers")
   createdInvestors         Investor[]                @relation("createdInvestors")
   updatedInvestors         Investor[]                @relation("updatedInvestors")
   createdFundTransfers     FundTransfer[]            @relation("createdFundTransfers")
@@ -1486,4 +1489,42 @@ model FundTransfer {
   @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "fund_transfers_business_date_idx")
   @@index([businessId, counterpartBusinessId, status], map: "fund_transfers_business_counterpart_idx")
   @@map("fund_transfers")
+}
+
+/// Money moved between two of one business's own pockets (cash to bank, bank to bKash, ...).
+/// Nothing enters or leaves the business, so profit and the total fund never move: two ledger
+/// lines (`method_transfer_out` on `from_method`, `method_transfer_in` on `to_method`) are
+/// written, and voided, in the same transaction. Never edited, only voided.
+model MethodTransfer {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  /// From document_counters, e.g. MTR-0001.
+  code           String    @db.VarChar(32)
+  entryDate      DateTime  @map("entry_date") @db.Date
+  fromMethod     String    @map("from_method") @db.VarChar(16)
+  toMethod       String    @map("to_method") @db.VarChar(16)
+  amount         Decimal   @db.Decimal(14, 2)
+  /// Transaction id, slip number and the like.
+  reference      String?   @db.VarChar(64)
+  note           String?   @db.VarChar(500)
+  /// active or void (CHECK in the migration).
+  status         String    @default("active") @db.VarChar(8)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator  User     @relation("createdMethodTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider   User?    @relation("voidedMethodTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "method_transfers_business_date_idx")
+  @@index([businessId, status], map: "method_transfers_business_status_idx")
+  @@map("method_transfers")
 }

@@ -10,7 +10,11 @@ import { checkBusinessDate, resolveDateRange } from '../business-dates';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
-import { BusinessLedgerService, LedgerEntryType } from './business-ledger.service';
+import {
+  BusinessLedgerService,
+  INTERNAL_LEDGER_TYPES,
+  LedgerEntryType,
+} from './business-ledger.service';
 import { CreateLedgerEntryDto, LedgerListQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
@@ -26,6 +30,8 @@ const LEDGER_TYPES: LedgerEntryType[] = [
   'capital_out',
   'transfer_in',
   'transfer_out',
+  'method_transfer_in',
+  'method_transfer_out',
 ];
 
 /** A manual entry may be dated at most this many days back. */
@@ -102,12 +108,12 @@ export class AccountsService {
     const [inRows, outRows, dueTotals, advanceTotals, openingFlows] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['type'],
-        where: { ...activeInRange, direction: 'in' },
+        where: { ...activeInRange, direction: 'in', type: { notIn: INTERNAL_LEDGER_TYPES } },
         _sum: { amount: true },
       }),
       db.businessLedgerEntry.groupBy({
         by: ['type'],
-        where: { ...activeInRange, direction: 'out' },
+        where: { ...activeInRange, direction: 'out', type: { notIn: INTERNAL_LEDGER_TYPES } },
         _sum: { amount: true },
       }),
       db.customer.aggregate({
@@ -142,7 +148,7 @@ export class AccountsService {
       // The typed months have no ledger rows, so they are a line of their own: the lines add
       // up to `totalIn` / `totalOut`.
       byType: [
-        ...LEDGER_TYPES.map((type) => ({
+        ...LEDGER_TYPES.filter((type) => !INTERNAL_LEDGER_TYPES.includes(type)).map((type) => ({
           type,
           in: moneyString(inByType.get(type) ?? ZERO),
           out: moneyString(outByType.get(type) ?? ZERO),

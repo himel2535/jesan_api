@@ -94,10 +94,12 @@ import { OpeningBalancesService } from './opening-balances/opening-balances.serv
 import {
   CapitalController,
   FundController,
+  MethodTransfersController,
   FundTransfersController,
   InvestorsController,
 } from './capital/capital.controller';
 import { CapitalService } from './capital/capital.service';
+import { MethodTransfersService } from './capital/method-transfers.service';
 import { FundPositionService } from './capital/fund-position.service';
 import { FundTransfersService } from './capital/fund-transfers.service';
 import { InvestorsService } from './capital/investors.service';
@@ -137,6 +139,7 @@ import { FundService } from './capital/fund.service';
     FundTransfersController,
     InvestorsController,
     FundController,
+    MethodTransfersController,
   ],
   providers: [
     DealershipContext,
@@ -180,6 +183,7 @@ import { FundService } from './capital/fund.service';
     OpeningBalancesService,
     FundService,
     CapitalService,
+    MethodTransfersService,
     FundTransfersService,
     InvestorsService,
     FundPositionService,

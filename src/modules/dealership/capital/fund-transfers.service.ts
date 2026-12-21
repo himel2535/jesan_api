@@ -372,7 +372,7 @@ export class FundTransfersService {
       }
       const row = await tx.fundTransfer.findFirstOrThrow({
         where: { businessId: sent.businessId, id: sent.id },
-        select: { kind: true, amount: true, status: true },
+        select: { kind: true, amount: true, method: true, status: true },
       });
       if (row.status === 'void') {
         throw conflict('FUND_TRANSFER_ALREADY_VOID', 'This transfer is already void');
@@ -392,7 +392,7 @@ export class FundTransfersService {
         }
       }
       // Voiding hands the money back: the receiver must still hold it.
-      await this.fund.assertCanSpend(tx, received.businessId, row.amount);
+      await this.fund.assertCanSpend(tx, received.businessId, row.amount, row.method);
 
       for (const side of [sent, received]) {
         await tx.fundTransfer.update({

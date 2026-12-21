@@ -45,6 +45,8 @@ export class LedgerListQueryDto {
     'capital_out',
     'transfer_in',
     'transfer_out',
+    'method_transfer_in',
+    'method_transfer_out',
   ])
   type?: string;
 }

@@ -241,6 +241,28 @@ try {
              SELECT 1 FROM capital_entries c WHERE c.business_id = l.business_id AND c.id = l.reference_id)
        AND NOT EXISTS (
              SELECT 1 FROM fund_transfers f WHERE f.business_id = l.business_id AND f.id = l.reference_id)`);
+  // A method transfer (cash <-> bank, ...) is exactly one active out line on its sending method
+  // and one active in line on its receiving method, both of its amount; a void one has none; and
+  // no such line exists without its transfer.
+  const methodTransferLines = await client.query(`
+    SELECT 'method_transfers' AS source, m.business_id, m.id, m.code
+      FROM method_transfers m
+     WHERE (SELECT count(*) FROM business_ledger_entries l
+             WHERE l.business_id = m.business_id AND l.reference_type = 'method_transfer'
+               AND l.reference_id = m.id AND l.status = 'active' AND l.amount = m.amount
+               AND ((l.type = 'method_transfer_out' AND l.method = m.from_method)
+                 OR (l.type = 'method_transfer_in' AND l.method = m.to_method)))
+           <> CASE m.status WHEN 'active' THEN 2 ELSE 0 END
+        OR (m.status = 'void' AND EXISTS (
+             SELECT 1 FROM business_ledger_entries l
+              WHERE l.business_id = m.business_id AND l.reference_type = 'method_transfer'
+                AND l.reference_id = m.id AND l.status = 'active'))
+    UNION ALL
+    SELECT 'orphan method transfer line', l.business_id, l.id, l.type
+      FROM business_ledger_entries l
+     WHERE l.status = 'active' AND l.type IN ('method_transfer_in', 'method_transfer_out')
+       AND NOT EXISTS (
+             SELECT 1 FROM method_transfers m WHERE m.business_id = l.business_id AND m.id = l.reference_id)`);
   const transferPairs = await client.query(`
     SELECT f.business_id, f.id, f.code
       FROM fund_transfers f
@@ -268,6 +290,11 @@ try {
   for (const row of capitalLines.rows) {
     console.error(
       `capital/transfer ledger mismatch (${row.source}): business ${row.business_id} ${row.code} (${row.id})`,
+    );
+  }
+  for (const row of methodTransferLines.rows) {
+    console.error(
+      `method transfer ledger mismatch (${row.source}): business ${row.business_id} ${row.code} (${row.id})`,
     );
   }
   for (const row of transferPairs.rows) {
@@ -368,6 +395,7 @@ try {
     expenseCategories.rows.length ||
     capitalInvestors.rows.length ||
     capitalLines.rows.length ||
+    methodTransferLines.rows.length ||
     transferPairs.rows.length ||
     overRepaid.rows.length
   ) {
