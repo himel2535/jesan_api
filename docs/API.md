@@ -2786,11 +2786,11 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ## ১৪-ঘ. Development: ডাটাবেস রিসেট
 
-শুধু development-এ business-এর হিসাব নতুন করে পরীক্ষার জন্য। **production-এ সবসময় 403।**
+business-এর হিসাব নতুন করে পরীক্ষার জন্য। **সুইচ `ALLOW_DB_RESET=true` না থাকলে (production-এ ডিফল্টে) সবসময় 403।** production-এ চালু করলে সব ব্যবসার সব ডেটা মুছে যায়; কাজ শেষে সুইচ বন্ধ করুন।
 
 ### `POST /admin/reset-database`
 
-ব্যবসা-নির্দিষ্ট পথ নয় (`/b/:slug` নেই)। শর্ত, এই ক্রমে: (১) server-এ `ALLOW_DB_RESET=true` ও `NODE_ENV` production নয়, (২) লগইন করা, সক্রিয় platform owner (`isPlatformOwner`), (৩) body-র পাসওয়ার্ড ঠিক ও `confirmText` হুবহু `RESET`। মিনিটে ৫টির বেশি অনুরোধে 429; ১৫ মিনিটে ৫ বার পাসওয়ার্ড ভুল হলে ১৫ মিনিটের জন্য 429 `RATE_LIMITED`।
+ব্যবসা-নির্দিষ্ট পথ নয় (`/b/:slug` নেই)। শর্ত, এই ক্রমে: (১) server-এ `ALLOW_DB_RESET=true` (যেকোনো `NODE_ENV`-এ; সুইচ না দিলে production-এও বন্ধ), (২) লগইন করা, সক্রিয় platform owner (`isPlatformOwner`), (৩) body-র পাসওয়ার্ড ঠিক ও `confirmText` হুবহু `RESET`। মিনিটে ৫টির বেশি অনুরোধে 429; ১৫ মিনিটে ৫ বার পাসওয়ার্ড ভুল হলে ১৫ মিনিটের জন্য 429 `RATE_LIMITED`।
 
 ```json
 { "password": "নিজের পাসওয়ার্ড", "confirmText": "RESET" }
@@ -2808,7 +2808,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 }
 ```
 
-ত্রুটি: 403 `DATABASE_RESET_NOT_ALLOWED` (সুইচ বন্ধ বা production); 403 `DATABASE_RESET_FORBIDDEN` (platform owner নন); 400 `PASSWORD_INVALID` (`password`); 400 `CONFIRM_TEXT_INVALID` (`confirmText`); 409 `DATABASE_RESET_UNSUPPORTED` (রাখা কোনো টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে, কিছু মোছা হয়নি)।
+ত্রুটি: 403 `DATABASE_RESET_NOT_ALLOWED` (সুইচ `ALLOW_DB_RESET=true` নেই); 403 `DATABASE_RESET_FORBIDDEN` (platform owner নন); 400 `PASSWORD_INVALID` (`password`); 400 `CONFIRM_TEXT_INVALID` (`confirmText`); 409 `DATABASE_RESET_UNSUPPORTED` (রাখা কোনো টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে, কিছু মোছা হয়নি)।
 
 ---
 
@@ -2907,7 +2907,7 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `CURRENT_PASSWORD_INCORRECT` | 400 | `currentPassword` | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল |
 | `PASSWORD_INVALID` | 400 | `password` | ডাটাবেস রিসেটে পাসওয়ার্ড ভুল |
 | `CONFIRM_TEXT_INVALID` | 400 | `confirmText` | ডাটাবেস রিসেটে লেখা `RESET` নয় |
-| `DATABASE_RESET_NOT_ALLOWED` | 403 | - | `ALLOW_DB_RESET=true` নেই, বা production |
+| `DATABASE_RESET_NOT_ALLOWED` | 403 | - | `ALLOW_DB_RESET=true` নেই |
 | `DATABASE_RESET_FORBIDDEN` | 403 | - | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না |
 | `DATABASE_RESET_UNSUPPORTED` | 409 | - | রিসেট নিরাপদ নয় (রাখা টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে); কিছু মোছা হয়নি |
 | `PASSWORD_TOO_SHORT` | 400 | `password` / `newPassword` | নতুন পাসওয়ার্ড ১০ অক্ষরের কম |
