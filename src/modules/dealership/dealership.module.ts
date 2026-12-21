@@ -95,10 +95,12 @@ import {
   CapitalController,
   FundController,
   FundTransfersController,
+  InvestorsController,
 } from './capital/capital.controller';
 import { CapitalService } from './capital/capital.service';
 import { FundPositionService } from './capital/fund-position.service';
 import { FundTransfersService } from './capital/fund-transfers.service';
+import { InvestorsService } from './capital/investors.service';
 import { FundService } from './capital/fund.service';
 
 @Module({
@@ -133,6 +135,7 @@ import { FundService } from './capital/fund.service';
     OpeningBalancesController,
     CapitalController,
     FundTransfersController,
+    InvestorsController,
     FundController,
   ],
   providers: [
@@ -178,6 +181,7 @@ import { FundService } from './capital/fund.service';
     FundService,
     CapitalService,
     FundTransfersService,
+    InvestorsService,
     FundPositionService,
   ],
 })

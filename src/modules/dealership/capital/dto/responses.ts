@@ -11,10 +11,17 @@ class BusinessRef {
   @Expose() nameBn!: string;
 }
 
+class InvestorRef {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() name!: string;
+}
+
 export class CapitalEntryResponse {
   @Expose() id!: string;
   @Expose() code!: string;
   @Expose() kind!: string;
+  @Expose() @Type(() => InvestorRef) investor!: InvestorRef;
   @Expose() entryDate!: string;
   @Expose() method!: string;
   @Expose() amount!: string;
@@ -177,4 +184,53 @@ export class FundPositionResponse {
   @Expose() safeToMove!: string;
   /** Null when `check=false` was asked for. */
   @Expose() @Type(() => ProfitCheck) profitCheck!: ProfitCheck | null;
+}
+
+/**
+ * One row of the investor list. `type` "person": a recorded investor. `type` "business": another
+ * of the owner's businesses that moved money in (read from fund transfers, never entered by hand).
+ */
+export class InvestorResponse {
+  @Expose() type!: string;
+  /** Null for a business row. */
+  @Expose() id!: string | null;
+  @Expose() code!: string | null;
+  @Expose() name!: string;
+  @Expose() @Type(() => BusinessRef) business!: BusinessRef | null;
+  @Expose() phone!: string | null;
+  @Expose() address!: string | null;
+  @Expose() note!: string | null;
+  @Expose() isActive!: boolean;
+  @Expose() version!: number | null;
+  /** How many times money was put in, and the total. */
+  @Expose() timesInvested!: number;
+  @Expose() totalInvested!: string;
+  /** How many times money was taken out or returned, and the total. */
+  @Expose() timesWithdrawn!: number;
+  @Expose() totalWithdrawn!: string;
+  @Expose() net!: string;
+  /** A business row only: the part of `net` that is capital and the part that is a loan. */
+  @Expose() capitalNet!: string | null;
+  @Expose() loanNet!: string | null;
+  @Expose() lastEntryDate!: string | null;
+  @Expose() createdAt!: string | null;
+}
+
+class InvestorSummary {
+  /** Recorded investors (any state) and businesses that appear as investors. */
+  @Expose() investorCount!: number;
+  @Expose() businessCount!: number;
+  @Expose() totalInvested!: string;
+  @Expose() totalWithdrawn!: string;
+  @Expose() net!: string;
+  @Expose() capitalNet!: string;
+  @Expose() loanNet!: string;
+}
+
+export class InvestorListResponse {
+  @Expose() @Type(() => InvestorResponse) items!: InvestorResponse[];
+  @Expose() @Type(() => InvestorSummary) summary!: InvestorSummary;
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
 }

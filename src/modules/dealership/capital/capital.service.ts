@@ -40,6 +40,7 @@ const select = {
   id: true,
   code: true,
   kind: true,
+  investor: { select: { id: true, code: true, name: true } },
   entryDate: true,
   method: true,
   amount: true,
@@ -61,6 +62,7 @@ function toResponse(row: Row) {
     id: row.id,
     code: row.code,
     kind: row.kind,
+    investor: row.investor,
     entryDate: fromDbDate(row.entryDate),
     method: row.method,
     amount: moneyString(row.amount),
@@ -115,6 +117,21 @@ export class CapitalService {
     if (!allMethods(config).includes(dto.method)) {
       throw badRequest('CAPITAL_METHOD_UNKNOWN', 'Not one of this business’s methods', 'method');
     }
+    if (!dto.investorId) {
+      throw badRequest('INVESTOR_REQUIRED', 'Choose who is putting the money in', 'investorId');
+    }
+    const investorId = dto.investorId;
+    const investor = await db.investor.findUnique({
+      where: { id: investorId },
+      select: { isActive: true },
+    });
+    if (!investor?.isActive) {
+      throw badRequest(
+        'INVESTOR_NOT_FOUND_OR_INACTIVE',
+        'Choose an active investor of this business',
+        'investorId',
+      );
+    }
     const amount = toDecimal(dto.amount);
     if (!amount.greaterThan(0)) {
       throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'amount');
@@ -137,6 +154,7 @@ export class CapitalService {
             businessId: access.businessId,
             code: formatCode(config.codePrefixes.capital, number, CAPITAL_CODE_WIDTH),
             kind: dto.kind,
+            investorId,
             entryDate: toDbDate(entryDate),
             method: dto.method,
             amount,
@@ -167,6 +185,7 @@ export class CapitalService {
             changes: {
               code: entry.code,
               kind: dto.kind,
+              investorId,
               amount: moneyString(amount),
               method: dto.method,
               entryDate,
@@ -192,6 +211,7 @@ export class CapitalService {
     const where: Prisma.CapitalEntryWhereInput = {
       ...(query.kind ? { kind: query.kind } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.investorId ? { investorId: query.investorId } : {}),
       ...(query.from || query.to
         ? {
             entryDate: {

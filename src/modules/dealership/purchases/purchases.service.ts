@@ -251,8 +251,7 @@ export class PurchasesService {
     const totalAmount = lines.reduce((sum, line) => sum.add(line.lineTotal), new Prisma.Decimal(0));
 
     // Defaults to the full total: a cash purchase, exactly as before this field existed.
-    const paidAmount =
-      dto.paidAmount === undefined ? totalAmount : toDecimal(dto.paidAmount);
+    const paidAmount = dto.paidAmount === undefined ? totalAmount : toDecimal(dto.paidAmount);
     if (paidAmount.lessThan(0) || paidAmount.greaterThan(totalAmount)) {
       throw badRequest(
         'PAID_AMOUNT_TOO_LARGE',

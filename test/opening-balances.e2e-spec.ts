@@ -353,7 +353,8 @@ describe.skipIf(!hasDatabase)('opening balances', () => {
     });
 
     it('is this month’s sales less its collection when there is no earlier month', async () => {
-      const july = (await typeMonth(2024, 7, '10000.00', '2000.00').expect(201)).body as BalanceBody;
+      const july = (await typeMonth(2024, 7, '10000.00', '2000.00').expect(201))
+        .body as BalanceBody;
       expect(july.dueAmount).toBe('8000.00');
     });
 

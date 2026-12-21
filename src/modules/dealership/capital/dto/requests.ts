@@ -2,6 +2,10 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsNotEmpty,
+  IsUUID,
+  IsBoolean,
+  ValidateIf,
   IsOptional,
   IsString,
   Matches,
@@ -22,6 +26,14 @@ const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // --- Capital entries -------------------------------------------------------------
 
 export class CreateCapitalEntryDto {
+  /**
+   * The investor (of this business) who puts the money in or takes it out. Required: the service
+   * answers 400 `INVESTOR_REQUIRED` when it is missing.
+   */
+  @IsOptional()
+  @IsUUID()
+  investorId?: string;
+
   /** investment: the owner puts money in. withdrawal: the owner takes money out. */
   @IsIn(['investment', 'withdrawal'])
   kind!: 'investment' | 'withdrawal';
@@ -74,6 +86,10 @@ export class CapitalListQueryDto {
   @IsOptional()
   @IsIn(['active', 'void'])
   status?: 'active' | 'void';
+
+  @IsOptional()
+  @IsUUID()
+  investorId?: string;
 }
 
 export class VoidCapitalDto {
@@ -145,6 +161,11 @@ export class FundTransferListQueryDto {
   @IsIn(['out', 'in'])
   side?: 'out' | 'in';
 
+  /** Only transfers with this other business (its slug). */
+  @IsOptional()
+  @Matches(SLUG_PATTERN, { message: 'counterpart must be a business slug' })
+  counterpart?: string;
+
   @IsOptional()
   @IsIn(['active', 'void'])
   status?: 'active' | 'void';
@@ -173,4 +194,92 @@ export class FundPositionQueryDto {
     value === 'false' || value === '0' || value === false ? false : true,
   )
   check: boolean = true;
+}
+
+// --- Investors ---------------------------------------------------------------------
+
+export class CreateInvestorDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  name!: string;
+
+  /** 01XXXXXXXXX or +8801XXXXXXXXX. Optional; unique within the business when given. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  address?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class UpdateInvestorDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  name?: string;
+
+  /** An empty string or null clears it. */
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
+
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  address?: string | null;
+
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string | null;
+
+  /** Turning an investor off (or on) needs a reason. */
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class InvestorListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  /** Default: only investors still in use. */
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  active: 'true' | 'false' | 'all' = 'true';
 }

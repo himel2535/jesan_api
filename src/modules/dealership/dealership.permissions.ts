@@ -31,6 +31,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'OpeningBalance',
   'CapitalEntry',
   'FundTransfer',
+  'Investor',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',

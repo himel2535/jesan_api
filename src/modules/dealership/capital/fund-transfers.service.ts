@@ -300,6 +300,7 @@ export class FundTransfersService {
       ...(query.kind ? { kind: query.kind } : {}),
       ...(query.side ? { side: query.side } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.counterpart ? { counterpart: { slug: query.counterpart } } : {}),
       ...(query.from || query.to
         ? {
             entryDate: {
