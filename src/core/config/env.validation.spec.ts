@@ -128,4 +128,10 @@ describe('parseCorsOrigins', () => {
       'http://b.test',
     ]);
   });
+
+  it('accepts ALLOW_DB_RESET as true or false only', () => {
+    expect(validateEnv({ ALLOW_DB_RESET: 'true' }).ALLOW_DB_RESET).toBe('true');
+    expect(validateEnv({ ALLOW_DB_RESET: '' }).ALLOW_DB_RESET).toBeUndefined();
+    expect(() => validateEnv({ ALLOW_DB_RESET: 'yes' })).toThrow(/ALLOW_DB_RESET/);
+  });
 });

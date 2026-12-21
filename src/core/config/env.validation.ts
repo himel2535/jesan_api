@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -72,6 +73,14 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(100000)
   LOGIN_RATE_LIMIT: number = 10;
+
+  /**
+   * Development switch for POST /admin/reset-database. Anything but `true`
+   * keeps the endpoint closed (403). Never enabled in production.
+   */
+  @IsOptional()
+  @IsIn(['true', 'false'], { message: 'ALLOW_DB_RESET must be true or false' })
+  ALLOW_DB_RESET?: string;
 }
 
 /** Keys where an empty value (e.g. `DATABASE_URL=` in .env) counts as not set. */
@@ -82,6 +91,7 @@ const OPTIONAL_KEYS = new Set<string>([
   'COOKIE_DOMAIN',
   'TRUST_PROXY',
   'LOGIN_RATE_LIMIT',
+  'ALLOW_DB_RESET',
 ]);
 const ENV_KEYS = [
   'PORT',
@@ -93,6 +103,7 @@ const ENV_KEYS = [
   'COOKIE_DOMAIN',
   'TRUST_PROXY',
   'LOGIN_RATE_LIMIT',
+  'ALLOW_DB_RESET',
 ] as const;
 
 /**

@@ -920,3 +920,13 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **investor তার দেওয়া টাকার বেশি তুলতে পারে:** আটকানো হয়নি (নিট ঋণাত্মক দেখায়); আটকানো মানে নতুন টাকার নিয়ম, মালিকের সিদ্ধান্ত।
 - **ডেপ্লয়ের ক্রম:** backend আগে, তারপর frontend। মাঝের কয়েক মিনিট পুরনো পুঁজি ফর্ম 400 `INVESTOR_REQUIRED` পাবে (শুধু মালিক ব্যবহার করেন, ডেটা নষ্ট হয় না)।
 - **নতুন প্যাকেজ বা ভার্সন বদল নেই।**
+
+## ডাটাবেস রিসেট (শুধু development, ২০২৬-১২-২১)
+
+- **`POST /admin/reset-database`:** `ALLOW_DB_RESET=true` ছাড়া এবং production-এ সবসময় 403; শুধু platform owner (`isPlatformOwner`, প্রজেক্টের "Super Admin"); নিজের পাসওয়ার্ড + `RESET`। ১৫ মিনিটে ৫ বার পাসওয়ার্ড ভুলে লক (`AttemptTracker`), আর মিনিটে ৫টি অনুরোধের সীমা।
+- **রাখা টেবিল:** `users`, `roles`, `permissions`, `role_permissions`, `user_business_access` এর সঙ্গে `businesses` ও `sessions`। কারণ `role_permissions` ও `user_business_access` সরাসরি `businesses`-এ FK দেয়, খালি করলে CASCADE সেগুলোও মুছত; `sessions` না রাখলে মালিক নিজেই logout হতেন। এটা `PRESERVED_TABLES`-এ এক জায়গায়; আগের `prisma/reset-business-data.mjs`-এর রাখা-তালিকার সঙ্গে মেলে।
+- **খালি-হওয়া টেবিলের তালিকা হাতে লেখা নেই:** `pg_tables` (public, `_prisma_migrations` বাদে) থেকে আসে, নতুন migration নিজে থেকেই ধরা পড়ে। transaction-এর ভেতরে `pg_constraint` দেখে নিশ্চিত করা হয় যে রাখা কোনো টেবিল খালি-হওয়া টেবিলের দিকে FK দেয় না (নইলে CASCADE সেটাকেও মুছত); দিলে কিছু মোছার আগেই 409 `DATABASE_RESET_UNSUPPORTED`। `lock_timeout` ১০ সেকেন্ড, যাতে লম্বা query-র পেছনে ঝুলে না থাকে।
+- **Redis নেই:** এই প্রজেক্টে Redis ব্যবহার হয় না (সব cache in-memory), তাই flush নেই; বদলে `AccessResolver`-এর cache মোছা হয়। Redis এলে এখানে শুধু এই app-এর key মোছার ধাপ যোগ হবে।
+- **`audit_logs` খালি হয়, তারপর একটা `database.reset` সারি লেখা হয়** (একই transaction-এ), যাতে রিসেটের চিহ্ন থাকে।
+- **মূল সরবরাহকারী ও ডিফল্ট খরচের ধরন ফেরত আসে না:** রিসেটের পর `npm run db:seed` চালাতে হয় (আগের CLI রিসেটের মতোই)।
+- **নতুন প্যাকেজ বা ভার্সন বদল নেই।**
