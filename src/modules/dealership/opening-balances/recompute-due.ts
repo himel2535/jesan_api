@@ -47,16 +47,8 @@ async function main(): Promise<void> {
       ).id;
 
     const businesses = slug
-      ? [
-          await prisma.client.business.findUniqueOrThrow({
-            where: { slug },
-            select: { id: true, slug: true },
-          }),
-        ]
-      : await prisma.client.business.findMany({
-          select: { id: true, slug: true },
-          orderBy: { slug: 'asc' },
-        });
+      ? [await prisma.client.business.findUniqueOrThrow({ where: { slug }, select: { id: true, slug: true } })]
+      : await prisma.client.business.findMany({ select: { id: true, slug: true }, orderBy: { slug: 'asc' } });
 
     let totalChanged = 0;
     for (const business of businesses) {

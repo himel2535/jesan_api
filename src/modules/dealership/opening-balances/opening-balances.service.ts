@@ -240,8 +240,7 @@ export class OpeningBalancesService {
     }
 
     const row = await db.$transaction(async (tx) => {
-      const newSales =
-        after.salesAmount !== undefined ? toDecimal(after.salesAmount) : current.salesAmount;
+      const newSales = after.salesAmount !== undefined ? toDecimal(after.salesAmount) : current.salesAmount;
       const newCollection =
         after.collectionAmount !== undefined
           ? toDecimal(after.collectionAmount)
@@ -280,13 +279,7 @@ export class OpeningBalancesService {
         tx,
       );
       // This month's own figures may have shifted; every later month's due shifts with it.
-      await this.cascadeForward(
-        tx,
-        access.businessId,
-        updated.dueAmount,
-        updated.period,
-        actor.userId,
-      );
+      await this.cascadeForward(tx, access.businessId, updated.dueAmount, updated.period, actor.userId);
       return updated;
     });
     return openingBalanceDto(row);
@@ -338,9 +331,9 @@ export class OpeningBalancesService {
     actorUserId: string,
     commit: boolean,
   ): Promise<DueRecomputeChange[]> {
-    return this.prisma
-      .forBusiness(businessId)
-      .$transaction((tx) => this.walkAndRecompute(tx, businessId, ZERO, {}, actorUserId, commit));
+    return this.prisma.forBusiness(businessId).$transaction((tx) =>
+      this.walkAndRecompute(tx, businessId, ZERO, {}, actorUserId, commit),
+    );
   }
 
   private async walkAndRecompute(
@@ -374,9 +367,7 @@ export class OpeningBalancesService {
               action: 'opening_balance.due_recomputed',
               entityType: 'opening_balance',
               entityId: row.id,
-              changes: {
-                dueAmount: { from: moneyString(row.dueAmount), to: moneyString(nextDue) },
-              },
+              changes: { dueAmount: { from: moneyString(row.dueAmount), to: moneyString(nextDue) } },
             },
             tx,
           );

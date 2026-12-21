@@ -489,9 +489,13 @@ describe.skipIf(!hasDatabase)('purchases', () => {
         }).expect(201)
       ).body as PurchaseBody;
       const before = await supplierOf(created.supplier.id);
-      await send(t.server, 'post', path(`purchases/${created.id}/void`), who('ownerRole'), {
-        reason: 'cancelled by supplier',
-      }).expect(200);
+      await send(
+        t.server,
+        'post',
+        path(`purchases/${created.id}/void`),
+        who('ownerRole'),
+        { reason: 'cancelled by supplier' },
+      ).expect(200);
       const after = await supplierOf(created.supplier.id);
       expect(Number(after.balance)).toBe(Number(before.balance) - 5000);
       expect(after.purchased).toBe((Number(before.purchased) - 5000).toFixed(2));
@@ -503,13 +507,19 @@ describe.skipIf(!hasDatabase)('purchases', () => {
         await buy('manager', [{ productId: opc, quantity: '10', unitPrice: '500' }]).expect(201)
       ).body as PurchaseBody;
       const before = await supplierOf(created.supplier.id);
-      const request = await send(t.server, 'post', path('change-requests'), who('manager'), {
-        entityType: 'purchase',
-        entityId: created.id,
-        kind: 'edit',
-        reason: 'Quantity was wrong',
-        proposedChange: { [`items.${created.items[0]?.id ?? ''}.quantity`]: '8' },
-      }).expect(201);
+      const request = await send(
+        t.server,
+        'post',
+        path('change-requests'),
+        who('manager'),
+        {
+          entityType: 'purchase',
+          entityId: created.id,
+          kind: 'edit',
+          reason: 'Quantity was wrong',
+          proposedChange: { [`items.${created.items[0]?.id ?? ''}.quantity`]: '8' },
+        },
+      ).expect(201);
       await send(
         t.server,
         'post',

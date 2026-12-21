@@ -240,11 +240,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
       }
       if (key === 'paymentMethod') {
         if (typeof value !== 'string' || !state.methods.includes(value)) {
-          throw badRequest(
-            'PAYMENT_METHOD_UNKNOWN',
-            'Not one of this business’s methods',
-            field(key),
-          );
+          throw badRequest('PAYMENT_METHOD_UNKNOWN', 'Not one of this business’s methods', field(key));
         }
         values[key] = value;
         continue;

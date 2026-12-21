@@ -455,9 +455,7 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       });
       // Inserted directly, bypassing the code counter: keep later generated codes from colliding.
       await t.prisma.client.documentCounter.upsert({
-        where: {
-          businessId_docType_period: { businessId: shop.id, docType: 'supplier', period: 0 },
-        },
+        where: { businessId_docType_period: { businessId: shop.id, docType: 'supplier', period: 0 } },
         create: { businessId: shop.id, docType: 'supplier', period: 0, lastValue: 1 },
         update: { lastValue: 1 },
       });
@@ -523,9 +521,11 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       }).expect(200);
 
       // The manager has both supplier.view and supplier.due.view by default.
-      const asManager = await get(t.server, path(`suppliers/${created.id}`), who('manager')).expect(
-        200,
-      );
+      const asManager = await get(
+        t.server,
+        path(`suppliers/${created.id}`),
+        who('manager'),
+      ).expect(200);
       expect((asManager.body as SupplierBody).creditLimit).toBe('500000.00');
     });
 
@@ -548,10 +548,9 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       expect((fixed.body as SupplierBody).openingBalance).toBe('1500.00');
       expect((fixed.body as SupplierBody).currentBalance).toBe('1500.00');
 
-      const closed = await patch('owner', {
-        isActive: false,
-        reason: 'no longer supplying',
-      }).expect(200);
+      const closed = await patch('owner', { isActive: false, reason: 'no longer supplying' }).expect(
+        200,
+      );
       expect((closed.body as SupplierBody).isActive).toBe(false);
     });
 
