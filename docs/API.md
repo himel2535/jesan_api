@@ -22,6 +22,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 14. [হিসাব (Accounts)](#১৪-হিসাব-accounts)
 14-ক. [ড্যাশবোর্ড: নগদ অবস্থান ও মাসিক সারসংক্ষেপ](#১৪-ক-ড্যাশবোর্ড-নগদ-অবস্থান-ও-মাসিক-সারসংক্ষেপ)
 14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
+14-ঘ. [Development: ডাটাবেস রিসেট](#১৪-ঘ-development-ডাটাবেস-রিসেট)
 15. [ত্রুটির রূপ ও কোড](#১৫-ত্রুটির-রূপ-ও-কোড)
 16. [রোল ও অনুমতি](#১৬-রোল-ও-অনুমতি)
 
@@ -144,6 +145,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/auth/logout` | না | - | 204 |
 | GET | `/auth/me` | হ্যাঁ | - | 200 |
 | POST | `/auth/change-password` | হ্যাঁ | - | 204 |
+| POST | `/admin/reset-database` | হ্যাঁ | শুধু platform owner + `ALLOW_DB_RESET=true` (শুধু development) | 200 |
 | GET | `/b/:businessSlug/roles/permissions` | হ্যাঁ | `roles.manage` (owner-only) | 200 |
 | PUT | `/b/:businessSlug/roles/:roleKey/permissions` | হ্যাঁ | `roles.manage` (owner-only) | 200 |
 | GET | `/b/:businessSlug/users?page=1` | হ্যাঁ | `users.view` | 200 |
@@ -2782,6 +2784,34 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ---
 
+## ১৪-ঘ. Development: ডাটাবেস রিসেট
+
+শুধু development-এ business-এর হিসাব নতুন করে পরীক্ষার জন্য। **production-এ সবসময় 403।**
+
+### `POST /admin/reset-database`
+
+ব্যবসা-নির্দিষ্ট পথ নয় (`/b/:slug` নেই)। শর্ত, এই ক্রমে: (১) server-এ `ALLOW_DB_RESET=true` ও `NODE_ENV` production নয়, (২) লগইন করা, সক্রিয় platform owner (`isPlatformOwner`), (৩) body-র পাসওয়ার্ড ঠিক ও `confirmText` হুবহু `RESET`। মিনিটে ৫টির বেশি অনুরোধে 429; ১৫ মিনিটে ৫ বার পাসওয়ার্ড ভুল হলে ১৫ মিনিটের জন্য 429 `RATE_LIMITED`।
+
+```json
+{ "password": "নিজের পাসওয়ার্ড", "confirmText": "RESET" }
+```
+
+**রাখা হয়** (খালি হয় না): `users`, `roles`, `permissions`, `role_permissions`, `user_business_access`, `businesses`, `sessions` (যাতে মালিক লগইন থাকেন), আর `_prisma_migrations`। বাকি সব টেবিল (পণ্য, গ্রাহক, কেনা, স্টক, অর্ডার, ডেলিভারি, আদায়, খাতা, খরচ, পুঁজি, অনুরোধ, `document_counters`, `audit_logs` ইত্যাদি) এক transaction-এ `TRUNCATE … RESTART IDENTITY CASCADE`-এ খালি হয়; টেবিলের তালিকা ডাটাবেস থেকে আসে। এরপর `audit_logs`-এ একটাই সারি থাকে: `database.reset`। পরে প্রতিটা ব্যবসার মূল সরবরাহকারী ও ডিফল্ট খরচের ধরন ফিরে পেতে `npm run db:seed` চালাতে হয়।
+
+সফল 200:
+
+```json
+{
+  "truncatedCount": 33,
+  "truncatedTables": ["audit_logs", "capital_entries", "…"],
+  "preservedTables": ["businesses", "permissions", "role_permissions", "roles", "sessions", "user_business_access", "users"]
+}
+```
+
+ত্রুটি: 403 `DATABASE_RESET_NOT_ALLOWED` (সুইচ বন্ধ বা production); 403 `DATABASE_RESET_FORBIDDEN` (platform owner নন); 400 `PASSWORD_INVALID` (`password`); 400 `CONFIRM_TEXT_INVALID` (`confirmText`); 409 `DATABASE_RESET_UNSUPPORTED` (রাখা কোনো টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে, কিছু মোছা হয়নি)।
+
+---
+
 ## ১৫. ত্রুটির রূপ ও কোড
 
 ### রূপ
@@ -2875,6 +2905,11 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | **লগইন ও পাসওয়ার্ড** | | | |
 | `INVALID_CREDENTIALS` | 401 | - | লগইন ব্যর্থ (ভুল পাসওয়ার্ড, অজানা ইউজার, নিষ্ক্রিয় বা লক, সবই একই) |
 | `CURRENT_PASSWORD_INCORRECT` | 400 | `currentPassword` | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল |
+| `PASSWORD_INVALID` | 400 | `password` | ডাটাবেস রিসেটে পাসওয়ার্ড ভুল |
+| `CONFIRM_TEXT_INVALID` | 400 | `confirmText` | ডাটাবেস রিসেটে লেখা `RESET` নয় |
+| `DATABASE_RESET_NOT_ALLOWED` | 403 | - | `ALLOW_DB_RESET=true` নেই, বা production |
+| `DATABASE_RESET_FORBIDDEN` | 403 | - | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না |
+| `DATABASE_RESET_UNSUPPORTED` | 409 | - | রিসেট নিরাপদ নয় (রাখা টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে); কিছু মোছা হয়নি |
 | `PASSWORD_TOO_SHORT` | 400 | `password` / `newPassword` | নতুন পাসওয়ার্ড ১০ অক্ষরের কম |
 | `PASSWORD_TOO_LONG` | 400 | `password` / `newPassword` | নতুন পাসওয়ার্ড ১২৮ অক্ষরের বেশি |
 | `PASSWORD_MATCHES_IDENTITY` | 400 | `password` / `newPassword` | পাসওয়ার্ড ইউজারের নিজের ইমেইল বা ফোন |
