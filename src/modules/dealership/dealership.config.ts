@@ -22,6 +22,7 @@ export interface DealershipConfig {
     supplierPayment: string;
     capital: string;
     fundTransfer: string;
+    methodTransfer: string;
     investor: string;
   };
   principalSupplier: { nameEn: string; nameBn: string } | null;
@@ -174,6 +175,7 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
       supplierPayment: prefix(prefixes['supplierPayment'], 'SPAY'),
       capital: prefix(prefixes['capital'], 'CAP'),
       fundTransfer: prefix(prefixes['fundTransfer'], 'FTR'),
+      methodTransfer: prefix(prefixes['methodTransfer'], 'MTR'),
       investor: prefix(prefixes['investor'], 'INV'),
     },
     principalSupplier: principalName

@@ -104,6 +104,12 @@ class MethodNet {
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;
+  /**
+   * What this pocket may spend now: its net, plus (for the first cash method) the money with no
+   * method of its own and the typed pre-platform months. Zero for `unassigned`. The fund check
+   * refuses a payment above it when the fund control is on.
+   */
+  @Expose() available!: string;
 }
 
 class FundBlock {
@@ -230,6 +236,31 @@ class InvestorSummary {
 export class InvestorListResponse {
   @Expose() @Type(() => InvestorResponse) items!: InvestorResponse[];
   @Expose() @Type(() => InvestorSummary) summary!: InvestorSummary;
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+}
+
+export class MethodTransferResponse {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() entryDate!: string;
+  @Expose() fromMethod!: string;
+  @Expose() toMethod!: string;
+  @Expose() amount!: string;
+  @Expose() reference!: string | null;
+  @Expose() note!: string | null;
+  @Expose() status!: string;
+  @Expose() version!: number;
+  @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
+  @Expose() createdAt!: string;
+  @Expose() voidedAt!: string | null;
+  @Expose() voidReason!: string | null;
+  @Expose() @Type(() => PersonRef) voidedBy!: PersonRef | null;
+}
+
+export class MethodTransferListResponse {
+  @Expose() @Type(() => MethodTransferResponse) items!: MethodTransferResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
   @Expose() total!: number;

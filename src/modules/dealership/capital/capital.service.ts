@@ -250,14 +250,14 @@ export class CapitalService {
       if (locked.length === 0) throw capitalNotFound();
       const row = await tx.capitalEntry.findUniqueOrThrow({
         where: { id },
-        select: { kind: true, amount: true, status: true },
+        select: { kind: true, amount: true, method: true, status: true },
       });
       if (row.status === 'void') {
         throw conflict('CAPITAL_ENTRY_ALREADY_VOID', 'This capital entry is already void');
       }
       // Voiding an investment takes that money out of the business again.
       if (row.kind === 'investment') {
-        await this.fund.assertCanSpend(tx, access.businessId, row.amount);
+        await this.fund.assertCanSpend(tx, access.businessId, row.amount, row.method);
       }
       await tx.capitalEntry.update({
         where: { id },

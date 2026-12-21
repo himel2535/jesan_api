@@ -5,6 +5,7 @@ import { todayIn } from '../../../core/common/business-time';
 import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
+import { allMethods } from '../dealership.config';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
@@ -153,6 +154,9 @@ export class FundPositionService {
 
     // The fund by method (the ledger only; the typed months have no method).
     const methods = new Map<string, { in: Prisma.Decimal; out: Prisma.Decimal }>();
+    // Every method of the business appears, even with no money yet, so the screen can offer it.
+    for (const method of [...config.cashMethodKeys.slice(0, 1), ...allMethods(config)])
+      methods.set(method, { in: ZERO, out: ZERO });
     for (const row of ledgerRows) {
       const key = row.method ?? UNASSIGNED;
       const entry = methods.get(key) ?? { in: ZERO, out: ZERO };
@@ -161,6 +165,21 @@ export class FundPositionService {
       else entry.out = entry.out.add(amount);
       methods.set(key, entry);
     }
+
+    // What each pocket may spend (the same figure the fund check uses): money with no method of
+    // its own and the typed pre-platform months sit in the first cash method's pocket.
+    const cashKey = config.cashMethodKeys[0] ?? 'cash';
+    const unassignedNet = methods.has(UNASSIGNED)
+      ? (methods.get(UNASSIGNED) ?? { in: ZERO, out: ZERO }).in.sub(
+          (methods.get(UNASSIGNED) ?? { in: ZERO, out: ZERO }).out,
+        )
+      : ZERO;
+    const availableOf = (method: string) => {
+      if (method === UNASSIGNED) return ZERO;
+      const own = methods.get(method) ?? { in: ZERO, out: ZERO };
+      const net = own.in.sub(own.out);
+      return method === cashKey ? net.add(unassignedNet).add(balance.openingMonthsNet) : net;
+    };
 
     const capitalOf = (kind: string) =>
       capitalRows.find((row) => row.kind === kind)?._sum.amount ?? ZERO;
@@ -227,6 +246,7 @@ export class FundPositionService {
             in: moneyString(sums.in),
             out: moneyString(sums.out),
             net: moneyString(sums.in.sub(sums.out)),
+            available: moneyString(availableOf(method)),
           })),
       },
       capital: {

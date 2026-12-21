@@ -2062,6 +2062,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
     "collections": "9500.00", "commission": "0.00", "expenses": "2000.00", "purchases": "1000.00",
     "supplierPayments": "0.00", "manualIn": "0.00", "manualOut": "0.00",
     "capitalIn": "0.00", "capitalOut": "0.00", "transferIn": "0.00", "transferOut": "0.00",
+    "methodTransferred": "0.00",
     "in": "9500.00", "out": "3000.00", "net": "6500.00",
     "cashIn": "6000.00", "cashOut": "2500.00", "cashNet": "3500.00"
   },
@@ -2081,6 +2082,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - **প্রতিটা দিনের সারিতে** `in` = `collections` + `commission` + `otherIn`, আর `out` = `expenses` + `purchases` + `otherOut`; `closing` = `opening` + `in` − `out`। `otherIn`/`otherOut` = হাতে বসানো এন্ট্রি (`manual`) ও সরবরাহকারী পেমেন্ট (`supplier_payment`), অর্থাৎ উপরে নাম ধরে না থাকা প্রতিটা ধরন (নতুন ২০২৬-১২-০৯)।
 - `totals.commission` / `supplierPayments` / `manualIn` / `manualOut` ঘরগুলোও নতুন ২০২৬-১২-০৯।
 - `totals.capitalIn` / `capitalOut` / `transferIn` / `transferOut` নতুন ২০২৬-১২-১৬ (পুঁজি ও ব্যবসাগুলোর মধ্যে টাকা সরানো, §১৪-গ)। দিনের সারিতে এগুলো `otherIn`/`otherOut`-এ পড়ে, তাই যোগফল আগের মতোই মেলে।
+- **`totals.methodTransferred`** (নতুন ২০২৬-১২-২১): ব্যবসার নিজের এক পদ্ধতি থেকে অন্য পদ্ধতিতে সরানো টাকা (`POST method-transfers`, ব্যাংক↔নগদ ইত্যাদি)। এতে কিছু ঢোকেওনি, বেরোয়ওনি, তাই এটা **`in`, `out`, `net`, `closingBalance` আর কোনো `days[]` সারিতে নেই**। কিন্তু প্রতিটা পদ্ধতির `byMethod` সারিতে (প্রেরকের `out`, প্রাপকের `in`) আর `cashIn`/`cashOut`-এ আছে, কারণ কোন পদ্ধতিতে কত আছে সেটাই বদলেছে। তাই `byMethod`-এর `in` যোগফল `totals.in`-এর চেয়ে এই পরিমাণ বেশি হতে পারে।
 - `byMethod`-এ ব্যবসার প্রতিটা পদ্ধতি থাকে, কাজ না হলেও; `isCash` ব্যবসার Settings-এর `cashMethodKeys`-এ (ডিফল্ট `cash`) আছে কিনা। পদ্ধতি ছাড়া টাকা (কমিশন রসিদের `method` থাকে না) **`"unassigned"`** সারিতে আসে, `isCash: false` — শুধু যখন এমন টাকা সত্যিই নড়েছে (নতুন ২০২৬-১২-০৯; এটা ব্যবসার কোনো পদ্ধতি নয়, তাই কাজ না হলে সারিটাও নেই)। `dashboard/cashbook`-এর `unassigned` বালতির মতোই।
 - বাতিল হওয়া আদায়/খরচ/কেনা কখনো গোনা হয় না (তাদের খাতার সারির `status` তখন `void`)।
 - **`cashIn`/`cashOut`/`cashNet`**: শুধু যেসব সারির `method` ব্যবসার `cashMethodKeys`-এ আছে। পদ্ধতি ছাড়া টাকা (কমিশন) আর টাইপ করা মাস — কোনোটাই নগদ বা ব্যাংক নয়, তাই এতে নেই।
@@ -2260,6 +2262,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ### সারাংশ
 
 **`byType`-এ নতুন (২০২৬-১২-১৬) `capital_in`, `capital_out`, `transfer_in`, `transfer_out`; `GET accounts/ledger?type=`-ও এই চারটা নেয়।**
+
+**নতুন (২০২৬-১২-২১) `method_transfer_in` / `method_transfer_out`:** ব্যবসার নিজের পদ্ধতিগুলোর মধ্যে সরানো (§১৪-গ, `method-transfers`)। `GET accounts/ledger?type=`-এ এই দুটো নেওয়া ও দেখানো যায়, কিন্তু `accounts/summary`-র `totalIn`/`totalOut`/`net` ও `byType` থেকে **বাদ**, কারণ কিছু ঢোকেওনি বেরোয়ওনি। `dashboard/cashbook`-এর নগদ/ব্যাংক বালতিতে এগুলো পড়ে (কোন বালতিতে কত আছে সেটাই বদলায়), তাই বালতিগুলোর যোগফল (`availableCashAndBank`) অপরিবর্তিত।
 
 **`GET accounts/summary?from=&to=`** (`ledger.view`): **`net` হলো নিট নগদ প্রবাহ (টাকা ঢোকা − টাকা বেরোনো), লাভ নয়** — বিক্রির টাকা এতে নেই (শুধু আদায়), আর কেনার পুরো টাকা এতে আছে (গুদামে পড়ে থাকা মালও), তাই একই সময়ে লাভ ধনাত্মক আর এই `net` ঋণাত্মক হওয়া স্বাভাবিক। লাভ আর এই সংখ্যার পুরো পার্থক্যটা `dashboard/finance-summary`-র `cashFlowNet` + `bridge`-এ ভেঙে দেখানো আছে, আর frontend-এ নামটাই "নিট নগদ প্রবাহ"। না দিলে `from`/`to` চলতি মাস। `totalIn`/`totalOut`/`net` তারিখ-সীমার ভেতরের active এন্ট্রি থেকে, **এবং** ওই সীমায় পড়া opening-balance মাসের `collectionAmount`+`commissionAmount` (`totalIn`-এ; টাইপ করা বিক্রি নয়, কারণ লাইভ বিক্রিও টাকা-ঢোকা নয়, শুধু আদায়) ও `purchaseAmount`+`expenseAmount` (`totalOut`-এ)। এই টাইপ করা অংশ `byType`-এর শেষ লাইন `opening_balance`-এ আলাদা দেখায় (**নতুন, ২০২৬-১২-০৯**), তাই `byType`-এর সব `in` যোগ করলে `totalIn` আর সব `out` যোগ করলে `totalOut` হয়। `totalDue`/`totalAdvance` তারিখ-সীমার বাইরে, সার্বক্ষণিক (active গ্রাহকদের `currentBalance` যোগ করে, ধনাত্মক ও ঋণাত্মক আলাদাভাবে, `totalDue`-এ টাইপ করা `dueAmount` কখনো যোগ হয় না: ওটা মাস-শেষের স্ন্যাপশট, যোগ করলে একই বাকি কয়েকবার গোনা হতো)।
 
@@ -2732,7 +2736,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 {
   "asOf": "2026-12-16", "fundControl": "off",
   "fund": { "total": "1200000.00", "ledgerNet": "1200000.00", "openingMonthsNet": "0.00",
-            "byMethod": [{ "method": "cash", "in": "2400000.00", "out": "1200000.00", "net": "1200000.00" }] },
+            "byMethod": [{ "method": "cash", "in": "2400000.00", "out": "1200000.00", "net": "1200000.00", "available": "1200000.00" }] },
   "capital": { "invested": "2000000.00", "withdrawn": "0.00", "transferredIn": "0.00", "transferredOut": "0.00", "net": "2000000.00" },
   "stock": { "value": "900000.00", "uncostedQuantity": "0.000", "costComplete": true },
   "assets": { "fund": "1200000.00", "stock": "900000.00", "customerReceivable": "300000.00",
@@ -2746,6 +2750,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 ```
 
   - `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
+  - **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
   - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
   - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
 - **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
@@ -2753,9 +2758,25 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ### ফান্ড-নিয়ন্ত্রণ (`fundControl`)
 
-`block` চালু থাকলে **ব্যবসার হাতে যত টাকা আছে তার বেশি বেরোতে পারে না**: কেনার নগদ অংশ, সরবরাহকারীকে পেমেন্ট, খরচ, হাতে-দেওয়া out এন্ট্রি, পুঁজি তোলা, টাকা পাঠানো, এবং এগুলোর যেকোনোটা পরে বাড়িয়ে সংশোধন (শুধু বাড়তি অংশ ধরা হয়)। বাকিতে কেনায় টাকা বেরোয় না, তাই আটকায় না। ডিফল্ট `off`: চালু না করা পর্যন্ত কিছু বদলায় না। দুটো একসঙ্গে খরচ করলেও একটা ব্যবসার ভেতরে ক্রমানুসারে চেক হয় (দুটোই একই ব্যালেন্সে পাস করতে পারে না)।
+`block` চালু থাকলে **ব্যবসার হাতে, এবং ওই পদ্ধতির থলিতে, যত টাকা আছে তার বেশি বেরোতে পারে না**: কেনার নগদ অংশ, সরবরাহকারীকে পেমেন্ট, খরচ, হাতে-দেওয়া out এন্ট্রি, পুঁজি তোলা, টাকা পাঠানো, পদ্ধতি-বদলে প্রেরক থলি, এবং এগুলোর যেকোনোটা পরে বাড়িয়ে সংশোধন (শুধু বাড়তি অংশ ধরা হয়)। বাকিতে কেনায় টাকা বেরোয় না, তাই আটকায় না। ডিফল্ট `off`: চালু না করা পর্যন্ত কিছু বদলায় না। দুটো একসঙ্গে খরচ করলেও একটা ব্যবসার ভেতরে ক্রমানুসারে চেক হয় (দুটোই একই ব্যালেন্সে পাস করতে পারে না)।
 
-সীমা: ইতিমধ্যে থাকা অন্য মডিউলের টাকা-ঢোকা এন্ট্রি (যেমন আদায়) পরে বাতিল করলে ফান্ড ঋণাত্মক হতে পারে; এটা আটকানো হয় না, `fund/position`-এ ঋণাত্মক ফান্ড হিসেবে দেখা যায়।
+**থলি = পদ্ধতি (নতুন ২০২৬-১২-২১):** নগদ, ব্যাংক, bKash, নগদ (Nagad), চেক প্রতিটা আলাদা। ব্যাংকে পুঁজি এলে সেই টাকা ব্যাংকের থলিতে; নগদে খরচ করতে চাইলে 409 `FUND_INSUFFICIENT` আসে, সাথে `details.method` (কোন থলি খালি) — আগে `POST method-transfers` দিয়ে ব্যাংক থেকে নগদে নিতে হয়। পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা প্রথম নগদ পদ্ধতির (`cashMethodKeys[0]`) থলিতে। পদ্ধতি বদলে সংশোধনে (যেমন ব্যাংকের খরচ নগদে) নতুন থলিতে পুরো অঙ্ক লাগে; একই পদ্ধতিতে শুধু বাড়তি অংশ। উত্তরে কোনো ব্যালেন্স যায় না।
+
+সীমা: ইতিমধ্যে থাকা অন্য মডিউলের টাকা-ঢোকা এন্ট্রি (যেমন আদায়) পরে বাতিল করলে ফান্ড বা কোনো থলি ঋণাত্মক হতে পারে; এটা আটকানো হয় না, `fund/position`-এ দেখা যায়।
+
+### পদ্ধতি-বদল: `b/:businessSlug/method-transfers` (নতুন ২০২৬-১২-২১)
+
+ব্যবসার নিজের এক থলি থেকে অন্য থলিতে টাকা সরানো: ব্যাংক থেকে নগদে তোলা, নগদ ব্যাংকে জমা, ব্যাংক থেকে bKash। কিছু ঢোকে বা বেরোয় না, তাই লাভ, মোট ফান্ড আর পুঁজি বদলায় না; শুধু কোন থলিতে কত আছে বদলায়। খাতায় দুটো লাইন (`method_transfer_out` প্রেরক পদ্ধতিতে, `method_transfer_in` প্রাপক পদ্ধতিতে), একই transaction-এ; কোনোটাই Accounts-এর `totalIn`/`totalOut`/`byType`-এ আসে না (`accounts/summary` থেকে বাদ), ক্যাশ বইয়ের `in`/`out`/`days` থেকেও বাদ (উপরের `totals.methodTransferred` দেখুন)। শুধু মালিক (`capital.view`, `capital.manage`)।
+
+- **`POST method-transfers`** (`capital.manage`; ঐচ্ছিক `Idempotency-Key`: একই key আবার = একই সরানো, 200): `{ "fromMethod": "bank", "toMethod": "cash", "amount": "200000.00", "entryDate"?, "reference"?, "note"? }` → 201:
+```json
+{ "id": "…", "code": "MTR-0001", "entryDate": "2026-12-21", "fromMethod": "bank", "toMethod": "cash",
+  "amount": "200000.00", "reference": null, "note": null, "status": "active", "version": 1,
+  "createdBy": { "id": "…", "name": "…" }, "createdAt": "…", "voidedAt": null, "voidReason": null, "voidedBy": null }
+```
+  প্রেরক থলিতে যথেষ্ট না থাকলে (নিয়ন্ত্রণ চালু) 409 `FUND_INSUFFICIENT` (`details.method` = প্রেরক)। তারিখের নিয়ম পুঁজি-এন্ট্রির মতো (ভবিষ্যৎ নয়, মালিক পেছনে যেতে পারেন)।
+- **`GET method-transfers?status=&from=&to=&page=`** (`capital.view`): `{ items, page, pageSize, total }`, নতুন আগে, ১০টা করে। **`GET method-transfers/:id`**।
+- **`POST method-transfers/:id/void`** (`capital.manage`, `{ "reason" }` ৩–৫০০ অক্ষর): দুটো লাইনসহ বাতিল। টাকা ফেরত দিতে হয়, তাই প্রাপক থলিতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT` (`details.method` = প্রাপক)। কখনো সংশোধন নয়: ভুল হলে বাতিল করে আবার।
 
 ### ত্রুটি
 
@@ -2775,7 +2796,12 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 | 404 | `INVESTOR_NOT_FOUND` | এই ব্যবসায় এমন investor নেই (অন্য ব্যবসারটাও একই), বা `from-business`-এ সেই ব্যবসা কখনো টাকা পাঠায়নি |
 | 404 | `CAPITAL_ENTRY_NOT_FOUND` | এই ব্যবসায় এমন entry নেই (অন্য ব্যবসারটাও একই) |
 | 404 | `FUND_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন সরানো নেই (অন্য ব্যবসারটাও একই) |
-| 409 | `FUND_INSUFFICIENT` | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না |
+| 409 | `FUND_INSUFFICIENT` | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না। কোনো নির্দিষ্ট পদ্ধতির থলি খালি হলে সাথে **`details: { "method": "cash" }`** (নতুন ২০২৬-১২-২১); মোট ফান্ডই কম হলে `details` নেই |
+| 400 | `FROM_METHOD_UNKNOWN` (`fromMethod`) / `TO_METHOD_UNKNOWN` (`toMethod`) | পদ্ধতি ব্যবসার তালিকায় নেই (পদ্ধতি-বদল) |
+| 400 | `TO_METHOD_INVALID` (`toMethod`) | প্রেরক ও প্রাপক একই পদ্ধতি |
+| 400 | `METHOD_TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের |
+| 404 | `METHOD_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন পদ্ধতি-বদল নেই (অন্য ব্যবসারটাও একই) |
+| 409 | `METHOD_TRANSFER_ALREADY_VOID` | আগেই বাতিল |
 | 409 | `REPAYMENT_TOO_LARGE` (`amount`) | যত ধার নিয়েছে/ফেরত দেয়নি তার বেশি শোধ |
 | 409 | `CAPITAL_ENTRY_ALREADY_VOID` | আগেই বাতিল |
 | 409 | `FUND_TRANSFER_ALREADY_VOID` | আগেই বাতিল |

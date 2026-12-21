@@ -26,6 +26,8 @@ class CashBookTotals {
   /** Money received from / sent to another of the owner's businesses. */
   @Expose() transferIn!: string;
   @Expose() transferOut!: string;
+  /** Moved between the business's own methods (cash to bank, ...): not part of in, out or net. */
+  @Expose() methodTransferred!: string;
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;

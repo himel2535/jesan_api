@@ -6,6 +6,7 @@ import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange } from '../business-dates';
 import { bucketOf } from '../dashboard/dashboard.helpers';
+import { INTERNAL_LEDGER_TYPES, LedgerEntryType } from '../accounts/business-ledger.service';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
@@ -138,8 +139,16 @@ export class CashBookService {
     };
 
     for (const row of rows) {
-      const day = dayOf(row.date);
       const method = methodOf(row.method ?? UNASSIGNED);
+      // Money moved between two of the business's own methods changes what each method holds,
+      // but nothing came in or went out: it is in the method table and the cash figures, and
+      // in no day row and no "money in" / "money out" total.
+      if (INTERNAL_LEDGER_TYPES.includes(row.type as LedgerEntryType)) {
+        if (row.direction === 'in') method.in = method.in.add(row.amount);
+        else method.out = method.out.add(row.amount);
+        continue;
+      }
+      const day = dayOf(row.date);
       if (row.direction === 'in') {
         day.in = day.in.add(row.amount);
         method.in = method.in.add(row.amount);
@@ -213,8 +222,10 @@ export class CashBookService {
     const totalTransferOut = typeTotal('transfer_out', 'out');
     // The lump pre-platform collection+commission/purchase+expense for months inside this
     // range join the totals and the closing balance, but (having no day) never a day row.
-    const totalIn = sumOf((row) => row.direction === 'in').add(openingRangeIn);
-    const totalOut = sumOf((row) => row.direction === 'out').add(openingRangeOut);
+    const isReal = (row: LedgerSum) => !INTERNAL_LEDGER_TYPES.includes(row.type as LedgerEntryType);
+    const totalIn = sumOf((row) => row.direction === 'in' && isReal(row)).add(openingRangeIn);
+    const totalOut = sumOf((row) => row.direction === 'out' && isReal(row)).add(openingRangeOut);
+    const totalMethodTransferred = typeTotal('method_transfer_in', 'in');
     // From the whole range, never from the page's running balance (which stops at the page's
     // last day, so it was short on every page but the last).
     const closingBalance = openingBalance.add(totalIn).sub(totalOut);
@@ -241,6 +252,7 @@ export class CashBookService {
         capitalOut: moneyString(totalCapitalOut),
         transferIn: moneyString(totalTransferIn),
         transferOut: moneyString(totalTransferOut),
+        methodTransferred: moneyString(totalMethodTransferred),
         in: moneyString(totalIn),
         out: moneyString(totalOut),
         net: moneyString(totalIn.sub(totalOut)),
