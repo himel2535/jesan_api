@@ -18,6 +18,7 @@ import {
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { DATE_PATTERN, QUANTITY_PATTERN } from '../../purchases/dto/requests';
 import { DELIVERY_WINDOWS } from '../sales.common';
+import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -210,6 +211,10 @@ export class CreateDeliveryDto {
 }
 
 export class DeliveryListQueryDto extends PageQuery {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @IsUUID()
   orderId?: string;
@@ -299,6 +304,10 @@ export class CreateCollectionDto {
 }
 
 export class CollectionListQueryDto extends PageQuery {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @IsUUID()
   customerId?: string;
@@ -350,4 +359,8 @@ export class UpdateCollectionDto extends ReasonDto {
   note?: string;
 }
 
-export class LedgerQueryDto extends PageQuery {}
+export class LedgerQueryDto extends PageQuery {
+  /** `true` to print the statement: every line of the period, with running balances. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+}

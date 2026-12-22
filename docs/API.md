@@ -3271,3 +3271,22 @@ Retry-After: 60
 - বর্তমান ব্যবসার অনুমতি: `me.businesses.find(b => b.slug === slug).permissions`। sidebar-এর মেনু, বাটন ও কলাম দেখানো বা লুকানো এখান থেকে, যেমন `permissions.includes('sale.create')`।
 - এটা শুধু দেখানোর সুবিধার জন্য। **আসল যাচাই সার্ভারে**: অনুমতি না থাকলে API 403 দেয়, আর টাকার সংবেদনশীল ফিল্ড (কমিশন, লাভ, কেনা-দাম) response-এ পাঠায়ই না।
 - অনুমতি বা রোল বদলালে সার্ভারে সঙ্গে সঙ্গে কার্যকর হয়; frontend-এ হালনাগাদ দেখতে `me` আবার আনুন (যেমন ব্যবসা বদলানোর সময় বা Settings-এ সেভের পর)।
+## প্রিন্টের জন্য সব সারি (`?all=true`, নতুন ২০২৬-১২-২৪)
+
+তালিকা ও স্টেটমেন্টের এই endpoint-গুলো `all=true` পেলে ফিল্টারের **সব সারি** এক পাতায় দেয় (`page` = 1, `pageSize` = ২০০০)। ২০০০-এর বেশি হলে 400 `REPORT_TOO_LARGE` (`details.limit`, `details.total`)। অনুমতি ও বাকি ফিল্টার আগের মতোই; `all` না দিলে কিছুই বদলায় না। `all`-এর মান শুধু `true`/`false`।
+
+| Endpoint | `all=true`-তে বাড়তি ঘর |
+| --- | --- |
+| `collections`, `deliveries`, `expenses`, `method-transfers` | `totalAmount` |
+| `purchases` | `totalAmount`, `paidAmount` (দুটোই শুধু `product.cost.view`) |
+| `capital` | `totalInvested`, `totalWithdrawn` |
+| `fund-transfers` | `totalIn`, `totalOut` |
+| `customers/:id/ledger`, `suppliers/:id/ledger` | `periodOpeningBalance`, `periodClosingBalance`; প্রতি সারিতে `balanceAfter` ও `lines` (পণ্য, পরিমাণ, দর, লাইন-মোট) |
+| `payment-accounts/:id/statement` | প্রতি সারিতে `balanceAfter` |
+| `cash-book` | সব দিনের সারি |
+
+- মোট শুধু **সক্রিয়** সারির (বাতিল সারি তালিকায় থাকলেও মোটে নয়)।
+- স্টেটমেন্টের সারি পুরনো থেকে নতুন (পর্দার পাতা আগের মতো নতুন থেকে পুরনো)।
+- `periodOpeningBalance` = এখনকার ব্যালেন্স − `from` ও তার পরের সব সারি; `periodClosingBalance` = এখনকার ব্যালেন্স − `to`-র পরের সব সারি।
+- `lines` শুধু ডেলিভারি (গ্রাহক) বা কেনা (সরবরাহকারী) সারিতে; সরবরাহকারীর দর ও লাইন-মোট `product.cost.view` ছাড়া আসে না।
+

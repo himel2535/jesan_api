@@ -8,10 +8,10 @@ import { resolveDateRange } from '../business-dates';
 import { bucketOf } from '../dashboard/dashboard.helpers';
 import { INTERNAL_LEDGER_TYPES, LedgerEntryType } from '../accounts/business-ledger.service';
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
-import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { CashBookQueryDto } from './dto/requests';
+import { pageInfo, rowWindow } from '../reports/report-window';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -194,8 +194,8 @@ export class CashBookService {
 
     const sortedDates = [...days.keys()].sort();
     const total = sortedDates.length;
-    const page = Math.max(1, query.page);
-    const pageDates = sortedDates.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const { skip, take } = rowWindow(query);
+    const pageDates = sortedDates.slice(skip, skip + take);
     // Running balance up to the page's first day, so each page's rows are
     // self-contained without re-reading earlier pages.
     let running = openingBalance;
@@ -312,9 +312,7 @@ export class CashBookService {
               out: moneyString(openingRangeOut),
               net: moneyString(openingRangeIn.sub(openingRangeOut)),
             },
-      page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
     };
   }
 }

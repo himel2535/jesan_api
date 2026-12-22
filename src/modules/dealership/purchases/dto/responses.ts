@@ -49,6 +49,9 @@ export class PurchaseListItemResponse {
 }
 
 export class PurchaseListResponse {
+  /** Only on a print (`?all=true`). */
+  @VisibleWith('product.cost.view') totalAmount?: string;
+  @VisibleWith('product.cost.view') paidAmount?: string;
   @Expose() @Type(() => PurchaseListItemResponse) items!: PurchaseListItemResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
@@ -131,7 +134,25 @@ class SupplierLedgerSource {
   @Expose() code!: string | null;
 }
 
+class StatementProduct {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+  @Expose() unitKey!: string;
+}
+
+class StatementLine {
+  @Expose() @Type(() => StatementProduct) product!: StatementProduct;
+  @Expose() quantity!: string;
+  @VisibleWith('product.cost.view') unitPrice!: string;
+  @VisibleWith('product.cost.view') lineTotal!: string;
+}
+
 class SupplierLedgerEntryResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() balanceAfter?: string;
+  @Expose() @Type(() => StatementLine) lines?: StatementLine[];
   @Expose() id!: string;
   @Expose() kind!: string;
   @Expose() amount!: string;
@@ -154,6 +175,9 @@ class SupplierLedgerSupplier {
 }
 
 export class SupplierLedgerResponse {
+  /** Only on a print (`?all=true`): the balance before and after the period. */
+  @Expose() periodOpeningBalance?: string;
+  @Expose() periodClosingBalance?: string;
   @Expose() @Type(() => SupplierLedgerSupplier) supplier!: SupplierLedgerSupplier;
   @Expose() @Type(() => SupplierLedgerEntryResponse) items!: SupplierLedgerEntryResponse[];
   @Expose() page!: number;

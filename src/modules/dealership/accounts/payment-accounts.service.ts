@@ -8,7 +8,7 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, conflict, notFoundError } from '../../../core/errors';
 import { resolveDateRange } from '../business-dates';
 import { FundService } from '../capital/fund.service';
-import { Actor, PAGE_SIZE, requireReason } from '../master-data/master-data.common';
+import { Actor, requireReason } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { ledgerEntrySelect, toLedgerEntry } from './accounts.service';
 import {
@@ -18,6 +18,7 @@ import {
 } from './dto/requests';
 import { accountRef } from './payment-account-ref';
 import { accountChannels, channelOf } from './payment-account-rules';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -282,9 +283,10 @@ export class PaymentAccountsService {
       }),
       db.businessLedgerEntry.findMany({
         where: inRange,
-        orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        orderBy: isPrint(query)
+          ? [{ entryDate: 'asc' }, { id: 'asc' }]
+          : [{ entryDate: 'desc' }, { id: 'desc' }],
+        ...rowWindow(query),
         select: ledgerEntrySelect,
       }),
       db.businessLedgerEntry.count({ where: inRange }),
@@ -294,6 +296,13 @@ export class PaymentAccountsService {
     const opening = sum(before, 'in').sub(sum(before, 'out'));
     const totalIn = sum(during, 'in');
     const totalOut = sum(during, 'out');
+    // On paper each line carries what the account held after it.
+    let running = opening;
+    const items = rows.map((row) => {
+      if (!isPrint(query)) return toLedgerEntry(row);
+      running = row.direction === 'in' ? running.add(row.amount) : running.sub(row.amount);
+      return { ...toLedgerEntry(row), balanceAfter: moneyString(running) };
+    });
     return {
       account: accountRef(account),
       from,
@@ -302,10 +311,8 @@ export class PaymentAccountsService {
       totalIn: moneyString(totalIn),
       totalOut: moneyString(totalOut),
       closingBalance: moneyString(opening.add(totalIn).sub(totalOut)),
-      items: rows.map(toLedgerEntry),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      items,
+      ...pageInfo(query, total),
     };
   }
 

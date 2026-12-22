@@ -14,6 +14,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -70,6 +71,10 @@ export class CreateCapitalEntryDto {
 }
 
 export class CapitalListQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -153,6 +158,10 @@ export class CreateFundTransferDto {
 }
 
 export class FundTransferListQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -345,6 +354,10 @@ export class CreateMethodTransferDto {
 }
 
 export class MethodTransferListQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
