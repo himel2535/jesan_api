@@ -47,6 +47,8 @@ export interface LedgerEntryInput {
   entryDate: string;
   note?: string | null;
   idempotencyKey?: string | null;
+  /** The voucher number of a hand-entered row; other rows are numbered by their own record. */
+  code?: string | null;
 }
 
 /**
@@ -88,6 +90,7 @@ export class BusinessLedgerService {
         entryDate: toDbDate(entry.entryDate),
         note: entry.note ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        code: entry.code ?? null,
         createdBy: actorUserId,
       },
       select: { id: true },

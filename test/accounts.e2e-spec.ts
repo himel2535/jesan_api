@@ -268,6 +268,13 @@ describe.skipIf(!hasDatabase)('accounts (business ledger)', () => {
       await expense('77');
       const otherList = await ledger('', 'otherAccountant', other.slug);
       expect(otherList.items.every((row) => Number(row.amount) !== 77)).toBe(true);
+      // One row by id is scoped the same way.
+      const mine = (await ledger(''))['items'][0] as { id: string };
+      await get(
+        t.server,
+        `/b/${other.slug}/accounts/ledger/${mine.id}`,
+        who('otherAccountant'),
+      ).expect(404);
     });
   });
 
@@ -306,6 +313,23 @@ describe.skipIf(!hasDatabase)('accounts (business ledger)', () => {
         { 'Idempotency-Key': key },
       ).expect(200);
       expect((again.body as LedgerEntryBody).id).toBe((first.body as LedgerEntryBody).id);
+      // The voucher number stays the same on the retry, and the row can be read by itself.
+      const code = (first.body as { code: string }).code;
+      expect(code).toMatch(/^VCH-\d{4}$/);
+      expect((again.body as { code: string }).code).toBe(code);
+      const id = (first.body as LedgerEntryBody).id;
+      const one = await get(
+        t.server,
+        `/b/${shop.slug}/accounts/ledger/${id}`,
+        who('accountant'),
+      ).expect(200);
+      expect(one.body).toMatchObject({ id, code, amount: '150.00' });
+      const missing = await get(
+        t.server,
+        `/b/${shop.slug}/accounts/ledger/00000000-0000-7000-8000-000000000000`,
+        who('accountant'),
+      ).expect(404);
+      expect((missing.body as ErrorBody).code).toBe('LEDGER_ENTRY_NOT_FOUND');
       expect(first.body as LedgerEntryBody).toMatchObject({
         type: 'manual',
         direction: 'in',

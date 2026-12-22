@@ -5,7 +5,11 @@ import { toDbDate } from '../../../core/common/business-time';
 import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
-import { badRequest } from '../../../core/errors';
+import { badRequest, notFoundError } from '../../../core/errors';
+import {
+  DocumentCounterService,
+  formatCode,
+} from '../../../core/numbering/document-counter.service';
 import { checkBusinessDate, resolveDateRange } from '../business-dates';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
@@ -20,6 +24,8 @@ import { resolveAccount } from './payment-account-rules';
 import { CreateLedgerEntryDto, LedgerListQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
+
+export const VOUCHER_CODE_WIDTH = 4;
 
 const LEDGER_TYPES: LedgerEntryType[] = [
   'collection',
@@ -53,6 +59,7 @@ const personRef = { select: { id: true, name: true } } as const;
 
 export const ledgerEntrySelect = {
   id: true,
+  code: true,
   type: true,
   direction: true,
   amount: true,
@@ -73,6 +80,7 @@ type Row = Prisma.BusinessLedgerEntryGetPayload<{ select: typeof select }>;
 export function toLedgerEntry(row: Row) {
   return {
     id: row.id,
+    code: row.code,
     type: row.type,
     direction: row.direction,
     amount: moneyString(row.amount),
@@ -103,6 +111,7 @@ export class AccountsService {
     private readonly ledger: BusinessLedgerService,
     private readonly audit: AuditService,
     private readonly openingBalances: OpeningBalancesService,
+    private readonly counters: DocumentCounterService,
   ) {}
 
   async summary(access: BusinessAccess, query: { from?: string; to?: string }) {
@@ -186,6 +195,15 @@ export class AccountsService {
     return { items: rows.map(toLedgerEntry), page: query.page, pageSize: PAGE_SIZE, total };
   }
 
+  /** One ledger row, for its printable voucher. */
+  async entry(access: BusinessAccess, id: string) {
+    const row = await this.prisma
+      .forBusiness(access.businessId)
+      .businessLedgerEntry.findUnique({ where: { id }, select });
+    if (!row) throw notFoundError('LEDGER_ENTRY_NOT_FOUND', 'Entry not found');
+    return toLedgerEntry(row);
+  }
+
   async createEntry(
     access: BusinessAccess,
     dto: CreateLedgerEntryDto,
@@ -224,8 +242,10 @@ export class AccountsService {
 
     try {
       const id = await db.$transaction(async (tx) => {
+        const number = await this.counters.next(tx, access.businessId, 'manual_entry');
         const entryId = await this.ledger.append(tx, access.businessId, actor.userId, {
           type: 'manual',
+          code: formatCode(config.codePrefixes.voucher, number, VOUCHER_CODE_WIDTH),
           direction: dto.direction,
           amount,
           method: dto.method ?? null,

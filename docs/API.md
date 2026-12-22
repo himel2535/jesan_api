@@ -244,6 +244,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/reports/daily-summary?date=` | হ্যাঁ | `report.view` (নগদ অংশ `cashbook.view`) | 200 |
 | GET | `/b/:businessSlug/accounts/summary?from=&to=` | হ্যাঁ | `ledger.view` | 200 |
 | GET | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=` | হ্যাঁ | `ledger.view` | 200 |
+| GET | `/b/:businessSlug/accounts/ledger/:id` | হ্যাঁ | `ledger.view` | 200 |
 | POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
 | POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
 | GET | `/b/:businessSlug/payment-accounts` | হ্যাঁ | ব্যবসার যে কেউ (পুরো নম্বর `payment.account.manage`) | 200 |
@@ -1431,6 +1432,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 **`GET commission-entries/:id`** — `commission.view`। একটা entry।
 
+প্রতিটা entry-তে `code` (**নতুন, ২০২৬-১২-২৪**; `COM-0001`, ব্যবসার `codePrefixes.commissionReceipt`), রসিদ ছাপার জন্য। আগের entry-গুলোও তারিখের ক্রমে নম্বর পেয়েছে।
+
 **`PATCH commission-entries/:id`** — `commission.manage`। আংশিক: `amount`, `receivedDate`, `note` যেকোনো। খাতার সারিও একই সঙ্গে ঠিক হয়, তাই নিট মুনাফা মেলে। সাড়া: হালনাগাদ entry।
 
 **`GET commission-summary?year=`** বা **`?fiscalYear=`** — `commission.view`:
@@ -2301,7 +2304,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```json
 {
   "items": [
-    { "id": "...", "type": "collection", "direction": "in", "amount": "3000.00",
+    { "id": "...", "code": null, "type": "collection", "direction": "in", "amount": "3000.00",
       "method": "bkash", "referenceType": "collection", "referenceId": "...",
       "entryDate": "2026-11-20", "note": null, "status": "active",
       "createdBy": { "id": "...", "name": "..." }, "createdAt": "2026-11-20T10:00:00.000Z" }
@@ -2311,6 +2314,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```
 
 - `referenceType`/`referenceId` উৎস দলিল দেখায় (যেমন `collection`); হাতে দেওয়া entry ও payment-এ `null`।
+- `code` (**নতুন, ২০২৬-১২-২৪**): শুধু হাতে দেওয়া (`manual`) সারির ভাউচার নম্বর (`VCH-0001`, ব্যবসার `codePrefixes.voucher`); বাকি সারিতে `null` (সেগুলোর নম্বর উৎস দলিলে)।
+- `GET accounts/ledger/:id` (`ledger.view`): একটা সারি, একই রূপে (ভাউচার ছাপার জন্য)। না থাকলে বা অন্য ব্যবসার হলে 404 `LEDGER_ENTRY_NOT_FOUND`।
 - উৎস দলিল বাতিল হলে এখানকার এন্ট্রিও `status: "void"` হয় (নিজে বাতিলযোগ্য নয়)।
 
 ### হাতে দেওয়া entry
@@ -3152,6 +3157,7 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | **হিসাব** (অংশ ১৪) | | | |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | `Idempotency-Key` | `accounts/entries`-এ header নেই (আগে `accounts/payments`-এও) |
 | `LEDGER_ENTRY_METHOD_UNKNOWN` | 400 | `method` | পদ্ধতি ব্যবসার তালিকায় নেই |
+| `LEDGER_ENTRY_NOT_FOUND` | 404 | — | `GET accounts/ledger/:id`: সারি নেই বা অন্য ব্যবসার |
 | `ENTRY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `entryDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
 | `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | **আর আসে না** (পেমেন্ট বন্ধ); আগে: তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
 | `SUPPLIER_PAYMENT_NOT_ALLOWED` | 403 | - | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ, কারণ কেনাতেই টাকা খাতায় বের হয় |

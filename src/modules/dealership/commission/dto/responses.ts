@@ -3,6 +3,7 @@ import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 export class EntryResponse {
   @Expose() id!: string;
+  @Expose() code!: string;
   @Expose() amount!: string;
   @Expose() receivedDate!: string;
   @Expose() note!: string | null;
