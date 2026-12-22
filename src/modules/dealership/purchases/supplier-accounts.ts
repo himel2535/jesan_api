@@ -3,8 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { toDbDate } from '../../../core/common/business-time';
 import { lockRows } from '../../../core/database/row-lock';
 
-export type LedgerKind =
-  'purchase' | 'purchase_edit' | 'purchase_void' | 'payment' | 'payment_edit' | 'payment_void';
+export type LedgerKind = 'purchase' | 'purchase_edit' | 'purchase_void' | 'payment' | 'payment_edit' | 'payment_void';
 
 export interface AccountChange {
   /** What we bought (+) or reversed (-). */
