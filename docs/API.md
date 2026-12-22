@@ -23,6 +23,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 14-ক. [ড্যাশবোর্ড: নগদ অবস্থান ও মাসিক সারসংক্ষেপ](#১৪-ক-ড্যাশবোর্ড-নগদ-অবস্থান-ও-মাসিক-সারসংক্ষেপ)
 14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
 14-ঘ. [Development: ডাটাবেস রিসেট](#১৪-ঘ-development-ডাটাবেস-রিসেট)
+14-ঙ. [ব্যাংক ও মোবাইল অ্যাকাউন্ট](#১৪-ঙ-ব্যাংক-ও-মোবাইল-অ্যাকাউন্ট-নতুন-২০২৬-১২-২২)
 15. [ত্রুটির রূপ ও কোড](#১৫-ত্রুটির-রূপ-ও-কোড)
 16. [রোল ও অনুমতি](#১৬-রোল-ও-অনুমতি)
 
@@ -245,6 +246,11 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=` | হ্যাঁ | `ledger.view` | 200 |
 | POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
 | POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
+| GET | `/b/:businessSlug/payment-accounts` | হ্যাঁ | ব্যবসার যে কেউ (পুরো নম্বর `payment.account.manage`) | 200 |
+| GET | `/b/:businessSlug/payment-accounts/balances` | হ্যাঁ | `cashbook.view` | 200 |
+| GET | `/b/:businessSlug/payment-accounts/:id/statement?from=&to=&page=` | হ্যাঁ | `cashbook.view` | 200 |
+| POST | `/b/:businessSlug/payment-accounts` | হ্যাঁ | `payment.account.manage` | 201 (একই `Idempotency-Key`: 200) |
+| PATCH | `/b/:businessSlug/payment-accounts/:id` | হ্যাঁ | `payment.account.manage` | 200 |
 | GET | `/b/:businessSlug/dashboard/cashbook?from=&to=` | হ্যাঁ | `cashbook.view` | 200 |
 | GET | `/b/:businessSlug/dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=&part=` | হ্যাঁ | `report.view` (কমিশনের অংশ `commission.view`, ক্যাশ-বইয়ের অংশ `cashbook.view`; প্রতিটা ঘর নিজের endpoint-এর নিয়মে) | 200 |
 | GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`, কমিশন রসিদ `commission.view` owner-only) | 200 |
@@ -2835,6 +2841,65 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 ```
 
 ত্রুটি: 403 `DATABASE_RESET_NOT_ALLOWED` (সুইচ `ALLOW_DB_RESET=true` নেই); 403 `DATABASE_RESET_FORBIDDEN` (platform owner নন); 400 `PASSWORD_INVALID` (`password`); 400 `CONFIRM_TEXT_INVALID` (`confirmText`); 409 `DATABASE_RESET_UNSUPPORTED` (রাখা কোনো টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে, কিছু মোছা হয়নি)।
+
+---
+
+## ১৪-ঙ. ব্যাংক ও মোবাইল অ্যাকাউন্ট (নতুন ২০২৬-১২-২২)
+
+টাকা কোন অ্যাকাউন্টে ঢুকল বা কোন অ্যাকাউন্ট থেকে গেল, তা প্রতিটা লেনদেনে রাখা হয়।
+
+### নিয়ম
+
+- অ্যাকাউন্ট প্রতি ব্যবসার আলাদা। `channel`: `bank` (চেকও এখানে জমা হয়) বা ব্যবসার মোবাইল পদ্ধতির key (`bkash`, `nagad`)। নগদের অ্যাকাউন্ট নেই।
+- **কখন বাধ্যতামূলক:** কোনো `channel`-এ ব্যবসার অন্তত একটা **সক্রিয়** অ্যাকাউন্ট থাকলে ওই পদ্ধতির লেনদেনে অ্যাকাউন্ট দিতেই হবে (400 `PAYMENT_ACCOUNT_REQUIRED`)। অ্যাকাউন্ট না খোলা পর্যন্ত সব আগের মতো।
+- অ্যাকাউন্টের নিজের কোনো ব্যালেন্স বা শুরুর ব্যালেন্স নেই: ব্যালেন্স = যে খাতার লাইনগুলোতে ওই অ্যাকাউন্ট আছে তাদের যোগফল। অ্যাকাউন্ট খোলার আগের টাকা "অনির্ধারিত" থাকে, `POST method-transfers` (`fromAccountId` ছাড়া, `toAccountId` সহ; `fromMethod`=`toMethod` চলবে) দিয়ে ভাগ করা হয়।
+- ফান্ড-আটকানো চালু থাকলে (`fundControl: block`) চেক হয় অ্যাকাউন্ট-পিছু; অ্যাকাউন্ট ছাড়া টাকার থলি আগের মতো পদ্ধতি-পিছু। `fund/position`-এর `byMethod[].available` এখন শুধু অ্যাকাউন্টের বাইরের টাকা।
+- কিছুই মোছা নয়, নিষ্ক্রিয়। নিষ্ক্রিয় অ্যাকাউন্টের পুরনো লেনদেন থাকে, নতুন লেনদেন নয়।
+
+### Endpoint
+
+**`GET payment-accounts`** → `{ items: Account[], channels: string[] }` (সর্বোচ্চ ১০০, পাতাভাগ নেই: এটা বাছাইয়ের তালিকা)। `Account`: `id`, `channel`, `bankName`, `branchName`, `accountName`, `numberLast4`, `note`, `isActive`, `version`, `createdAt`; `accountNumber` শুধু `payment.account.manage` থাকলে।
+
+**`POST payment-accounts`** (`Idempotency-Key` বাধ্যতামূলক): `{ channel, bankName?, branchName?, accountNumber, accountName, note? }`। `bank`-এ `bankName` ও `branchName` বাধ্যতামূলক; `accountNumber` ৪-৪০ অক্ষর (`A-Z 0-9` ফাঁক `-`)।
+
+**`PATCH payment-accounts/:id`**: শুধু বদলানো ঘর: `bankName`, `branchName`, `accountNumber`, `accountName`, `note`, `isActive`, `reason`। নম্বর বা `isActive` বদলালে `reason` বাধ্যতামূলক। `channel` বদলায় না।
+
+**`GET payment-accounts/balances`** → `{ accounts: [Account-এর পরিচয় + isActive, balance], others: [{ method, balance, unassigned }], total }`। `others` = অ্যাকাউন্টের বাইরের থলি (নগদ সবসময় থাকে, বাকিগুলো শূন্য না হলে); `unassigned: true` মানে ওই পদ্ধতির অ্যাকাউন্ট আছে অথচ এই টাকা কোনোটায় নেই। `total` = ক্যাশ বইয়ের closing।
+
+**`GET payment-accounts/:id/statement?from=&to=&page=`** → `{ account, from, to, openingBalance, totalIn, totalOut, closingBalance, items (accounts/ledger-এর সারি), page, pageSize, total }`। `from`/`to` না দিলে চলতি মাস।
+
+### লেনদেনে নতুন ঘর
+
+| Endpoint | request | response |
+|---|---|---|
+| `collections` (POST, PATCH, সংশোধনের অনুরোধ) | `accountId` | `account` |
+| `deliveries` (গাড়ি ভাড়া) | `freightAccountId` | — |
+| `purchases` (POST, PATCH, অনুরোধ) | `paymentAccountId` (`paidAmount` > 0 হলে) | `paymentAccount` |
+| `expenses` (POST, PATCH, অনুরোধ) | `accountId` | `account` |
+| `capital` | `accountId` | `account` |
+| `method-transfers` | `fromAccountId` (ঐচ্ছিক), `toAccountId` | `fromAccount`, `toAccount` |
+| `fund-transfers` | `accountId` (প্রেরক), `toAccountId` (প্রাপক ব্যবসার) | `account` (নিজের পাশের) |
+| `commission-entries` (POST, PATCH) | `method?`, `accountId` | `method`, `account` |
+| `accounts/entries` | `accountId` | `account` (`accounts/ledger`-এও) |
+
+`account` = `null` বা `{ id, channel, bankName, accountName, numberLast4 }`। সংশোধনে পদ্ধতি অন্য `channel`-এ গেলে অ্যাকাউন্ট নিজে থেকে খালি হয় (নতুন পদ্ধতির অ্যাকাউন্ট থাকলে দিতে হবে); কিছু না বদলালে পুরনো (অ্যাকাউন্টহীন বা নিষ্ক্রিয়) মান থাকে। সরবরাহকারী পেমেন্ট (বন্ধ) অ্যাকাউন্ট রাখে না।
+
+`method-transfers`-এ একই পদ্ধতির দুই আলাদা অ্যাকাউন্টের মধ্যে সরানো চলে (ব্যাংক → ব্যাংক)।
+
+### ত্রুটি (অ্যাকাউন্ট)
+
+| code | status | field | কখন |
+|---|---|---|---|
+| `PAYMENT_ACCOUNT_REQUIRED` | 400 | `accountId` / `paymentAccountId` / `freightAccountId` / `toAccountId` | ওই পদ্ধতির সক্রিয় অ্যাকাউন্ট আছে, দেওয়া হয়নি |
+| `PAYMENT_ACCOUNT_NOT_FOUND_OR_INACTIVE` | 400 | ঐ ঘর | নেই, অন্য ব্যবসার বা নিষ্ক্রিয় |
+| `PAYMENT_ACCOUNT_METHOD_INVALID` | 400 | ঐ ঘর | অ্যাকাউন্টটা ওই পদ্ধতির নয় |
+| `PAYMENT_ACCOUNT_NOT_FOUND` | 404 | — | `PATCH`, `statement` |
+| `PAYMENT_ACCOUNT_DUPLICATE` | 409 | `accountNumber` | একই `channel`-এ একই নম্বর |
+| `PAYMENT_ACCOUNT_TOO_LARGE` | 409 | — | ১০০-র বেশি অ্যাকাউন্ট |
+| `CHANNEL_UNKNOWN` | 400 | `channel` | ব্যবসা ওই ধরনের টাকা নেয় না |
+| `BANK_NAME_REQUIRED` / `BRANCH_NAME_REQUIRED` | 400 | `bankName` / `branchName` | ব্যাংক অ্যাকাউন্টে খালি |
+| `TO_ACCOUNT_INVALID` | 400 | `toAccountId` | একই অ্যাকাউন্টে সরানো |
+| `COMMISSION_METHOD_UNKNOWN` | 400 | `method` | ব্যবসার পদ্ধতি নয় |
 
 ---
 

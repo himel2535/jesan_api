@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 import { VisibleWith } from '../../../../core/permissions/serialize/visible-with';
 
 class PersonRef {
@@ -36,6 +37,7 @@ export class PurchaseListItemResponse {
   @Expose() purchaseDate!: string;
   @Expose() @Type(() => SupplierRef) supplier!: SupplierRef;
   @Expose() paymentMethod!: string;
+  @Expose() @Type(() => PaymentAccountRef) paymentAccount!: PaymentAccountRef | null;
   @VisibleWith('product.cost.view') paidAmount!: string;
   @Expose() itemCount!: number;
   @Expose() totalQuantity!: string;

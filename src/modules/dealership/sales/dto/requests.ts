@@ -196,6 +196,11 @@ export class CreateDeliveryDto {
   @MaxLength(16)
   freightMethod?: string;
 
+  /** The account the vehicle fare went into. */
+  @IsOptional()
+  @IsUUID()
+  freightAccountId?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_LINES)
@@ -271,6 +276,11 @@ export class CreateCollectionDto {
   @MaxLength(16)
   method!: string;
 
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
   @IsString()
   @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
   amount!: string;
@@ -316,6 +326,11 @@ export class UpdateCollectionDto extends ReasonDto {
   @IsString()
   @MaxLength(16)
   method?: string;
+
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 
   @IsOptional()
   @IsString()

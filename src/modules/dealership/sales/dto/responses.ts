@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 import { VisibleWith } from '../../../../core/permissions/serialize/visible-with';
 
 class PersonRef {
@@ -137,6 +138,7 @@ export class CollectionResponse {
   @Expose() @Type(() => DocRef) order!: DocRef | null;
   @Expose() collectionDate!: string;
   @Expose() method!: string;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
   @Expose() amount!: string;
   /** Vehicle fare in this collection: 0.00, or the whole amount when taken at a delivery. */
   @Expose() freightAmount!: string;

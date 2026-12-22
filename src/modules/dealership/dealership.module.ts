@@ -105,6 +105,9 @@ import { FundTransfersService } from './capital/fund-transfers.service';
 import { InvestorsService } from './capital/investors.service';
 import { FundService } from './capital/fund.service';
 
+import { PaymentAccountsController } from './accounts/payment-accounts.controller';
+import { PaymentAccountsService } from './accounts/payment-accounts.service';
+
 @Module({
   imports: [PermissionsModule, ApprovalsModule],
   controllers: [
@@ -140,6 +143,7 @@ import { FundService } from './capital/fund.service';
     InvestorsController,
     FundController,
     MethodTransfersController,
+    PaymentAccountsController,
   ],
   providers: [
     DealershipContext,
@@ -187,6 +191,7 @@ import { FundService } from './capital/fund.service';
     FundTransfersService,
     InvestorsService,
     FundPositionService,
+    PaymentAccountsService,
   ],
 })
 export class DealershipModule {

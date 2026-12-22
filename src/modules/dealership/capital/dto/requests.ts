@@ -47,6 +47,11 @@ export class CreateCapitalEntryDto {
   @MaxLength(16)
   method!: string;
 
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
   @IsString()
   @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
   amount!: string;
@@ -125,6 +130,16 @@ export class CreateFundTransferDto {
   @IsString()
   @MaxLength(16)
   method!: string;
+
+  /** This business’s account the money leaves; required when it has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
+  /** The receiving business’s account; required when it has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  toAccountId?: string;
 
   @IsString()
   @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
@@ -297,10 +312,20 @@ export class CreateMethodTransferDto {
   @MaxLength(16)
   fromMethod!: string;
 
+  /** The account the money leaves; may be left out to move money recorded before the accounts. */
+  @IsOptional()
+  @IsUUID()
+  fromAccountId?: string;
+
   /** The method the money arrives in (another of the business's methods). */
   @IsString()
   @MaxLength(16)
   toMethod!: string;
+
+  /** The account the money arrives in; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  toAccountId?: string;
 
   @IsString()
   @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })

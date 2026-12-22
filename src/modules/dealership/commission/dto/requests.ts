@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  IsUUID,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
@@ -43,6 +44,17 @@ export class CreateEntryDto {
   @IsNotEmpty({ message: 'note is required: say why this commission was received' })
   @MaxLength(500)
   note!: string;
+
+  /** How the money arrived (one of the collection methods); hand cash when left out. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  method?: string;
+
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 }
 
 export class PatchEntryDto {
@@ -62,6 +74,17 @@ export class PatchEntryDto {
   @IsNotEmpty({ message: 'note cannot be empty' })
   @MaxLength(500)
   note?: string;
+
+  /** How the money arrived (one of the collection methods); hand cash when left out. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  method?: string;
+
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 }
 
 /**

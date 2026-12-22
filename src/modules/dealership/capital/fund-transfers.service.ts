@@ -20,6 +20,8 @@ import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateFundTransferDto, FundTransferListQueryDto } from './dto/requests';
 import { FundService } from './fund.service';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 export const FUND_TRANSFER_CODE_WIDTH = 4;
 
@@ -53,6 +55,7 @@ const select = {
   kind: true,
   entryDate: true,
   method: true,
+  account: accountRefSelect,
   amount: true,
   note: true,
   status: true,
@@ -77,6 +80,7 @@ function toResponse(row: Row) {
     kind: row.kind,
     entryDate: fromDbDate(row.entryDate),
     method: row.method,
+    account: accountRef(row.account),
     amount: moneyString(row.amount),
     note: row.note,
     status: row.status,
@@ -167,6 +171,21 @@ export class FundTransfersService {
     ) {
       throw badRequest('TRANSFER_METHOD_UNKNOWN', 'Not a method both businesses use', 'method');
     }
+    // Each side names its own account: an account belongs to one business only.
+    const accountId = await resolveAccount(this.prisma.forBusiness(access.businessId), {
+      businessId: access.businessId,
+      config,
+      method: dto.method,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
+    const toAccountId = await resolveAccount(this.prisma.forBusiness(receiver.businessId), {
+      businessId: receiver.businessId,
+      config: receiverConfig,
+      method: dto.method,
+      accountId: dto.toAccountId,
+      field: 'toAccountId',
+    });
     const amount = toDecimal(dto.amount);
     if (!amount.greaterThan(0)) {
       throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'amount');
@@ -221,6 +240,7 @@ export class FundTransfersService {
           data: {
             ...common,
             businessId: senderId,
+            accountId,
             side: 'out',
             counterpartBusinessId: receiverId,
             code: codeOf(senderId, config.codePrefixes.fundTransfer),
@@ -232,6 +252,7 @@ export class FundTransfersService {
           data: {
             ...common,
             businessId: receiverId,
+            accountId: toAccountId,
             side: 'in',
             counterpartBusinessId: senderId,
             code: codeOf(receiverId, receiverConfig.codePrefixes.fundTransfer),
@@ -244,6 +265,7 @@ export class FundTransfersService {
           direction: 'out',
           amount,
           method: dto.method,
+          accountId,
           referenceType: FUND_TRANSFER_REFERENCE_TYPE,
           referenceId: sent.id,
           entryDate,
@@ -253,6 +275,7 @@ export class FundTransfersService {
           direction: 'in',
           amount,
           method: dto.method,
+          accountId: toAccountId,
           referenceType: FUND_TRANSFER_REFERENCE_TYPE,
           referenceId: received.id,
           entryDate,
@@ -392,7 +415,17 @@ export class FundTransfersService {
         }
       }
       // Voiding hands the money back: the receiver must still hold it.
-      await this.fund.assertCanSpend(tx, received.businessId, row.amount, row.method);
+      const into = await tx.fundTransfer.findFirstOrThrow({
+        where: { businessId: received.businessId, id: received.id },
+        select: { accountId: true },
+      });
+      await this.fund.assertCanSpend(
+        tx,
+        received.businessId,
+        row.amount,
+        row.method,
+        into.accountId,
+      );
 
       for (const side of [sent, received]) {
         await tx.fundTransfer.update({

@@ -113,7 +113,7 @@ export class FundPositionService {
     ] = await Promise.all([
       this.fund.balance(db, businessId),
       db.businessLedgerEntry.groupBy({
-        by: ['method', 'direction'],
+        by: ['method', 'accountId', 'direction'],
         where: { businessId, status: 'active' },
         _sum: { amount: true },
       }),
@@ -157,8 +157,18 @@ export class FundPositionService {
     // Every method of the business appears, even with no money yet, so the screen can offer it.
     for (const method of [...config.cashMethodKeys.slice(0, 1), ...allMethods(config)])
       methods.set(method, { in: ZERO, out: ZERO });
+    // What of each method sits in a bank or mobile account: that money belongs to the account's
+    // pocket, not the method's.
+    const inAccounts = new Map<string, Prisma.Decimal>();
     for (const row of ledgerRows) {
       const key = row.method ?? UNASSIGNED;
+      if (row.accountId) {
+        const signed = row._sum.amount ?? ZERO;
+        inAccounts.set(
+          key,
+          (inAccounts.get(key) ?? ZERO).add(row.direction === 'in' ? signed : signed.negated()),
+        );
+      }
       const entry = methods.get(key) ?? { in: ZERO, out: ZERO };
       const amount = row._sum.amount ?? ZERO;
       if (row.direction === 'in') entry.in = entry.in.add(amount);
@@ -177,7 +187,7 @@ export class FundPositionService {
     const availableOf = (method: string) => {
       if (method === UNASSIGNED) return ZERO;
       const own = methods.get(method) ?? { in: ZERO, out: ZERO };
-      const net = own.in.sub(own.out);
+      const net = own.in.sub(own.out).sub(inAccounts.get(method) ?? ZERO);
       return method === cashKey ? net.add(unassignedNet).add(balance.openingMonthsNet) : net;
     };
 

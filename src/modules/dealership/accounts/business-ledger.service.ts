@@ -37,6 +37,8 @@ export interface LedgerEntryInput {
   direction: LedgerDirection;
   amount: Prisma.Decimal;
   method?: string | null;
+  /** The bank or mobile account the money went through (already checked by the caller). */
+  accountId?: string | null;
   referenceType?: string | null;
   referenceId?: string | null;
   entryDate: string;
@@ -68,7 +70,7 @@ export class BusinessLedgerService {
   ): Promise<string | null> {
     if (!entry.amount.greaterThan(0)) return null;
     if (entry.direction === 'out') {
-      await this.fund.assertCanSpend(tx, businessId, entry.amount, entry.method);
+      await this.fund.assertCanSpend(tx, businessId, entry.amount, entry.method, entry.accountId);
     }
     const row = await tx.businessLedgerEntry.create({
       data: {
@@ -77,6 +79,7 @@ export class BusinessLedgerService {
         direction: entry.direction,
         amount: entry.amount,
         method: entry.method ?? null,
+        accountId: entry.accountId ?? null,
         referenceType: entry.referenceType ?? null,
         referenceId: entry.referenceId ?? null,
         entryDate: toDbDate(entry.entryDate),
@@ -108,6 +111,12 @@ export class BusinessLedgerService {
     reference: { referenceType: string; referenceId: string },
     entry: Omit<LedgerEntryInput, 'referenceType' | 'referenceId'>,
   ): Promise<void> {
+    // The ledger holds no zero lines (`append` writes none): a document corrected to nothing
+    // paid gives its line up, and gets a new one if it is paid again later.
+    if (!entry.amount.greaterThan(0)) {
+      await this.voidByReference(tx, businessId, reference.referenceType, reference.referenceId);
+      return;
+    }
     if (entry.direction === 'out') {
       const current = await tx.businessLedgerEntry.findMany({
         where: {
@@ -116,16 +125,26 @@ export class BusinessLedgerService {
           referenceId: reference.referenceId,
           status: 'active',
         },
-        select: { amount: true, method: true },
+        select: { amount: true, method: true, accountId: true },
       });
       // With no active line, `append` below checks the whole amount itself. Otherwise only
       // the part that is new to the method's pocket is checked: what the entry already took
       // out of it is not taken twice, and a change of method needs the whole amount there.
       if (current.length > 0) {
-        const sameMethod = current
-          .filter((row) => row.method === (entry.method ?? null))
+        const samePocket = current
+          .filter((row) =>
+            entry.accountId
+              ? row.accountId === entry.accountId
+              : !row.accountId && row.method === (entry.method ?? null),
+          )
           .reduce((sum, row) => sum.add(row.amount), ZERO);
-        await this.fund.assertCanSpend(tx, businessId, entry.amount.sub(sameMethod), entry.method);
+        await this.fund.assertCanSpend(
+          tx,
+          businessId,
+          entry.amount.sub(samePocket),
+          entry.method,
+          entry.accountId,
+        );
       }
     }
     const { count } = await tx.businessLedgerEntry.updateMany({
@@ -138,6 +157,7 @@ export class BusinessLedgerService {
       data: {
         amount: entry.amount,
         method: entry.method ?? null,
+        accountId: entry.accountId ?? null,
         entryDate: toDbDate(entry.entryDate),
       },
     });

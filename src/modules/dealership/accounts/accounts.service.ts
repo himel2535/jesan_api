@@ -15,6 +15,8 @@ import {
   INTERNAL_LEDGER_TYPES,
   LedgerEntryType,
 } from './business-ledger.service';
+import { accountRef, accountRefSelect } from './payment-account-ref';
+import { resolveAccount } from './payment-account-rules';
 import { CreateLedgerEntryDto, LedgerListQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
@@ -47,12 +49,13 @@ function isUniqueViolation(error: unknown, hint: string): boolean {
 
 const personRef = { select: { id: true, name: true } } as const;
 
-const select = {
+export const ledgerEntrySelect = {
   id: true,
   type: true,
   direction: true,
   amount: true,
   method: true,
+  account: accountRefSelect,
   referenceType: true,
   referenceId: true,
   entryDate: true,
@@ -61,16 +64,18 @@ const select = {
   createdAt: true,
   creator: personRef,
 } satisfies Prisma.BusinessLedgerEntrySelect;
+const select = ledgerEntrySelect;
 
 type Row = Prisma.BusinessLedgerEntryGetPayload<{ select: typeof select }>;
 
-function toResponse(row: Row) {
+export function toLedgerEntry(row: Row) {
   return {
     id: row.id,
     type: row.type,
     direction: row.direction,
     amount: moneyString(row.amount),
     method: row.method,
+    account: accountRef(row.account),
     referenceType: row.referenceType,
     referenceId: row.referenceId,
     entryDate: row.entryDate.toISOString().slice(0, 10),
@@ -176,7 +181,7 @@ export class AccountsService {
       }),
       db.businessLedgerEntry.count({ where }),
     ]);
-    return { items: rows.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
+    return { items: rows.map(toLedgerEntry), page: query.page, pageSize: PAGE_SIZE, total };
   }
 
   async createEntry(
@@ -200,6 +205,13 @@ export class AccountsService {
         'method',
       );
     }
+    const accountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.method ?? null,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
     const entryDate = checkBusinessDate(dto.entryDate, {
       timezone: config.timezone,
       backdateLimitDays: ENTRIES_BACKDATE_LIMIT_DAYS,
@@ -215,6 +227,7 @@ export class AccountsService {
           direction: dto.direction,
           amount,
           method: dto.method ?? null,
+          accountId,
           entryDate,
           note: dto.note || null,
           idempotencyKey,
@@ -249,7 +262,7 @@ export class AccountsService {
     const row = await this.prisma
       .forBusiness(access.businessId)
       .businessLedgerEntry.findUniqueOrThrow({ where: { id }, select });
-    return toResponse(row);
+    return toLedgerEntry(row);
   }
 
   private async findByKey(access: BusinessAccess, actor: Actor, key: string) {

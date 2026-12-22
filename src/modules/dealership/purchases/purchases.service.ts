@@ -34,6 +34,8 @@ import {
   PurchaseSummaryQueryDto,
   UpdatePurchaseDto,
 } from './dto/requests';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 export const PURCHASE_CODE_WIDTH = 4;
 export const PURCHASE_COUNTER_TABLE = 'monthly_purchase_counters';
@@ -43,6 +45,7 @@ const listSelect = {
   code: true,
   purchaseDate: true,
   paymentMethod: true,
+  paymentAccount: accountRefSelect,
   totalQuantity: true,
   totalAmount: true,
   paidAmount: true,
@@ -100,6 +103,7 @@ function listItem(row: ListRow, itemCount: number) {
     purchaseDate: fromDbDate(row.purchaseDate),
     supplier: row.supplier,
     paymentMethod: row.paymentMethod,
+    paymentAccount: accountRef(row.paymentAccount),
     paidAmount: moneyString(row.paidAmount),
     itemCount,
     totalQuantity: quantityString(row.totalQuantity),
@@ -251,8 +255,7 @@ export class PurchasesService {
     const totalAmount = lines.reduce((sum, line) => sum.add(line.lineTotal), new Prisma.Decimal(0));
 
     // Defaults to the full total: a cash purchase, exactly as before this field existed.
-    const paidAmount =
-      dto.paidAmount === undefined ? totalAmount : toDecimal(dto.paidAmount);
+    const paidAmount = dto.paidAmount === undefined ? totalAmount : toDecimal(dto.paidAmount);
     if (paidAmount.lessThan(0) || paidAmount.greaterThan(totalAmount)) {
       throw badRequest(
         'PAID_AMOUNT_TOO_LARGE',
@@ -268,6 +271,16 @@ export class PurchasesService {
         'paymentMethod',
       );
     }
+    // Nothing paid, nothing goes through an account.
+    const paymentAccountId = paidAmount.greaterThan(0)
+      ? await resolveAccount(db, {
+          businessId: access.businessId,
+          config,
+          method: paymentMethod,
+          accountId: dto.paymentAccountId,
+          field: 'paymentAccountId',
+        })
+      : null;
 
     try {
       const id = await db.$transaction(async (tx) => {
@@ -279,6 +292,7 @@ export class PurchasesService {
             supplierId: supplier.id,
             purchaseDate: toDbDate(purchaseDate),
             paymentMethod,
+            paymentAccountId,
             paidAmount,
             totalQuantity,
             totalAmount,
@@ -356,6 +370,7 @@ export class PurchasesService {
           direction: 'out',
           amount: paidAmount,
           method: purchase.paymentMethod,
+          accountId: paymentAccountId,
           referenceType: 'purchase',
           referenceId: purchase.id,
           entryDate: purchaseDate,
@@ -386,6 +401,7 @@ export class PurchasesService {
               totalAmount: moneyString(totalAmount),
               paidAmount: moneyString(paidAmount),
               paymentMethod,
+              paymentAccountId,
               lines: lines.length,
             },
             ip: actor.ip ?? null,
@@ -506,6 +522,7 @@ export class PurchasesService {
     if (dto.supplierReference !== undefined) values['supplierReference'] = dto.supplierReference;
     if (dto.paidAmount !== undefined) values['paidAmount'] = dto.paidAmount;
     if (dto.paymentMethod !== undefined) values['paymentMethod'] = dto.paymentMethod;
+    if (dto.paymentAccountId !== undefined) values['paymentAccountId'] = dto.paymentAccountId;
     for (const item of dto.items ?? []) {
       if (item.quantity !== undefined) values[`items.${item.id}.quantity`] = item.quantity;
       if (item.unitPrice !== undefined) values[`items.${item.id}.unitPrice`] = item.unitPrice;

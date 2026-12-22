@@ -5,6 +5,7 @@
 // DELETED: products, product and expense categories, customers, suppliers,
 //          purchases, stock, orders, deliveries, collections, ledgers,
 //          expenses, opening balances, commission receipts, capital entries, method transfers, investors,
+//          bank and mobile accounts,
 //          fund transfers, change requests,
 //          audit logs, document counters (numbering starts again).
 // Afterwards `npm run db:seed` puts back each business's principal supplier
@@ -44,6 +45,8 @@ const TABLES = [
   { table: 'business_ledger_entries' },
   { table: 'opening_balances' },
   { table: 'change_requests' },
+  // Referenced by every money table above, so only after them.
+  { table: 'payment_accounts' },
   { table: 'products' },
   { table: 'product_categories' },
   { table: 'customers' },

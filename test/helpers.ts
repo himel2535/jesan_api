@@ -243,6 +243,7 @@ export class TestData {
       'supplier_payments',
       'purchase_items',
       'purchases',
+      'payment_accounts',
       'monthly_purchase_counters',
       'products',
       'product_categories',

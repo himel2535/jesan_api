@@ -250,8 +250,10 @@ try {
      WHERE (SELECT count(*) FROM business_ledger_entries l
              WHERE l.business_id = m.business_id AND l.reference_type = 'method_transfer'
                AND l.reference_id = m.id AND l.status = 'active' AND l.amount = m.amount
-               AND ((l.type = 'method_transfer_out' AND l.method = m.from_method)
-                 OR (l.type = 'method_transfer_in' AND l.method = m.to_method)))
+               AND ((l.type = 'method_transfer_out' AND l.method = m.from_method
+                      AND l.account_id IS NOT DISTINCT FROM m.from_account_id)
+                 OR (l.type = 'method_transfer_in' AND l.method = m.to_method
+                      AND l.account_id IS NOT DISTINCT FROM m.to_account_id)))
            <> CASE m.status WHEN 'active' THEN 2 ELSE 0 END
         OR (m.status = 'void' AND EXISTS (
              SELECT 1 FROM business_ledger_entries l
@@ -263,6 +265,19 @@ try {
      WHERE l.status = 'active' AND l.type IN ('method_transfer_in', 'method_transfer_out')
        AND NOT EXISTS (
              SELECT 1 FROM method_transfers m WHERE m.business_id = l.business_id AND m.id = l.reference_id)`);
+  // A money record and its ledger line name the same account (or both none).
+  const accountLines = await client.query(`
+    SELECT d.source, l.business_id, l.reference_id AS id, l.type
+      FROM business_ledger_entries l
+      JOIN (
+        SELECT 'collection' AS source, business_id, id, account_id FROM collections
+        UNION ALL SELECT 'expense', business_id, id, account_id FROM expenses
+        UNION ALL SELECT 'purchase', business_id, id, payment_account_id FROM purchases
+        UNION ALL SELECT 'capital_entry', business_id, id, account_id FROM capital_entries
+        UNION ALL SELECT 'fund_transfer', business_id, id, account_id FROM fund_transfers
+        UNION ALL SELECT 'commission_receipt', business_id, id, account_id FROM commission_receipts
+      ) d ON d.source = l.reference_type AND d.business_id = l.business_id AND d.id = l.reference_id
+     WHERE l.status = 'active' AND l.account_id IS DISTINCT FROM d.account_id`);
   const transferPairs = await client.query(`
     SELECT f.business_id, f.id, f.code
       FROM fund_transfers f
@@ -296,6 +311,9 @@ try {
     console.error(
       `method transfer ledger mismatch (${row.source}): business ${row.business_id} ${row.code} (${row.id})`,
     );
+  }
+  for (const row of accountLines.rows) {
+    console.error(`account mismatch (${row.source}): business ${row.business_id} (${row.id})`);
   }
   for (const row of transferPairs.rows) {
     console.error(
@@ -396,6 +414,7 @@ try {
     capitalInvestors.rows.length ||
     capitalLines.rows.length ||
     methodTransferLines.rows.length ||
+    accountLines.rows.length ||
     transferPairs.rows.length ||
     overRepaid.rows.length
   ) {

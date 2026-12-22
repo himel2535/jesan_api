@@ -104,6 +104,11 @@ export class CreateExpenseDto {
   @MaxLength(16)
   method!: string;
 
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
   @IsString()
   @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
   amount!: string;
@@ -165,6 +170,11 @@ export class UpdateExpenseDto extends ReasonDto {
   @IsString()
   @MaxLength(16)
   method?: string;
+
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 
   @IsOptional()
   @IsString()

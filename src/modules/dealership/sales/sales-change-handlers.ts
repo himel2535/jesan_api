@@ -23,6 +23,8 @@ import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { CustomerAccounts } from './customer-accounts';
 import { tooMuch } from './deliveries.service';
 import { DELIVERY_WINDOWS, deliveryStatusOf, signedMoney, signedQuantity } from './sales.common';
+import { accountImpact, proposedAccountId } from '../accounts/payment-account-changes';
+import { correctedAccount } from '../accounts/payment-account-rules';
 
 const ZERO = new Prisma.Decimal(0);
 const ITEM_FIELD = /^items\.([0-9a-f-]{36})\.(quantity|unitPrice)$/;
@@ -1017,11 +1019,13 @@ interface CollectionState {
   isFreight: boolean;
   timezone: string;
   methods: string[];
+  config: DealershipConfig;
 }
 
 const COLLECTION_FIELDS: Record<string, FieldRule> = {
   collectionDate: { label: 'Collection date', directPermission: 'collection.edit' },
   method: { label: 'Method', directPermission: 'collection.edit' },
+  accountId: { label: 'Account', directPermission: 'collection.edit' },
   amount: { label: 'Amount', directPermission: 'collection.edit', visibleWith: 'collection.view' },
   reference: { label: 'Reference', directPermission: 'collection.edit' },
   note: { label: 'Note', directPermission: 'collection.edit' },
@@ -1059,6 +1063,7 @@ export class CollectionChangeHandler implements ChangeHandler {
           customerId: true,
           collectionDate: true,
           method: true,
+          accountId: true,
           amount: true,
           freightAmount: true,
           reference: true,
@@ -1076,6 +1081,7 @@ export class CollectionChangeHandler implements ChangeHandler {
         status: row.status,
         collectionDate: fromDbDate(row.collectionDate),
         method: row.method,
+        accountId: row.accountId,
         amount: moneyString(row.amount),
         reference: row.reference,
         note: row.note,
@@ -1089,6 +1095,7 @@ export class CollectionChangeHandler implements ChangeHandler {
       isFreight: row.freightAmount.greaterThan(0),
       timezone: config.timezone,
       methods: config.collectionMethods,
+      config,
     });
     return record;
   }
@@ -1111,6 +1118,8 @@ export class CollectionChangeHandler implements ChangeHandler {
           );
         }
         values[key] = value;
+      } else if (key === 'accountId') {
+        values[key] = proposedAccountId(value, field);
       } else if (key === 'amount') {
         if (
           typeof value !== 'string' ||
@@ -1148,7 +1157,7 @@ export class CollectionChangeHandler implements ChangeHandler {
 
   async preview(
     tx: Prisma.TransactionClient,
-    _ctx: ChangeContext,
+    ctx: ChangeContext,
     current: LoadedRecord,
     change: ProposedChange,
   ) {
@@ -1160,12 +1169,23 @@ export class CollectionChangeHandler implements ChangeHandler {
           ? toDecimal(change.values['amount'])
           : state.amount;
     const delta = after.sub(state.amount);
-    if (delta.isZero()) return [];
+    const moved =
+      change.kind === 'void'
+        ? []
+        : await accountImpact(
+            tx,
+            ctx,
+            'collection.accountId',
+            current.values['accountId'] as string | null,
+            await this.nextAccount(tx, ctx, current, change.values),
+          );
+    if (delta.isZero()) return moved;
     const customer = await tx.customer.findUniqueOrThrow({
       where: { id: state.customerId },
       select: { currentBalance: true },
     });
     return [
+      ...moved,
       {
         key: 'customer.currentBalance',
         label: 'Customer balance',
@@ -1187,9 +1207,11 @@ export class CollectionChangeHandler implements ChangeHandler {
     const state = this.stateOf(current);
     const amount =
       typeof values['amount'] === 'string' ? toDecimal(values['amount']) : state.amount;
+    const accountId = await this.nextAccount(tx, ctx, current, values);
     await tx.collection.update({
       where: { id },
       data: {
+        accountId,
         ...('collectionDate' in values
           ? { collectionDate: toDbDate(String(values['collectionDate'])) }
           : {}),
@@ -1217,7 +1239,12 @@ export class CollectionChangeHandler implements ChangeHandler {
     // the Accounts summary and the dashboard's cash and bank keep the old amount, day and
     // method while the cash book and the collections report (which read the collection
     // itself) show the new ones. A new method moves the money to the other bucket.
-    if ('amount' in values || 'collectionDate' in values || 'method' in values) {
+    if (
+      'amount' in values ||
+      'collectionDate' in values ||
+      'method' in values ||
+      'accountId' in values
+    ) {
       await this.ledger.restateByReference(
         tx,
         ctx.businessId,
@@ -1228,6 +1255,7 @@ export class CollectionChangeHandler implements ChangeHandler {
           direction: 'in',
           amount,
           method: String(values['method'] ?? current.values['method']),
+          accountId,
           entryDate: String(values['collectionDate'] ?? current.values['collectionDate']),
         },
       );
@@ -1265,6 +1293,25 @@ export class CollectionChangeHandler implements ChangeHandler {
       },
     });
     await this.ledger.voidByReference(tx, ctx.businessId, 'collection', id);
+  }
+
+  private nextAccount(
+    tx: Prisma.TransactionClient,
+    ctx: ChangeContext,
+    current: LoadedRecord,
+    values: ChangeValues,
+  ): Promise<string | null> {
+    return correctedAccount(tx, {
+      businessId: ctx.businessId,
+      config: this.stateOf(current).config,
+      before: {
+        method: current.values['method'] as string,
+        accountId: current.values['accountId'] as string | null,
+      },
+      method: values['method'] as string | undefined,
+      accountId: values['accountId'] as string | null | undefined,
+      field: `${ctx.fieldPrefix}accountId`,
+    });
   }
 
   private stateOf(record: LoadedRecord): CollectionState {

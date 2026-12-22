@@ -17,6 +17,8 @@ import { checkBusinessDate } from '../business-dates';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateExpenseDto, ExpenseListQueryDto, UpdateExpenseDto } from './dto/requests';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 /** Expense codes are four digits wide, like the other documents (EXP-0001). */
 export const CODE_WIDTH = 4;
@@ -28,6 +30,7 @@ const select = {
   code: true,
   expenseDate: true,
   method: true,
+  account: accountRefSelect,
   amount: true,
   note: true,
   proofNote: true,
@@ -51,6 +54,7 @@ function toResponse(row: Row) {
     expenseDate: fromDbDate(row.expenseDate),
     category: row.category,
     method: row.method,
+    account: accountRef(row.account),
     amount: moneyString(row.amount),
     note: row.note,
     proofNote: row.proofNote,
@@ -112,6 +116,13 @@ export class ExpensesService {
     if (!config.expenseMethods.includes(dto.method)) {
       throw badRequest('EXPENSE_METHOD_UNKNOWN', 'Not one of this business’s methods', 'method');
     }
+    const accountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.method,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
     const amount = toDecimal(dto.amount);
     if (!amount.greaterThan(0)) {
       throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'amount');
@@ -146,6 +157,7 @@ export class ExpensesService {
             expenseDate: toDbDate(expenseDate),
             categoryId: category.id,
             method: dto.method,
+            accountId,
             amount,
             note: dto.note || null,
             proofNote: dto.proofNote || null,
@@ -159,6 +171,7 @@ export class ExpensesService {
           direction: 'out',
           amount,
           method: dto.method,
+          accountId,
           referenceType: 'expense',
           referenceId: expense.id,
           entryDate: expenseDate,
@@ -175,6 +188,7 @@ export class ExpensesService {
               expenseDate,
               categoryId: category.id,
               method: dto.method,
+              accountId,
               amount: moneyString(amount),
             },
             ip: actor.ip ?? null,
@@ -244,6 +258,7 @@ export class ExpensesService {
       'expenseDate',
       'categoryId',
       'method',
+      'accountId',
       'amount',
       'note',
       'proofNote',
