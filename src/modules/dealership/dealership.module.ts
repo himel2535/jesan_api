@@ -105,6 +105,10 @@ import { FundTransfersService } from './capital/fund-transfers.service';
 import { InvestorsService } from './capital/investors.service';
 import { FundService } from './capital/fund.service';
 
+import { BalanceSheetController } from './balance-sheet/balance-sheet.controller';
+import { BalanceSheetService } from './balance-sheet/balance-sheet.service';
+import { LoansController } from './loans/loans.controller';
+import { LoansService } from './loans/loans.service';
 import { PaymentAccountsController } from './accounts/payment-accounts.controller';
 import { PaymentAccountsService } from './accounts/payment-accounts.service';
 
@@ -144,6 +148,8 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     FundController,
     MethodTransfersController,
     PaymentAccountsController,
+    LoansController,
+    BalanceSheetController,
   ],
   providers: [
     DealershipContext,
@@ -192,6 +198,8 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     InvestorsService,
     FundPositionService,
     PaymentAccountsService,
+    LoansService,
+    BalanceSheetService,
   ],
 })
 export class DealershipModule {

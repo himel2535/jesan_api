@@ -141,6 +141,10 @@ try {
         UNION ALL
         SELECT business_id, CASE WHEN side = 'in' THEN amount ELSE -amount END
           FROM fund_transfers WHERE status = 'active'
+        UNION ALL
+        SELECT business_id, amount FROM loans WHERE status = 'active'
+        UNION ALL
+        SELECT business_id, -principal FROM loan_repayments WHERE status = 'active'
       ) x GROUP BY business_id)
     SELECT coalesce(l.business_id, d.business_id) AS business_id,
            coalesce(l.net, 0)::text AS ledger_net,
@@ -233,6 +237,20 @@ try {
                AND l.amount = f.amount
                AND l.type = CASE f.side WHEN 'out' THEN 'transfer_out' ELSE 'transfer_in' END)
            <> CASE f.status WHEN 'active' THEN 1 ELSE 0 END
+    UNION ALL
+    SELECT 'loans', o.business_id, o.id, o.code
+      FROM loans o
+     WHERE (SELECT coalesce(sum(l.amount), 0) FROM business_ledger_entries l
+             WHERE l.business_id = o.business_id AND l.reference_type = 'loan'
+               AND l.reference_id = o.id AND l.status = 'active' AND l.type = 'loan_in')
+           <> CASE o.status WHEN 'active' THEN o.amount ELSE 0 END
+    UNION ALL
+    SELECT 'loan_repayments', r.business_id, r.id, r.code
+      FROM loan_repayments r
+     WHERE (SELECT coalesce(sum(l.amount), 0) FROM business_ledger_entries l
+             WHERE l.business_id = r.business_id AND l.reference_type = 'loan_repayment'
+               AND l.reference_id = r.id AND l.status = 'active' AND l.type = 'loan_out')
+           <> CASE r.status WHEN 'active' THEN r.principal ELSE 0 END
     UNION ALL
     SELECT 'orphan ledger line', l.business_id, l.id, l.type
       FROM business_ledger_entries l

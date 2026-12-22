@@ -24,6 +24,8 @@ export interface DealershipConfig {
     fundTransfer: string;
     methodTransfer: string;
     investor: string;
+    loan: string;
+    loanRepayment: string;
   };
   principalSupplier: { nameEn: string; nameBn: string } | null;
   /** IANA time zone for business dates (purchase dates, months). */
@@ -177,6 +179,8 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
       fundTransfer: prefix(prefixes['fundTransfer'], 'FTR'),
       methodTransfer: prefix(prefixes['methodTransfer'], 'MTR'),
       investor: prefix(prefixes['investor'], 'INV'),
+      loan: prefix(prefixes['loan'], 'LOAN'),
+      loanRepayment: prefix(prefixes['loanRepayment'], 'LRP'),
     },
     principalSupplier: principalName
       ? { nameEn: principalName, nameBn: text(principal['nameBn'], principalName) }

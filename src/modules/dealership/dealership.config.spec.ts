@@ -42,6 +42,8 @@ describe('parseDealershipConfig', () => {
       fundTransfer: 'FTR',
       methodTransfer: 'MTR',
       investor: 'INV',
+      loan: 'LOAN',
+      loanRepayment: 'LRP',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
@@ -89,6 +91,8 @@ describe('parseDealershipConfig', () => {
       fundTransfer: 'FTR',
       methodTransfer: 'MTR',
       investor: 'INV',
+      loan: 'LOAN',
+      loanRepayment: 'LRP',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);

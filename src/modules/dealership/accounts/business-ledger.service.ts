@@ -17,6 +17,9 @@ export type LedgerEntryType =
   | 'capital_out'
   | 'transfer_in'
   | 'transfer_out'
+  // A loan from outside the owner's businesses: the principal received and paid back.
+  | 'loan_in'
+  | 'loan_out'
   // Money moved between two pockets (methods) of the same business: the total never changes.
   | 'method_transfer_in'
   | 'method_transfer_out';

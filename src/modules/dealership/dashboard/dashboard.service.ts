@@ -546,7 +546,7 @@ export class DashboardService {
     //   creditSales   bags sold but not yet paid for (sales the cash has not arrived for)
     //   stockBuildUp  money paid for bags still in the warehouse (paid out, not yet a cost)
     //   manualNet     cash moved by hand that profit knows nothing about
-    //   financingNet  capital in/out and money moved to or from other businesses
+    //   financingNet  capital in/out, loan principal, and money moved to or from other businesses
     // Identity, held by a test: netProfit − creditSales − stockBuildUp − manualNet + financingNet is exactly
     // `cashFlowNet`, and `cashFlowNet` is exactly `accounts/summary.net` over the same window
     // (the owner-typed months' purchase cancels: it is this period's cost and its cash out).
@@ -561,6 +561,8 @@ export class DashboardService {
     // is neither profit nor stock: the fourth and last difference.
     const financingNet = amountOf('capital_in', 'in')
       .add(amountOf('transfer_in', 'in'))
+      .add(amountOf('loan_in', 'in'))
+      .sub(amountOf('loan_out', 'out'))
       .sub(amountOf('capital_out', 'out'))
       .sub(amountOf('transfer_out', 'out'));
     const cashFlowNet = netProfit

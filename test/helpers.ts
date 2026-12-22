@@ -228,6 +228,8 @@ export class TestData {
       'fund_transfers',
       'method_transfers',
       'capital_entries',
+      'loan_repayments',
+      'loans',
       'investors',
       'change_requests',
       'opening_balances',
