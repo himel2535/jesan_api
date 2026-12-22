@@ -71,6 +71,13 @@ describe.skipIf(!hasDatabase)('commission', () => {
   });
 
   describe('entries', () => {
+    it('numbers each entry for its receipt, one after another per business', async () => {
+      const first = (await createEntry().expect(201)).body as { code: string };
+      const second = (await createEntry().expect(201)).body as { code: string };
+      expect(first.code).toMatch(/^COM-\d{4}$/);
+      expect(Number(second.code.slice(4))).toBe(Number(first.code.slice(4)) + 1);
+    });
+
     it('records the amount, date and reason exactly as typed, with no calculation', async () => {
       const res = await createEntry({ amount: '2500', note: 'Festival bonus' }).expect(201);
       const body = res.body as EntryBody;

@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Headers, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { requiredIdempotencyKeyOf } from '../../../core/common/idempotency';
 import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
-import { forbidden } from '../../../core/errors';
+import { forbidden, ParseIdPipe } from '../../../core/errors';
 import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
@@ -31,6 +31,13 @@ export class AccountsController {
   @SerializeWith(LedgerListResponse)
   ledger(@CurrentAccess() access: BusinessAccess, @Query() query: LedgerListQueryDto) {
     return this.accounts.ledgerList(access, query);
+  }
+
+  @Get('ledger/:id')
+  @RequirePermission('ledger.view')
+  @SerializeWith(LedgerEntryResponse)
+  entry(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
+    return this.accounts.entry(access, id);
   }
 
   /** Required `Idempotency-Key`: the same key again returns the same entry (200). */

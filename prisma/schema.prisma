@@ -912,6 +912,7 @@ model OpeningBalance {
 model CommissionReceipt {
   id           String   @id @default(uuid(7)) @db.Uuid
   businessId   String   @map("business_id") @db.Uuid
+  code         String   @db.VarChar(32)
   amount       Decimal  @db.Decimal(14, 2)
   receivedDate DateTime @map("received_date") @db.Date
   /// How the money arrived; null for older rows (counted as hand cash).
@@ -926,6 +927,7 @@ model CommissionReceipt {
   business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
   account  PaymentAccount? @relation("CommissionReceipt", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
+  @@unique([businessId, code])
   @@index([businessId, receivedDate])
   @@map("commission_receipts")
 }
@@ -939,6 +941,8 @@ model CommissionReceipt {
 model BusinessLedgerEntry {
   id             String   @id @default(uuid(7)) @db.Uuid
   businessId     String   @map("business_id") @db.Uuid
+  /// Voucher number; only hand-entered (`manual`) rows have one, the rest mirror a numbered record.
+  code           String?  @db.VarChar(32)
   /// collection, expense, purchase, commission_receipt, manual, supplier_payment,
   /// capital_in, capital_out, transfer_in, transfer_out (CHECK in the migrations).
   type           String   @db.VarChar(32)
@@ -967,6 +971,7 @@ model BusinessLedgerEntry {
   creator  User            @relation(fields: [createdBy], references: [id], onDelete: Restrict)
   account  PaymentAccount? @relation("BusinessLedgerEntry", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
+  @@unique([businessId, code])
   @@index([businessId, entryDate(sort: Desc), id(sort: Desc)])
   @@index([businessId, type, entryDate(sort: Desc)])
   @@index([businessId, referenceType, referenceId])

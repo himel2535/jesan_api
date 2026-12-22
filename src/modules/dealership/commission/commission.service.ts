@@ -5,6 +5,10 @@ import { BusinessAccess } from '../../../core/common/request-context';
 import { moneyString, toDecimal } from '../../../core/common/money';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, notFoundError } from '../../../core/errors';
+import {
+  DocumentCounterService,
+  formatCode,
+} from '../../../core/numbering/document-counter.service';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
@@ -15,10 +19,13 @@ import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { correctedAccount, resolveAccount } from '../accounts/payment-account-rules';
 import { DealershipConfig } from '../dealership.config';
 
+export const COMMISSION_CODE_WIDTH = 4;
+
 const entryNotFound = () => notFoundError('COMMISSION_ENTRY_NOT_FOUND', 'Entry not found');
 
 function entryDto(row: {
   id: string;
+  code: string;
   amount: Prisma.Decimal;
   receivedDate: Date;
   note: string | null;
@@ -28,6 +35,7 @@ function entryDto(row: {
 }) {
   return {
     id: row.id,
+    code: row.code,
     amount: moneyString(row.amount),
     receivedDate: fromDbDate(row.receivedDate),
     note: row.note,
@@ -51,6 +59,7 @@ export class CommissionService {
     private readonly context: DealershipContext,
     private readonly ledger: BusinessLedgerService,
     private readonly openingBalances: OpeningBalancesService,
+    private readonly counters: DocumentCounterService,
   ) {}
 
   async listEntries(access: BusinessAccess, page: number) {
@@ -98,9 +107,11 @@ export class CommissionService {
       field: 'accountId',
     });
     const row = await db.$transaction(async (tx) => {
+      const number = await this.counters.next(tx, access.businessId, 'commission_receipt');
       const created = await tx.commissionReceipt.create({
         data: {
           businessId: access.businessId,
+          code: formatCode(config.codePrefixes.commissionReceipt, number, COMMISSION_CODE_WIDTH),
           amount,
           receivedDate: toDbDate(receivedDate),
           note: dto.note,

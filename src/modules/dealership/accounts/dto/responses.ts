@@ -34,6 +34,7 @@ export class AccountsSummaryResponse {
 
 export class LedgerEntryResponse {
   @Expose() id!: string;
+  @Expose() code!: string | null;
   @Expose() type!: string;
   @Expose() direction!: string;
   @Expose() amount!: string;
