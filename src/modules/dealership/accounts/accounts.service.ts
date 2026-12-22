@@ -32,6 +32,8 @@ const LEDGER_TYPES: LedgerEntryType[] = [
   'capital_out',
   'transfer_in',
   'transfer_out',
+  'loan_in',
+  'loan_out',
   'method_transfer_in',
   'method_transfer_out',
 ];

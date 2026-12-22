@@ -237,6 +237,8 @@ export class CashBookService {
     const totalManualOut = typeTotal('manual', 'out');
     const totalCapitalIn = typeTotal('capital_in', 'in');
     const totalCapitalOut = typeTotal('capital_out', 'out');
+    const totalLoanIn = typeTotal('loan_in', 'in');
+    const totalLoanOut = typeTotal('loan_out', 'out');
     const totalTransferIn = typeTotal('transfer_in', 'in');
     const totalTransferOut = typeTotal('transfer_out', 'out');
     // The lump pre-platform collection+commission/purchase+expense for months inside this
@@ -269,6 +271,8 @@ export class CashBookService {
         manualOut: moneyString(totalManualOut),
         capitalIn: moneyString(totalCapitalIn),
         capitalOut: moneyString(totalCapitalOut),
+        loanIn: moneyString(totalLoanIn),
+        loanOut: moneyString(totalLoanOut),
         transferIn: moneyString(totalTransferIn),
         transferOut: moneyString(totalTransferOut),
         methodTransferred: moneyString(totalMethodTransferred),

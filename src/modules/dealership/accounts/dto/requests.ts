@@ -55,6 +55,8 @@ export class LedgerListQueryDto {
     'commission_receipt',
     'manual',
     'supplier_payment',
+    'loan_in',
+    'loan_out',
     'capital_in',
     'capital_out',
     'transfer_in',

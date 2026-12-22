@@ -131,6 +131,18 @@ export class ExpenseChangeHandler implements ChangeHandler {
       configOf(tx, ctx.businessId),
     ]);
     if (!row) return null;
+    // The interest of a loan repayment is corrected by voiding the repayment, never on its own:
+    // the two are one payment.
+    const repayment = await tx.loanRepayment.findFirst({
+      where: { businessId: ctx.businessId, expenseId: id, status: 'active' },
+      select: { id: true },
+    });
+    if (repayment) {
+      throw conflict(
+        'EXPENSE_FROM_LOAN',
+        'This expense is the interest of a loan repayment; void the repayment instead',
+      );
+    }
     const record: LoadedRecord = {
       version: row.version,
       label: `${row.code} (${fromDbDate(row.expenseDate)})`,

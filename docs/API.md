@@ -2904,6 +2904,62 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 ---
 
+## ১৪-চ. ব্যাংক ঋণ ও ব্যালেন্সশিট (নতুন ২০২৬-১২-২২)
+
+সব endpoint owner-only (`capital.view` / `capital.manage`)।
+
+### ঋণ: `b/:businessSlug/loans`
+
+মালিকের ব্যবসাগুলোর **বাইরে** থেকে নেওয়া ঋণ (ব্যাংক বা ব্যক্তি)। ঋণ আয় নয়, পুঁজিও নয়: টাকা ঢোকে (`loan_in`) আর সমান দেনা হয়। কিস্তির আসল (`loan_out`) দেনা কমায়, খরচ নয়; সুদ একই transaction-এ "Loan interest" ধরনের সাধারণ খরচ হিসেবে ওঠে, তাই সব খরচ ও লাভের হিসাবে আপনা থেকেই আসে।
+
+- **`POST loans`** (`Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200): `{ "lenderName" (১–১২০), "method", "accountId"?, "amount", "entryDate"?, "note"? }` → 201, ঋণ (নিচে)। কোড `LOAN-0001`। তারিখ পেছনের চলে, ভবিষ্যতের নয়।
+- **`GET loans?status=active|void&page=`** → `{ items, page, pageSize, total, totalOutstanding }`।
+- **`GET loans/:id`** → `{ id, code, lenderName, entryDate, method, account, amount, repaid, outstanding, interestPaid, note, status, createdBy, createdAt, voidReason, repayments: [{ id, code, entryDate, method, account, principal, interest, note, status, createdBy, createdAt, voidReason }] }`।
+- **`POST loans/:id/repayments`** (`Idempotency-Key` ঐচ্ছিক): `{ "method", "accountId"?, "principal", "interest"?, "entryDate"?, "note"? }` → 201, ঋণের বিস্তারিত। `principal` বাকির বেশি নয়; `principal + interest > 0`; শুধু সুদ দিলে `principal: "0"`। ফান্ড-নিয়ন্ত্রণ চালু থাকলে 409 `FUND_INSUFFICIENT`।
+- **`POST loans/:id/repayments/:repaymentId/void`** `{ "reason" }` (৩–৫০০) → 200; কিস্তি, তার সুদের খরচ ও খাতার সারি একসাথে বাতিল।
+- **`POST loans/:id/void`** `{ "reason" }` → 200; সক্রিয় কিস্তি থাকলে 409 `LOAN_HAS_REPAYMENTS`।
+- কিস্তির সুদের খরচ আলাদা করে বাতিল বা সংশোধন হয় না: 409 `EXPENSE_FROM_LOAN`।
+
+### ব্যালেন্সশিট: `b/:businessSlug/balance-sheet`
+
+- **`GET balance-sheet?date=&compareDate=`** → `{ current, previous, change }`। `change` = `current` − `previous`, একই ঘরগুলোতে (`assets`, `liabilities`, `equity`, `liabilitiesAndEquity`); `previous` না থাকলে `null`। `date` না দিলে আজ; ভবিষ্যৎ নয়। `compareDate` দিলে সেটা `date`-এর আগের হতে হবে, না দিলে `previous: null`। প্রতিটা অংশ:
+
+```json
+{
+  "date": "2026-12-22",
+  "assets": { "cash": "850000.00", "bankMobile": "0.00", "stock": "300000.00", "customerReceivable": "90000.00",
+              "supplierAdvance": "0.00", "interBusinessReceivable": "0.00", "total": "1240000.00" },
+  "liabilities": { "supplierPayable": "200000.00", "customerAdvance": "0.00", "interBusinessPayable": "0.00",
+                   "bankLoan": "0.00", "total": "200000.00" },
+  "equity": { "capital": "1000000.00", "retained": "40000.00", "total": "1040000.00" },
+  "liabilitiesAndEquity": "1240000.00",
+  "check": { "expectedRetained": "40000.00", "difference": "0.00", "balanced": true },
+  "costComplete": true
+}
+```
+
+  - `assets.total = liabilitiesAndEquity` সবসময়, কারণ `retained` = সম্পদ − দায় − পুঁজি। আসল যাচাই `check`: `retained` রিপোর্টের নিট লাভের সাথে মেলে কি না (ফান্ড পাতার `profitCheck`-এর একই নিয়ম)।
+  - টাকা, বাকি, দেনা, পুঁজি ও ঋণ এখন সক্রিয় রেকর্ড থেকে, প্রতিটা নিজের তারিখে; তাই বাতিল বা সংশোধন আগের দিনগুলোতেও প্রতিফলিত হয়। স্টক FIFO মূল্য, যেখানে পরের সংশোধন সেই দিনেই বসে; তাই পরে সংশোধিত পুরনো তারিখে `difference` আসতে পারে।
+  - `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`।
+- **`GET balance-sheet/transactions?list=in|out|sales|purchases&group=&from=&to=&page=`** → `{ from, to, items: [{ id, date, type, party, reference, amount }], page, pageSize, total, totalAmount }`। না দিলে চলতি মাস। `in`/`out` = খাতার টাকা (পদ্ধতি-বদল বাদে); `group` (`all` ডিফল্ট, `collections`, `expenses`, `commission`, `supplier_payments` (কেনার সময়ের নগদসহ), `loans`, `capital`) শুধু এ দুটোয় খাটে। `sales` = ডেলিভারি, `purchases` = কেনা (টাকা দেওয়া হোক বা না হোক)। টাইপ-করা আগের মাস তালিকায় আসে না। `totalAmount` সব পাতার যোগফল।
+
+### ত্রুটি (ঋণ ও ব্যালেন্সশিট)
+
+| code | status | field | কখন আসে |
+|---|---|---|---|
+| `LOAN_NOT_FOUND` | 404 | | ঋণ নেই বা অন্য ব্যবসার |
+| `LOAN_REPAYMENT_NOT_FOUND` | 404 | | এই ঋণের এমন কিস্তি নেই |
+| `LOAN_ALREADY_VOID` | 409 | | বাতিল ঋণে কিস্তি বা আবার বাতিল |
+| `LOAN_REPAYMENT_ALREADY_VOID` | 409 | | কিস্তি আগেই বাতিল |
+| `LOAN_HAS_REPAYMENTS` | 409 | | সক্রিয় কিস্তিসহ ঋণ বাতিল |
+| `LOAN_PRINCIPAL_TOO_LARGE` | 409 | `principal` | আসল বাকির বেশি |
+| `LOAN_METHOD_UNKNOWN` | 400 | `method` | ব্যবসার পদ্ধতি নয়, বা এতে সুদ দেওয়া যায় না |
+| `LOAN_DATE_INVALID` / `LOAN_DATE_IN_FUTURE` | 400 | `entryDate` | ভুল, ঋণের আগের বা ভবিষ্যতের তারিখ |
+| `PRINCIPAL_TOO_SMALL` / `INTEREST_TOO_SMALL` | 400 | `principal` / `interest` | ঋণাত্মক অঙ্ক |
+| `EXPENSE_FROM_LOAN` | 409 | | কিস্তির সুদের খরচ আলাদা করে বাতিল বা সংশোধন |
+| `DATE_INVALID` / `DATE_IN_FUTURE` | 400 | `date` | ব্যালেন্সশিটের তারিখ |
+| `COMPARE_DATE_INVALID` / `COMPARE_DATE_IN_FUTURE` | 400 | `compareDate` | তুলনার তারিখ (`date`-এর আগের হতে হবে) |
+
 ## ১৫. ত্রুটির রূপ ও কোড
 
 ### রূপ

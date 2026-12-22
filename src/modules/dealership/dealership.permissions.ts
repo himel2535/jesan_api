@@ -34,6 +34,8 @@ export const DEALERSHIP_TENANT_MODELS = [
   'MethodTransfer',
   'Investor',
   'PaymentAccount',
+  'Loan',
+  'LoanRepayment',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',

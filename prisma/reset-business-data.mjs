@@ -23,6 +23,8 @@ const TABLES = [
   { table: 'fund_transfers' },
   { table: 'method_transfers' },
   { table: 'capital_entries' },
+  { table: 'loan_repayments' },
+  { table: 'loans' },
   { table: 'investors' },
   { table: 'delivery_item_allocations' },
   { table: 'inventory_batch_events' },
