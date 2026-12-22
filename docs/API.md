@@ -3290,3 +3290,21 @@ Retry-After: 60
 - `periodOpeningBalance` = এখনকার ব্যালেন্স − `from` ও তার পরের সব সারি; `periodClosingBalance` = এখনকার ব্যালেন্স − `to`-র পরের সব সারি।
 - `lines` শুধু ডেলিভারি (গ্রাহক) বা কেনা (সরবরাহকারী) সারিতে; সরবরাহকারীর দর ও লাইন-মোট `product.cost.view` ছাড়া আসে না।
 
+## বিনিয়োগ রিপোর্ট ও কম্বাইন্ড রিপোর্টের টাকার লাইন (নতুন ২০২৬-১২-২৪)
+
+`GET reports/investment?from=&to=` (অনুমতি `capital.view`; তারিখ না দিলে সব সময়):
+
+```json
+{
+  "from": null, "to": null,
+  "totals": { "invested": "150000.00", "withdrawn": "20000.00", "net": "130000.00" },
+  "investors": [{ "id": "…", "code": "INV-001", "name": "…", "timesInvested": 2, "invested": "150000.00", "timesWithdrawn": 1, "withdrawn": "20000.00", "net": "130000.00" }],
+  "businesses": [{ "business": { "slug": "…", "nameEn": "…", "nameBn": "…" }, "kind": "capital", "side": "in", "count": 1, "amount": "1000.00" }],
+  "loans": { "count": 1, "taken": "30000.00", "repaid": "0.00", "outstanding": "30000.00" }
+}
+```
+
+শুধু সক্রিয় সারি। `loans`: সময়কালে নেওয়া ঋণ, সেই ঋণগুলোর আজ পর্যন্ত শোধ ও বাকি।
+
+`reports/combined`-এ নতুন `totals.money` (খাতা থেকে, সময়কালের যোগফল): `capitalIn`, `capitalOut`, `transferIn`, `transferOut`, `loanTaken`, `loanRepaid`, `methodMoved` (সব `capital.view`), `supplierPaid` (`supplier.payment.view`), `accounts[{ account, balance }]` (`cashbook.view`; `to` পর্যন্ত প্রতি ব্যাংক/মোবাইল অ্যাকাউন্টের ব্যালেন্স)। অনুমতি না থাকলে ঘরটি থাকে না। ছোট সময়কালে (`detail=transaction`) `transactions.money[{ id, date, type, direction, method, account, amount, note }]`, একই অনুমতিতে।
+

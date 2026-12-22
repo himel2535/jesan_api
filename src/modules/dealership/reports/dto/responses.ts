@@ -1,3 +1,4 @@
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 import { Expose, Type } from 'class-transformer';
 import { VisibleWith } from '../../../../core/permissions/serialize/visible-with';
 
@@ -327,6 +328,37 @@ class CombinedCash {
   @Expose() closing!: string;
 }
 
+/** Money the sections above do not cover; each line only with its permission. */
+class CombinedMoneyAccount {
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef;
+  @Expose() balance!: string;
+}
+
+class CombinedMoney {
+  @VisibleWith('capital.view') capitalIn?: string;
+  @VisibleWith('capital.view') capitalOut?: string;
+  @VisibleWith('capital.view') transferIn?: string;
+  @VisibleWith('capital.view') transferOut?: string;
+  @VisibleWith('capital.view') loanTaken?: string;
+  @VisibleWith('capital.view') loanRepaid?: string;
+  @VisibleWith('capital.view') methodMoved?: string;
+  @VisibleWith('supplier.payment.view') supplierPaid?: string;
+  @VisibleWith('cashbook.view')
+  @Type(() => CombinedMoneyAccount)
+  accounts?: CombinedMoneyAccount[];
+}
+
+class CombinedMoneyRow {
+  @Expose() id!: string;
+  @Expose() date!: string;
+  @Expose() type!: string;
+  @Expose() direction!: string;
+  @Expose() method!: string | null;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
+  @Expose() amount!: string;
+  @Expose() note!: string | null;
+}
+
 export class CombinedTotalsResponse {
   @Expose() salesAmount!: string;
   @Expose() salesQuantity!: string;
@@ -348,6 +380,7 @@ export class CombinedTotalsResponse {
   @VisibleWith('customer.due.view') advanceAtEnd!: string;
   @VisibleWith('profit.view') @Type(() => CombinedProfit) profit!: CombinedProfit;
   @VisibleWith('cashbook.view') @Type(() => CombinedCash) cash!: CombinedCash;
+  @Expose() @Type(() => CombinedMoney) money!: CombinedMoney;
 }
 
 /** The window before, with the same gates as `totals`. */
@@ -439,6 +472,7 @@ class CombinedCommissionLine {
 }
 
 export class CombinedTransactionsResponse {
+  @Expose() @Type(() => CombinedMoneyRow) money!: CombinedMoneyRow[];
   @Expose() @Type(() => CombinedDeliveryLine) deliveries!: CombinedDeliveryLine[];
   @Expose() @Type(() => CombinedCollectionLine) collections!: CombinedCollectionLine[];
   @Expose() @Type(() => CombinedExpenseLine) expenses!: CombinedExpenseLine[];
@@ -579,4 +613,55 @@ export class FiscalYearReportResponse {
   @VisibleWith('customer.due.view')
   @Type(() => FiscalYearGoLiveResponse)
   goLiveCheck!: FiscalYearGoLiveResponse | null;
+}
+
+// --- Investment report ----------------------------------------------------------
+
+class InvestmentTotals {
+  @Expose() invested!: string;
+  @Expose() withdrawn!: string;
+  @Expose() net!: string;
+}
+
+class InvestmentInvestor {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() name!: string;
+  @Expose() timesInvested!: number;
+  @Expose() invested!: string;
+  @Expose() timesWithdrawn!: number;
+  @Expose() withdrawn!: string;
+  @Expose() net!: string;
+}
+
+class InvestmentBusinessRef {
+  @Expose() slug!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+}
+
+class InvestmentBusiness {
+  @Expose() @Type(() => InvestmentBusinessRef) business!: InvestmentBusinessRef;
+  /** capital, loan or repayment. */
+  @Expose() kind!: string;
+  /** in: received here; out: sent from here. */
+  @Expose() side!: string;
+  @Expose() count!: number;
+  @Expose() amount!: string;
+}
+
+class InvestmentLoans {
+  @Expose() count!: number;
+  @Expose() taken!: string;
+  @Expose() repaid!: string;
+  @Expose() outstanding!: string;
+}
+
+export class InvestmentReportResponse {
+  @Expose() from!: string | null;
+  @Expose() to!: string | null;
+  @Expose() @Type(() => InvestmentTotals) totals!: InvestmentTotals;
+  @Expose() @Type(() => InvestmentInvestor) investors!: InvestmentInvestor[];
+  @Expose() @Type(() => InvestmentBusiness) businesses!: InvestmentBusiness[];
+  @Expose() @Type(() => InvestmentLoans) loans!: InvestmentLoans;
 }
