@@ -25,6 +25,7 @@ import {
   duesAt,
   type ScopedDb,
 } from './report-helpers';
+import { combinedMoney } from './combined-money';
 import { changeOf, periodFigures, previousWindow } from './report-comparison';
 import { REPORT_PRINT_LIMIT, reportTooLarge } from './report-window';
 
@@ -131,6 +132,7 @@ export class CombinedReportService {
       finance,
       cashbook,
       before,
+      money,
     ] = await Promise.all([
       db.delivery.groupBy({
         by: ['deliveryDate'],
@@ -202,6 +204,7 @@ export class CombinedReportService {
         purchases: seesPurchases,
         commission: seesCommission,
       }),
+      combinedMoney(db, access, range, detail === 'transaction'),
     ]);
 
     // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps. A
@@ -334,6 +337,8 @@ export class CombinedReportService {
           }
         : undefined,
       cash: cashbook ? cashOf(cashbook) : undefined,
+      // Capital, transfers, loans, supplier payments and account balances.
+      money: money.totals,
     };
 
     const comparison = changeOf({
@@ -360,7 +365,10 @@ export class CombinedReportService {
       change: comparison.change,
       transactions:
         detail === 'transaction'
-          ? await this.transactions(db, range, seesPurchases, seesCommission)
+          ? {
+              ...(await this.transactions(db, range, seesPurchases, seesCommission)),
+              money: money.rows,
+            }
           : undefined,
       rows: [...rows.entries()].map(([key, bucket]) => rowOf(key, bucket)),
       // By day (or transaction) the typed months inside the window; null by month (each typed

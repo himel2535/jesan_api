@@ -104,3 +104,14 @@ export class FiscalYearQueryDto {
   @Max(2100)
   fiscalYear?: number;
 }
+
+/** The investment report: all time unless a period is given. */
+export class InvestmentReportQueryDto {
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+}

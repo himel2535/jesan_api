@@ -6,6 +6,7 @@ import { SerializeWith } from '../../../core/permissions/serialize/serialize.int
 import {
   CollectionsReportQueryDto,
   CombinedReportQueryDto,
+  InvestmentReportQueryDto,
   CommissionReportQueryDto,
   DailySummaryQueryDto,
   DuesReportQueryDto,
@@ -24,12 +25,14 @@ import {
   DuesReportResponse,
   ExpensesReportResponse,
   FiscalYearReportResponse,
+  InvestmentReportResponse,
   PurchasesReportResponse,
   SalesReportResponse,
   StockMovementsReportResponse,
   StockReportResponse,
 } from './dto/responses';
 import { CombinedReportService } from './combined-report.service';
+import { InvestmentReportService } from './investment-report.service';
 import { CommissionReportService } from './commission-report.service';
 import { FiscalYearReportService } from './fiscal-year.service';
 import { PurchasesReportService } from './purchases-report.service';
@@ -67,6 +70,7 @@ export class ReportsController {
     private readonly commissionReport: CommissionReportService,
     private readonly combinedReport: CombinedReportService,
     private readonly comparison: ReportComparisonService,
+    private readonly investmentReport: InvestmentReportService,
   ) {}
 
   @Get('sales')
@@ -170,5 +174,13 @@ export class ReportsController {
   @SerializeWith(CombinedReportResponse)
   combined(@CurrentAccess() access: BusinessAccess, @Query() query: CombinedReportQueryDto) {
     return this.combinedReport.read(access, query);
+  }
+
+  /** Investors, inter-business transfers and loans; owner-level like the capital module. */
+  @Get('investment')
+  @RequirePermission('capital.view')
+  @SerializeWith(InvestmentReportResponse)
+  investment(@CurrentAccess() access: BusinessAccess, @Query() query: InvestmentReportQueryDto) {
+    return this.investmentReport.read(access, query);
   }
 }
