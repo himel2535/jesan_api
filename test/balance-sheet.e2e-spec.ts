@@ -22,6 +22,7 @@ interface Snapshot {
 interface Sheet {
   current: Snapshot;
   previous: Snapshot | null;
+  change: { assets: Record<string, string>; equity: Record<string, string> } | null;
 }
 interface Loan {
   id: string;
@@ -121,7 +122,7 @@ describe.skipIf(!hasDatabase)('balance sheet and loans', () => {
   });
 
   it('adds up, matches the reported profit, and compares with an earlier day', async () => {
-    const { current, previous } = await sheet();
+    const { current, previous, change } = await sheet();
     expect(current.assets).toMatchObject({
       cash: '850000.00',
       stock: '300000.00',
@@ -140,6 +141,8 @@ describe.skipIf(!hasDatabase)('balance sheet and loans', () => {
     expect(previous?.assets['total']).toBe('1000000.00');
     expect(previous?.equity['retained']).toBe('0.00');
     expect(previous?.check.balanced).toBe(true);
+    expect(change?.assets).toMatchObject({ total: '240000.00', cash: '-150000.00' });
+    expect(change?.equity['retained']).toBe('40000.00');
   });
 
   it('owes a loan as a debt, not as income, and books only its interest as a cost', async () => {

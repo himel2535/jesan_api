@@ -2922,7 +2922,7 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 ### ব্যালেন্সশিট: `b/:businessSlug/balance-sheet`
 
-- **`GET balance-sheet?date=&compareDate=`** → `{ current, previous }`। `date` না দিলে আজ; ভবিষ্যৎ নয়। `compareDate` দিলে সেটা `date`-এর আগের হতে হবে, না দিলে `previous: null`। প্রতিটা অংশ:
+- **`GET balance-sheet?date=&compareDate=`** → `{ current, previous, change }`। `change` = `current` − `previous`, একই ঘরগুলোতে (`assets`, `liabilities`, `equity`, `liabilitiesAndEquity`); `previous` না থাকলে `null`। `date` না দিলে আজ; ভবিষ্যৎ নয়। `compareDate` দিলে সেটা `date`-এর আগের হতে হবে, না দিলে `previous: null`। প্রতিটা অংশ:
 
 ```json
 {

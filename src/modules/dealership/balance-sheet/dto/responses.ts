@@ -40,9 +40,18 @@ class SnapshotResponse {
   @Expose() costComplete!: boolean;
 }
 
+/** `current` less `previous`, line by line (money is never calculated in the browser). */
+class ChangeResponse {
+  @Expose() @Type(() => AssetsResponse) assets!: AssetsResponse;
+  @Expose() @Type(() => LiabilitiesResponse) liabilities!: LiabilitiesResponse;
+  @Expose() @Type(() => EquityResponse) equity!: EquityResponse;
+  @Expose() liabilitiesAndEquity!: string;
+}
+
 export class BalanceSheetResponse {
   @Expose() @Type(() => SnapshotResponse) current!: SnapshotResponse;
   @Expose() @Type(() => SnapshotResponse) previous!: SnapshotResponse | null;
+  @Expose() @Type(() => ChangeResponse) change!: ChangeResponse | null;
 }
 
 class TransactionResponse {

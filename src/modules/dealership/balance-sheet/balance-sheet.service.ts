@@ -44,6 +44,34 @@ function sides(balances: Iterable<Prisma.Decimal>) {
   return { positive: owedToUs, negative: weHold };
 }
 
+/** Each money line of `current` less the same line of `previous`. */
+function minus<T extends Record<string, string>>(current: T, previous: T): T {
+  return Object.fromEntries(
+    Object.entries(current).map(([key, value]) => [
+      key,
+      moneyString(toDecimal(value).sub(toDecimal(previous[key] ?? '0'))),
+    ]),
+  ) as T;
+}
+
+interface Lines {
+  assets: Record<string, string>;
+  liabilities: Record<string, string>;
+  equity: Record<string, string>;
+  liabilitiesAndEquity: string;
+}
+
+function changeOf(current: Lines, previous: Lines) {
+  return {
+    assets: minus(current.assets, previous.assets),
+    liabilities: minus(current.liabilities, previous.liabilities),
+    equity: minus(current.equity, previous.equity),
+    liabilitiesAndEquity: moneyString(
+      toDecimal(current.liabilitiesAndEquity).sub(toDecimal(previous.liabilitiesAndEquity)),
+    ),
+  };
+}
+
 /**
  * The balance sheet of a business at the end of any day, built from the same records every other
  * page reads; nothing is typed in or stored for it.
@@ -85,7 +113,7 @@ export class BalanceSheetService {
     // One after the other: each snapshot is already a dozen parallel reads.
     const current = await this.snapshot(access, config, date);
     const previous = compareDate ? await this.snapshot(access, config, compareDate) : null;
-    return { current, previous };
+    return { current, previous, change: previous ? changeOf(current, previous) : null };
   }
 
   async transactions(access: BusinessAccess, query: BalanceSheetTransactionsQueryDto) {
