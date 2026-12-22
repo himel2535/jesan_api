@@ -1,9 +1,17 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 class CashBookMethodRow {
   @Expose() method!: string;
   /** True when this method moves physical cash (business config: cashMethodKeys). */
   @Expose() isCash!: boolean;
+  @Expose() in!: string;
+  @Expose() out!: string;
+  @Expose() net!: string;
+}
+
+class CashBookAccountRow {
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef;
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;
@@ -68,6 +76,8 @@ export class CashBookResponse {
   @Expose() closingBalance!: string;
   @Expose() @Type(() => CashBookTotals) totals!: CashBookTotals;
   @Expose() @Type(() => CashBookMethodRow) byMethod!: CashBookMethodRow[];
+  /** The accounts money moved through in the range. */
+  @Expose() @Type(() => CashBookAccountRow) byAccount!: CashBookAccountRow[];
   /** Only the days something happened, oldest first. */
   @Expose() @Type(() => CashBookDay) days!: CashBookDay[];
   /** All days plus this row equal `totals.in` / `totals.out`; null when the range has none. */

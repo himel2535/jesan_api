@@ -270,6 +270,11 @@ describe.skipIf(!hasDatabase)('payment accounts: every non-cash taka names its a
       pa(`payment-accounts/${otherBusinessAccount}/statement`),
       who('owner'),
     ).expect(404);
+    // The cash book shows the same money per account.
+    const book = await read<{ byAccount: { account: { id: string }; net: string }[] }>(
+      `/b/${a.slug}/cash-book?from=${TODAY}&to=${TODAY}`,
+    );
+    expect(book.byAccount.find((row) => row.account.id === dbbl)?.net).toBe('900.00');
   });
 
   it('an inactive account keeps its history but takes no new payment', async () => {
