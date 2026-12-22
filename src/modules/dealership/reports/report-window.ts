@@ -1,4 +1,5 @@
-import { BadRequestException, HttpStatus } from '@nestjs/common';
+import { applyDecorators, BadRequestException, HttpStatus } from '@nestjs/common';
+import { IsIn, IsOptional } from 'class-validator';
 import { errorBody } from '../../../core/errors/app-error';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 
@@ -9,6 +10,9 @@ import { PAGE_SIZE } from '../master-data/master-data.common';
  * shorter period.
  */
 export const REPORT_PRINT_LIMIT = 2000;
+
+/** `?all=true` on a list or statement: every row of the filter, for printing. */
+export const PrintFlag = () => applyDecorators(IsOptional(), IsIn(['true', 'false']));
 
 export interface ReportPaging {
   page: number;

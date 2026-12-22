@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -94,6 +95,10 @@ export class CreatePurchaseDto {
 }
 
 export class PurchaseListQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -323,6 +328,10 @@ export class VoidSupplierPaymentDto {
 }
 
 export class SupplierLedgerQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

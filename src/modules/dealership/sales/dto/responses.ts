@@ -104,6 +104,8 @@ export class DeliveryListItemResponse {
 }
 
 export class DeliveryListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalAmount?: string;
   @Expose() @Type(() => DeliveryListItemResponse) items!: DeliveryListItemResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
@@ -156,6 +158,8 @@ export class CollectionResponse {
 }
 
 export class CollectionListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalAmount?: string;
   @Expose() @Type(() => CollectionResponse) items!: CollectionResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
@@ -174,7 +178,25 @@ class LedgerSource {
   @Expose() code!: string | null;
 }
 
+class StatementProduct {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+  @Expose() unitKey!: string;
+}
+
+class StatementLine {
+  @Expose() @Type(() => StatementProduct) product!: StatementProduct;
+  @Expose() quantity!: string;
+  @Expose() unitPrice!: string;
+  @Expose() lineTotal!: string;
+}
+
 class LedgerEntryResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() balanceAfter?: string;
+  @Expose() @Type(() => StatementLine) lines?: StatementLine[];
   @Expose() id!: string;
   @Expose() kind!: string;
   @Expose() amount!: string;
@@ -197,6 +219,9 @@ class LedgerCustomer {
 }
 
 export class LedgerResponse {
+  /** Only on a print (`?all=true`): the balance before and after the period. */
+  @Expose() periodOpeningBalance?: string;
+  @Expose() periodClosingBalance?: string;
   @Expose() @Type(() => LedgerCustomer) customer!: LedgerCustomer;
   @Expose() @Type(() => LedgerEntryResponse) items!: LedgerEntryResponse[];
   @Expose() page!: number;

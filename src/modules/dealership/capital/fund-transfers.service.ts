@@ -16,12 +16,13 @@ import { AccessResolver } from '../../../core/permissions/access-resolver.servic
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { checkBusinessDate } from '../business-dates';
 import { allMethods } from '../dealership.config';
-import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateFundTransferDto, FundTransferListQueryDto } from './dto/requests';
 import { FundService } from './fund.service';
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { resolveAccount } from '../accounts/payment-account-rules';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 export const FUND_TRANSFER_CODE_WIDTH = 4;
 
@@ -337,13 +338,27 @@ export class FundTransfersService {
       db.fundTransfer.findMany({
         where,
         orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select,
       }),
       db.fundTransfer.count({ where }),
     ]);
-    return { items: rows.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
+    // A printed list ends with its totals: the active rows of the same filter, each way apart.
+    const totals = isPrint(query)
+      ? await db.fundTransfer.groupBy({
+          by: ['side'],
+          where: { AND: [where, { status: 'active' }] },
+          _sum: { amount: true },
+        })
+      : null;
+    const sumOf = (value: string) =>
+      moneyString(totals?.find((row) => row.side === value)?._sum.amount ?? new Prisma.Decimal(0));
+
+    return {
+      items: rows.map(toResponse),
+      ...pageInfo(query, total),
+      ...(totals ? { totalIn: sumOf('in'), totalOut: sumOf('out') } : {}),
+    };
   }
 
   async get(access: BusinessAccess, id: string) {

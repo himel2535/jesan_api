@@ -14,7 +14,7 @@ import {
   formatCode,
 } from '../../../core/numbering/document-counter.service';
 import { checkBusinessDate } from '../business-dates';
-import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { fitsUnit, lineTotalOf } from '../purchases/purchases.service';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
@@ -25,6 +25,7 @@ import { CreateDeliveryDto, DeliveryListQueryDto, UpdateDeliveryDto } from './dt
 import { CODE_WIDTH, orderNotFound } from './orders.service';
 import { deliveryStatusOf, isUniqueViolation } from './sales.common';
 import { resolveAccount } from '../accounts/payment-account-rules';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 const customerRef = { select: { id: true, code: true, nameEn: true, nameBn: true } } as const;
 const personRef = { select: { id: true, name: true } } as const;
@@ -530,8 +531,7 @@ export class DeliveriesService {
       db.delivery.findMany({
         where,
         orderBy: [{ deliveryDate: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select: listSelect,
       }),
       db.delivery.count({ where }),
@@ -540,11 +540,20 @@ export class DeliveriesService {
       access,
       rows.map((row) => row.id),
     );
+    // A printed list ends with its total: the active rows of the same filter.
+    const totals = isPrint(query)
+      ? await db.delivery.aggregate({
+          where: { AND: [where, { status: 'active' }] },
+          _sum: { totalAmount: true },
+        })
+      : null;
+
     return {
       items: rows.map((row) => listItem(row, freight.get(row.id))),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
+      ...(totals
+        ? { totalAmount: moneyString(totals._sum.totalAmount ?? new Prisma.Decimal(0)) }
+        : {}),
     };
   }
 

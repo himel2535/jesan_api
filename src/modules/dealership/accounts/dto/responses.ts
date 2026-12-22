@@ -33,6 +33,8 @@ export class AccountsSummaryResponse {
 }
 
 export class LedgerEntryResponse {
+  /** Only on a printed account statement. */
+  @Expose() balanceAfter?: string;
   @Expose() id!: string;
   @Expose() code!: string | null;
   @Expose() type!: string;

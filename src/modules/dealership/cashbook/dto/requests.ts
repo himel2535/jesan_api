@@ -1,10 +1,15 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Matches, Min } from 'class-validator';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
+import { PrintFlag } from '../../reports/report-window';
 
 const DATE_MESSAGE = 'must be a date like "2026-11-19"';
 
 export class CashBookQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

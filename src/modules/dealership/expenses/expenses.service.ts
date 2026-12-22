@@ -14,11 +14,12 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { checkBusinessDate } from '../business-dates';
-import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateExpenseDto, ExpenseListQueryDto, UpdateExpenseDto } from './dto/requests';
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { resolveAccount } from '../accounts/payment-account-rules';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 /** Expense codes are four digits wide, like the other documents (EXP-0001). */
 export const CODE_WIDTH = 4;
@@ -226,13 +227,24 @@ export class ExpensesService {
       db.expense.findMany({
         where,
         orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select,
       }),
       db.expense.count({ where }),
     ]);
-    return { items: rows.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
+    // A printed list ends with its total: the active rows of the same filter.
+    const totals = isPrint(query)
+      ? await db.expense.aggregate({
+          where: { AND: [where, { status: 'active' }] },
+          _sum: { amount: true },
+        })
+      : null;
+
+    return {
+      items: rows.map(toResponse),
+      ...pageInfo(query, total),
+      ...(totals ? { totalAmount: moneyString(totals._sum.amount ?? new Prisma.Decimal(0)) } : {}),
+    };
   }
 
   async get(access: BusinessAccess, id: string) {

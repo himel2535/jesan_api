@@ -23,6 +23,9 @@ import {
   SupplierPaymentListQueryDto,
   UpdateSupplierPaymentDto,
 } from './dto/requests';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
+import { productsById } from '../statements';
+import { quantityString } from '../stock/stock-ledger';
 
 export const SUPPLIER_PAYMENT_CODE_WIDTH = 4;
 
@@ -328,9 +331,11 @@ export class SupplierPaymentsService {
       }),
       db.supplierLedgerEntry.findMany({
         where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        // A statement on paper reads from the oldest line down.
+        orderBy: isPrint(query)
+          ? [{ entryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }]
+          : [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...rowWindow(query),
         select: {
           id: true,
           kind: true,
@@ -364,6 +369,9 @@ export class SupplierPaymentsService {
         : Promise.resolve([]),
     ]);
     const codeOf = new Map([...purchases, ...payments].map((row) => [row.id, row.code]));
+    const print = isPrint(query)
+      ? await this.statementFigures(access, supplier.id, supplier.currentBalance, query, rows)
+      : null;
     return {
       supplier: {
         id: supplier.id,
@@ -384,10 +392,90 @@ export class SupplierPaymentsService {
         reason: row.reason,
         createdBy: row.creator,
         createdAt: row.createdAt.toISOString(),
+        ...print?.rowOf(row),
       })),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
+      ...print?.period,
+    };
+  }
+
+  /**
+   * What a printed statement adds: the balance before and after the period (today's balance
+   * less the lines dated later), the balance after each line, and the goods of each purchase.
+   */
+  private async statementFigures(
+    access: BusinessAccess,
+    supplierId: string,
+    currentBalance: Prisma.Decimal,
+    query: SupplierLedgerQueryDto,
+    rows: { id: string; amount: Prisma.Decimal; sourceType: string; sourceId: string }[],
+  ) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const sumFrom = (entryDate: Prisma.DateTimeFilter | undefined) =>
+      entryDate
+        ? db.supplierLedgerEntry.aggregate({
+            where: { supplierId, entryDate },
+            _sum: { amount: true },
+          })
+        : Promise.resolve(null);
+    const purchaseIds = [
+      ...new Set(rows.filter((row) => row.sourceType === 'purchase').map((row) => row.sourceId)),
+    ];
+    const [sinceFrom, afterTo, items] = await Promise.all([
+      sumFrom(query.from ? { gte: toDbDate(query.from) } : { gte: toDbDate('1900-01-01') }),
+      sumFrom(query.to ? { gt: toDbDate(query.to) } : undefined),
+      purchaseIds.length
+        ? db.purchaseItem.findMany({
+            where: { purchaseId: { in: purchaseIds } },
+            orderBy: { id: 'asc' },
+            select: {
+              purchaseId: true,
+              productId: true,
+              quantity: true,
+              unitPrice: true,
+              lineTotal: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+    const products = await productsById(
+      db,
+      items.map((item) => item.productId),
+    );
+    const zero = new Prisma.Decimal(0);
+    const opening = currentBalance.sub(sinceFrom?._sum.amount ?? zero);
+    let running = opening;
+    const after = new Map(
+      rows.map((row) => {
+        running = running.add(row.amount);
+        return [row.id, moneyString(running)] as const;
+      }),
+    );
+    const goodsAt = new Map<string, string>();
+    for (const row of rows) {
+      if (row.sourceType === 'purchase' && !goodsAt.has(row.sourceId)) {
+        goodsAt.set(row.sourceId, row.id);
+      }
+    }
+    return {
+      period: {
+        periodOpeningBalance: moneyString(opening),
+        periodClosingBalance: moneyString(currentBalance.sub(afterTo?._sum.amount ?? zero)),
+      },
+      rowOf: (row: { id: string; sourceId: string }) => ({
+        balanceAfter: after.get(row.id) ?? moneyString(zero),
+        lines:
+          goodsAt.get(row.sourceId) === row.id
+            ? items
+                .filter((item) => item.purchaseId === row.sourceId)
+                .map((item) => ({
+                  product: products.get(item.productId),
+                  quantity: quantityString(item.quantity),
+                  unitPrice: moneyString(item.unitPrice),
+                  lineTotal: moneyString(item.lineTotal),
+                }))
+            : [],
+      }),
     };
   }
 

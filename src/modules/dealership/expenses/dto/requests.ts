@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
+import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -129,6 +130,10 @@ export class CreateExpenseDto {
 }
 
 export class ExpenseListQueryDto {
+  /** `true` to print: every matching row on one page. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

@@ -52,6 +52,8 @@ export class ExpenseResponse {
 }
 
 export class ExpenseListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalAmount?: string;
   @Expose() @Type(() => ExpenseResponse) items!: ExpenseResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;

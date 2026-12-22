@@ -21,7 +21,7 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { PeriodCounterService } from '../../../core/numbering/period-counter.service';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
-import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
@@ -36,6 +36,7 @@ import {
 } from './dto/requests';
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { resolveAccount } from '../accounts/payment-account-rules';
+import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 export const PURCHASE_CODE_WIDTH = 4;
 export const PURCHASE_COUNTER_TABLE = 'monthly_purchase_counters';
@@ -441,8 +442,7 @@ export class PurchasesService {
       db.purchase.findMany({
         where,
         orderBy: [{ purchaseDate: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        ...rowWindow(query),
         select: listSelect,
       }),
       db.purchase.count({ where }),
@@ -455,11 +455,23 @@ export class PurchasesService {
         })
       : [];
     const countOf = new Map(counts.map((row) => [row.purchaseId, row._count._all]));
+    // A printed list ends with its totals: the active rows of the same filter.
+    const totals = isPrint(query)
+      ? await db.purchase.aggregate({
+          where: { AND: [where, { status: 'active' }] },
+          _sum: { totalAmount: true, paidAmount: true },
+        })
+      : null;
+
     return {
       items: rows.map((row) => listItem(row, countOf.get(row.id) ?? 0)),
-      page: query.page,
-      pageSize: PAGE_SIZE,
-      total,
+      ...pageInfo(query, total),
+      ...(totals
+        ? {
+            totalAmount: moneyString(totals._sum.totalAmount ?? new Prisma.Decimal(0)),
+            paidAmount: moneyString(totals._sum.paidAmount ?? new Prisma.Decimal(0)),
+          }
+        : {}),
     };
   }
 

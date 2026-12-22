@@ -39,6 +39,10 @@ export class CapitalEntryResponse {
 }
 
 export class CapitalListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalInvested?: string;
+  /** Only on a print (`?all=true`). */
+  @Expose() totalWithdrawn?: string;
   @Expose() @Type(() => CapitalEntryResponse) items!: CapitalEntryResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
@@ -68,6 +72,10 @@ export class FundTransferResponse {
 }
 
 export class FundTransferListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalIn?: string;
+  /** Only on a print (`?all=true`). */
+  @Expose() totalOut?: string;
   @Expose() @Type(() => FundTransferResponse) items!: FundTransferResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
@@ -265,6 +273,8 @@ export class MethodTransferResponse {
 }
 
 export class MethodTransferListResponse {
+  /** Only on a print (`?all=true`). */
+  @Expose() totalAmount?: string;
   @Expose() @Type(() => MethodTransferResponse) items!: MethodTransferResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
