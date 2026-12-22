@@ -107,7 +107,8 @@ export class FundService {
   }
 
   /**
-   * What each pocket (method key) holds now. Ledger money with no method and the typed
+   * What each pocket holds now: an account (by its id) for money that names one, otherwise
+   * the method key. Ledger money with no method and the typed
    * pre-platform months join the first cash method's pocket (see the class comment); the cash
    * method itself always has an entry, even at zero.
    */
@@ -116,7 +117,7 @@ export class FundService {
     const cashKey = config.cashMethodKeys[0] ?? 'cash';
     const [ledger, { openingMonthsNet }] = await Promise.all([
       db.businessLedgerEntry.groupBy({
-        by: ['method', 'direction'],
+        by: ['method', 'accountId', 'direction'],
         where: { businessId, status: 'active' },
         _sum: { amount: true },
       }),
@@ -124,7 +125,7 @@ export class FundService {
     ]);
     const pockets = new Map<string, Prisma.Decimal>([[cashKey, openingMonthsNet]]);
     for (const row of ledger) {
-      const key = row.method ?? cashKey;
+      const key = row.accountId ?? row.method ?? cashKey;
       const amount = row._sum.amount ?? ZERO;
       pockets.set(
         key,
@@ -136,8 +137,8 @@ export class FundService {
 
   /**
    * Refuses (409 `FUND_INSUFFICIENT`) when the business, with the fund control switched on, does
-   * not hold `amount`: in the `method` pocket when a method is given (and in the whole fund
-   * too), in the whole fund otherwise. Does nothing when the control is off or the amount is not
+   * not hold `amount`: in the pocket paid from (the account when one is named, else the
+   * `method` pocket) and in the whole fund too, in the whole fund otherwise. Does nothing when the control is off or the amount is not
    * above zero. Call it in the transaction that records the money leaving (or that takes money
    * in away, as voiding an investment does), before the row is written.
    *
@@ -149,12 +150,14 @@ export class FundService {
     businessId: string,
     amount: Prisma.Decimal,
     method?: string | null,
+    accountId?: string | null,
   ): Promise<void> {
     if (!amount.greaterThan(0)) return;
     if ((await this.mode(businessId)) !== 'block') return;
     await this.lock(tx, businessId);
-    if (method) {
-      const held = (await this.pockets(tx, businessId)).get(method) ?? ZERO;
+    const pocket = accountId ?? method;
+    if (pocket) {
+      const held = (await this.pockets(tx, businessId)).get(pocket) ?? ZERO;
       if (held.lessThan(amount)) throw fundInsufficient(method);
     }
     const { total } = await this.balance(tx, businessId);

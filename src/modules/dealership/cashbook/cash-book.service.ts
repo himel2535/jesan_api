@@ -7,6 +7,7 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { resolveDateRange } from '../business-dates';
 import { bucketOf } from '../dashboard/dashboard.helpers';
 import { INTERNAL_LEDGER_TYPES, LedgerEntryType } from '../accounts/business-ledger.service';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
@@ -80,7 +81,7 @@ export class CashBookService {
     const [entries, entriesBefore, openingBeforeFlows, openingRangeFlows] = await Promise.all([
       // One grouped read covers the day rows, the method table and the totals.
       db.businessLedgerEntry.groupBy({
-        by: ['entryDate', 'type', 'method', 'direction'],
+        by: ['entryDate', 'type', 'method', 'accountId', 'direction'],
         where: { status: 'active', entryDate: { gte: toDbDate(from), lte: toDbDate(to) } },
         _sum: { amount: true },
       }),
@@ -105,6 +106,24 @@ export class CashBookService {
       direction: row.direction,
       amount: row._sum.amount ?? ZERO,
     }));
+
+    // The same range per account: what went in and out of each, moves between accounts included.
+    const byAccount = new Map<string, { in: Prisma.Decimal; out: Prisma.Decimal }>();
+    for (const row of entries) {
+      if (!row.accountId) continue;
+      const sums = byAccount.get(row.accountId) ?? { in: ZERO, out: ZERO };
+      const amount = row._sum.amount ?? ZERO;
+      if (row.direction === 'in') sums.in = sums.in.add(amount);
+      else sums.out = sums.out.add(amount);
+      byAccount.set(row.accountId, sums);
+    }
+    const accounts = byAccount.size
+      ? await db.paymentAccount.findMany({
+          where: { id: { in: [...byAccount.keys()] } },
+          orderBy: [{ channel: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          ...accountRefSelect,
+        })
+      : [];
 
     const openingBeforeNet = openingBeforeFlows.collection
       .add(openingBeforeFlows.commission)
@@ -269,6 +288,15 @@ export class CashBookService {
           out: moneyString(sums.out),
           net: moneyString(sums.in.sub(sums.out)),
         })),
+      byAccount: accounts.map((account) => {
+        const sums = byAccount.get(account.id) ?? { in: ZERO, out: ZERO };
+        return {
+          account: accountRef(account),
+          in: moneyString(sums.in),
+          out: moneyString(sums.out),
+          net: moneyString(sums.in.sub(sums.out)),
+        };
+      }),
       days: dayRows,
       // The typed months inside the range as a row of their own (they have no day): the day
       // rows plus this row add up to `totals.in` / `totals.out`. Null when there are none.

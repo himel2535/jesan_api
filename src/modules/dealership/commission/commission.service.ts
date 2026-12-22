@@ -11,6 +11,9 @@ import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { resolveYearWindow, yearFields } from '../year-window';
 import { CreateEntryDto, PatchEntryDto, SummaryQueryDto } from './dto/requests';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { correctedAccount, resolveAccount } from '../accounts/payment-account-rules';
+import { DealershipConfig } from '../dealership.config';
 
 const entryNotFound = () => notFoundError('COMMISSION_ENTRY_NOT_FOUND', 'Entry not found');
 
@@ -19,6 +22,8 @@ function entryDto(row: {
   amount: Prisma.Decimal;
   receivedDate: Date;
   note: string | null;
+  method: string | null;
+  account: Parameters<typeof accountRef>[0];
   createdAt: Date;
 }) {
   return {
@@ -26,6 +31,8 @@ function entryDto(row: {
     amount: moneyString(row.amount),
     receivedDate: fromDbDate(row.receivedDate),
     note: row.note,
+    method: row.method,
+    account: accountRef(row.account),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -50,6 +57,7 @@ export class CommissionService {
     const db = this.prisma.forBusiness(access.businessId);
     const [rows, total] = await Promise.all([
       db.commissionReceipt.findMany({
+        include: { account: accountRefSelect },
         orderBy: [{ receivedDate: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
@@ -62,17 +70,33 @@ export class CommissionService {
   async getEntry(access: BusinessAccess, id: string) {
     const row = await this.prisma
       .forBusiness(access.businessId)
-      .commissionReceipt.findUnique({ where: { id } });
+      .commissionReceipt.findUnique({ where: { id }, include: { account: accountRefSelect } });
     if (!row) {
       throw entryNotFound();
     }
     return entryDto(row);
   }
 
+  private checkMethod(config: DealershipConfig, method: string): void {
+    if (!config.collectionMethods.includes(method)) {
+      throw badRequest('COMMISSION_METHOD_UNKNOWN', 'Not one of this business’s methods', 'method');
+    }
+  }
+
   async createEntry(access: BusinessAccess, dto: CreateEntryDto, actorUserId: string) {
     const receivedDate = await this.checkNotFuture(access, dto.receivedDate);
     const amount = this.checkAmount(dto.amount);
     const db = this.prisma.forBusiness(access.businessId);
+    const config = await this.context.config(access.businessId);
+    const method = dto.method ?? null;
+    if (method) this.checkMethod(config, method);
+    const accountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
     const row = await db.$transaction(async (tx) => {
       const created = await tx.commissionReceipt.create({
         data: {
@@ -80,13 +104,17 @@ export class CommissionService {
           amount,
           receivedDate: toDbDate(receivedDate),
           note: dto.note,
+          method,
+          accountId,
         },
+        include: { account: accountRefSelect },
       });
       await this.ledger.append(tx, access.businessId, actorUserId, {
         type: 'commission_receipt',
         direction: 'in',
         amount,
-        method: null,
+        method,
+        accountId,
         referenceType: 'commission_receipt',
         referenceId: created.id,
         entryDate: receivedDate,
@@ -108,6 +136,22 @@ export class CommissionService {
         ? await this.checkNotFuture(access, dto.receivedDate)
         : undefined;
     const amount = dto.amount !== undefined ? this.checkAmount(dto.amount) : undefined;
+    let accountChange: { method: string | null; accountId: string | null } | undefined;
+    if (dto.method !== undefined || dto.accountId !== undefined) {
+      const config = await this.context.config(access.businessId);
+      if (dto.method !== undefined) this.checkMethod(config, dto.method);
+      accountChange = {
+        method: dto.method ?? existing.method,
+        accountId: await correctedAccount(db, {
+          businessId: access.businessId,
+          config,
+          before: { method: existing.method, accountId: existing.accountId },
+          method: dto.method,
+          accountId: dto.accountId,
+          field: 'accountId',
+        }),
+      };
+    }
     const row = await db.$transaction(async (tx) => {
       const updated = await tx.commissionReceipt.update({
         where: { id },
@@ -115,7 +159,9 @@ export class CommissionService {
           ...(amount !== undefined ? { amount } : {}),
           ...(receivedDate !== undefined ? { receivedDate: toDbDate(receivedDate) } : {}),
           ...(dto.note !== undefined ? { note: dto.note } : {}),
+          ...accountChange,
         },
+        include: { account: accountRefSelect },
       });
       // The ledger row mirrors this entry, so net profit follows the correction.
       await this.ledger.restateByReference(
@@ -127,7 +173,8 @@ export class CommissionService {
           type: 'commission_receipt',
           direction: 'in',
           amount: updated.amount,
-          method: null,
+          method: updated.method,
+          accountId: updated.accountId,
           entryDate: fromDbDate(updated.receivedDate),
           note: updated.note,
         },

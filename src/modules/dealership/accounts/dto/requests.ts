@@ -1,11 +1,25 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Min, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+  Matches,
+  Min,
+  MaxLength,
+} from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
+const ACCOUNT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9 -]{3,39}$/;
+const ACCOUNT_NUMBER_MESSAGE = 'must be 4-40 letters, digits, spaces or -';
 const DATE_MESSAGE = 'must be a date like "2026-11-19"';
 
 export class AccountsSummaryQueryDto {
@@ -64,6 +78,11 @@ export class CreateLedgerEntryDto {
   @MaxLength(16)
   method?: string;
 
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
   /** Defaults to today in the business's time zone; at most 7 days back. */
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `entryDate ${DATE_MESSAGE}` })
@@ -74,4 +93,105 @@ export class CreateLedgerEntryDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+}
+
+export class CreatePaymentAccountDto {
+  /** bank (also takes cheques), or a mobile method key of the business such as bkash. */
+  @IsString()
+  @MaxLength(16)
+  channel!: string;
+
+  /** Required for a bank account. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  bankName?: string;
+
+  /** Required for a bank account. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  branchName?: string;
+
+  /** The account number, or the wallet's phone number. */
+  @Transform(trim)
+  @IsString()
+  @Matches(ACCOUNT_NUMBER, { message: `accountNumber ${ACCOUNT_NUMBER_MESSAGE}` })
+  accountNumber!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  accountName!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** Only the fields sent are changed. The channel never changes. */
+export class UpdatePaymentAccountDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  bankName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  branchName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Matches(ACCOUNT_NUMBER, { message: `accountNumber ${ACCOUNT_NUMBER_MESSAGE}` })
+  accountNumber?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  accountName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  /** Required when the number changes or the account is made inactive or active again. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class StatementQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
 }

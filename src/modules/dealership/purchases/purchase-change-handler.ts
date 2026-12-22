@@ -21,13 +21,15 @@ import { lockRows } from '../../../core/database/row-lock';
 import { badRequest, conflict } from '../../../core/errors';
 import { PeriodCounterService } from '../../../core/numbering/period-counter.service';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
-import { parseDealershipConfig } from '../dealership.config';
+import { DealershipConfig, parseDealershipConfig } from '../dealership.config';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
 import { StockEntry, StockLedger, quantityString, stockInsufficient } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
 import { SupplierAccounts } from './supplier-accounts';
 import { QUANTITY_PATTERN } from './dto/requests';
 import { PURCHASE_COUNTER_TABLE, fitsUnit, lineTotalOf } from './purchases.service';
+import { accountImpact, proposedAccountId } from '../accounts/payment-account-changes';
+import { correctedAccount, resolveAccount } from '../accounts/payment-account-rules';
 
 const ITEM_FIELD = /^items\.([0-9a-f-]{36})\.(quantity|unitPrice)$/;
 
@@ -41,6 +43,7 @@ const FIELDS: Record<string, FieldRule> = {
     visibleWith: 'product.cost.view',
   },
   paymentMethod: { label: 'Payment method', directPermission: 'purchase.edit' },
+  paymentAccountId: { label: 'Account paid from', directPermission: 'purchase.edit' },
 };
 
 const QUANTITY_RULE: FieldRule = { label: 'Line quantity', directPermission: 'purchase.edit' };
@@ -70,6 +73,8 @@ interface PurchaseState {
   supplierId: string;
   /** Mirrored onto the purchase's general-ledger entry when it is restated. */
   paymentMethod: string;
+  paymentAccountId: string | null;
+  config: DealershipConfig;
   paidAmount: Prisma.Decimal;
   createdAt: Date;
   timezone: string;
@@ -146,6 +151,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
           purchaseDate: true,
           supplierId: true,
           paymentMethod: true,
+          paymentAccountId: true,
           paidAmount: true,
           note: true,
           supplierReference: true,
@@ -181,6 +187,8 @@ export class PurchaseChangeHandler implements ChangeHandler {
       purchaseDate: fromDbDate(purchase.purchaseDate),
       supplierId: purchase.supplierId,
       paymentMethod: purchase.paymentMethod,
+      paymentAccountId: purchase.paymentAccountId,
+      config,
       paidAmount: purchase.paidAmount,
       createdAt: purchase.createdAt,
       timezone: config.timezone,
@@ -202,6 +210,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
       supplierReference: purchase.supplierReference,
       paidAmount: moneyString(state.paidAmount),
       paymentMethod: state.paymentMethod,
+      paymentAccountId: state.paymentAccountId,
     };
     for (const line of state.lines) {
       values[`items.${line.id}.quantity`] = quantityString(line.quantity);
@@ -240,9 +249,17 @@ export class PurchaseChangeHandler implements ChangeHandler {
       }
       if (key === 'paymentMethod') {
         if (typeof value !== 'string' || !state.methods.includes(value)) {
-          throw badRequest('PAYMENT_METHOD_UNKNOWN', 'Not one of this business’s methods', field(key));
+          throw badRequest(
+            'PAYMENT_METHOD_UNKNOWN',
+            'Not one of this business’s methods',
+            field(key),
+          );
         }
         values[key] = value;
+        continue;
+      }
+      if (key === 'paymentAccountId') {
+        values[key] = proposedAccountId(value, field(key));
         continue;
       }
       if (key === 'paidAmount') {
@@ -332,7 +349,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
 
   async preview(
     tx: Prisma.TransactionClient,
-    _ctx: ChangeContext,
+    ctx: ChangeContext,
     current: LoadedRecord,
     change: ProposedChange,
   ): Promise<ImpactLine[]> {
@@ -343,6 +360,18 @@ export class PurchaseChangeHandler implements ChangeHandler {
       this.lastPricesAfter(tx, state, next),
     ]);
     const lines: ImpactLine[] = [];
+
+    if (change.kind === 'edit') {
+      lines.push(
+        ...(await accountImpact(
+          tx,
+          ctx,
+          'purchase.paymentAccountId',
+          state.paymentAccountId,
+          await this.nextAccount(tx, ctx, state, next, change.values),
+        )),
+      );
+    }
 
     // Stock per product.
     for (const line of state.lines) {
@@ -433,6 +462,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
     const next = this.nextState(state, { kind: 'edit', values });
     const today = todayIn(state.timezone);
     const reason = ctx.reason || null;
+    const paymentAccountId = await this.nextAccount(tx, ctx, state, next, values);
 
     // Stock: only the difference, dated the day of the correction.
     const entries: StockEntry[] = state.lines
@@ -496,6 +526,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
         totalAmount,
         paidAmount: next.paidAmount,
         paymentMethod: next.paymentMethod,
+        paymentAccountId,
         ...('note' in values ? { note: values['note'] as string | null } : {}),
         ...('supplierReference' in values
           ? { supplierReference: values['supplierReference'] as string | null }
@@ -526,7 +557,8 @@ export class PurchaseChangeHandler implements ChangeHandler {
       next.purchaseDate !== state.purchaseDate ||
       changedLines.length > 0 ||
       !next.paidAmount.equals(state.paidAmount) ||
-      next.paymentMethod !== state.paymentMethod
+      next.paymentMethod !== state.paymentMethod ||
+      paymentAccountId !== state.paymentAccountId
     ) {
       await this.businessLedger.restateByReference(
         tx,
@@ -538,6 +570,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
           direction: 'out',
           amount: next.paidAmount,
           method: next.paymentMethod,
+          accountId: paymentAccountId,
           entryDate: next.purchaseDate,
         },
       );
@@ -661,6 +694,32 @@ export class PurchaseChangeHandler implements ChangeHandler {
       throw new Error('PurchaseChangeHandler: record was not loaded by this handler');
     }
     return state;
+  }
+
+  /** Nothing paid goes through no account; a first payment is checked like a new one. */
+  private async nextAccount(
+    tx: Prisma.TransactionClient,
+    ctx: ChangeContext,
+    state: PurchaseState,
+    next: { paidAmount: Prisma.Decimal; paymentMethod: string },
+    values: ChangeValues,
+  ): Promise<string | null> {
+    if (!next.paidAmount.greaterThan(0)) return null;
+    const shared = {
+      businessId: ctx.businessId,
+      config: state.config,
+      field: `${ctx.fieldPrefix}paymentAccountId`,
+    };
+    const named = values['paymentAccountId'] as string | null | undefined;
+    if (!state.paidAmount.greaterThan(0)) {
+      return resolveAccount(tx, { ...shared, method: next.paymentMethod, accountId: named });
+    }
+    return correctedAccount(tx, {
+      ...shared,
+      before: { method: state.paymentMethod, accountId: state.paymentAccountId },
+      method: next.paymentMethod,
+      accountId: named,
+    });
   }
 
   private nextState(state: PurchaseState, change: ProposedChange) {

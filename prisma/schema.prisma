@@ -64,6 +64,7 @@ model Business {
   investors                  Investor[]
   fundTransfers              FundTransfer[]            @relation("fundTransferBusiness")
   fundTransfersAsCounterpart FundTransfer[]            @relation("fundTransferCounterpart")
+  paymentAccounts            PaymentAccount[]
 
   @@map("businesses")
 }
@@ -138,6 +139,8 @@ model User {
   stockMovements           StockMovement[]
   inventoryCostCorrections InventoryCostCorrection[]
   inventoryBatchEvents     InventoryBatchEvent[]
+  createdPaymentAccounts   PaymentAccount[]          @relation("createdPaymentAccounts")
+  updatedPaymentAccounts   PaymentAccount[]          @relation("updatedPaymentAccounts")
 
   @@map("users")
 }
@@ -558,6 +561,8 @@ model Purchase {
   /// One of the business's methods (cash, bkash, nagad, bank, cheque by
   /// default): how paid_amount was paid. Meaningless when paid_amount is 0.
   paymentMethod     String    @default("cash") @map("payment_method") @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  paymentAccountId  String?   @map("payment_account_id") @db.Uuid
   /// Paid at purchase time, 0 to total_amount; the rest is the supplier's due
   /// (owner's decision, 2026-12-15: cash, credit and part-cash-part-credit all allowed).
   paidAmount        Decimal   @default(0) @map("paid_amount") @db.Decimal(14, 2)
@@ -579,13 +584,14 @@ model Purchase {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  supplier Supplier          @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
-  creator  User              @relation("createdPurchases", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?             @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?             @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
-  items    PurchaseItem[]
-  payments SupplierPayment[]
+  business       Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  supplier       Supplier          @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  creator        User              @relation("createdPurchases", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater        User?             @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider         User?             @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
+  items          PurchaseItem[]
+  payments       SupplierPayment[]
+  paymentAccount PaymentAccount?   @relation("Purchase", fields: [businessId, paymentAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -902,12 +908,17 @@ model CommissionReceipt {
   businessId   String   @map("business_id") @db.Uuid
   amount       Decimal  @db.Decimal(14, 2)
   receivedDate DateTime @map("received_date") @db.Date
+  /// How the money arrived; null for older rows (counted as hand cash).
+  method       String?  @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId    String?  @map("account_id") @db.Uuid
   /// Why it was received (required by the API; older rows may be empty).
   note         String?  @db.VarChar(500)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  account  PaymentAccount? @relation("CommissionReceipt", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@index([businessId, receivedDate])
   @@map("commission_receipts")
@@ -929,6 +940,8 @@ model BusinessLedgerEntry {
   direction      String   @db.VarChar(4)
   amount         Decimal  @db.Decimal(14, 2)
   method         String?  @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId      String?  @map("account_id") @db.Uuid
   /// Together with referenceId, the source document; null for manual entries
   /// and supplier payments, which have none.
   referenceType  String?  @map("reference_type") @db.VarChar(32)
@@ -944,13 +957,15 @@ model BusinessLedgerEntry {
   createdBy      String   @map("created_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  creator  User     @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator  User            @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  account  PaymentAccount? @relation("BusinessLedgerEntry", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@index([businessId, entryDate(sort: Desc), id(sort: Desc)])
   @@index([businessId, type, entryDate(sort: Desc)])
   @@index([businessId, referenceType, referenceId])
   @@index([businessId, status, direction, amount])
+  @@index([businessId, accountId, entryDate(sort: Desc), id(sort: Desc)])
   @@index([createdBy])
   @@map("business_ledger_entries")
 }
@@ -1138,6 +1153,8 @@ model Collection {
   collectionDate DateTime  @map("collection_date") @db.Date
   /// One of the business's methods (cash, bkash, nagad, bank, cheque by default).
   method         String    @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId      String?   @map("account_id") @db.Uuid
   amount         Decimal   @db.Decimal(14, 2)
   /// The vehicle fare taken at delivery: 0 for an ordinary collection, else
   /// equal to `amount` (the whole collection is fare). CHECK in the migration.
@@ -1158,13 +1175,14 @@ model Collection {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  customer Customer    @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
-  order    SalesOrder? @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
-  delivery Delivery?   @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
-  creator  User        @relation("createdCollections", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?       @relation("updatedCollections", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?       @relation("voidedCollections", fields: [voidedBy], references: [id], onDelete: Restrict)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  customer Customer        @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  order    SalesOrder?     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  delivery Delivery?       @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
+  creator  User            @relation("createdCollections", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?           @relation("updatedCollections", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?           @relation("voidedCollections", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account  PaymentAccount? @relation("Collection", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1322,6 +1340,8 @@ model Expense {
   categoryId     String    @map("category_id") @db.Uuid
   /// One of the business's expense methods (config.expenseMethods).
   method         String    @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId      String?   @map("account_id") @db.Uuid
   /// Always more than zero (CHECK constraint in the migration).
   amount         Decimal   @db.Decimal(14, 2)
   /// What the money was for.
@@ -1344,6 +1364,7 @@ model Expense {
   creator  User            @relation("createdExpenses", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?           @relation("updatedExpenses", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider   User?           @relation("voidedExpenses", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account  PaymentAccount? @relation("Expense", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1380,6 +1401,8 @@ model CapitalEntry {
   entryDate      DateTime  @map("entry_date") @db.Date
   /// One of the business's methods (cash, bank, bkash, ...).
   method         String    @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId      String?   @map("account_id") @db.Uuid
   /// Who put the money in or took it out (an investor of the same business).
   investorId     String    @map("investor_id") @db.Uuid
   amount         Decimal   @db.Decimal(14, 2)
@@ -1397,10 +1420,11 @@ model CapitalEntry {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  investor Investor @relation(fields: [businessId, investorId], references: [businessId, id], onDelete: Restrict)
-  creator  User     @relation("createdCapitalEntries", fields: [createdBy], references: [id], onDelete: Restrict)
-  voider   User?    @relation("voidedCapitalEntries", fields: [voidedBy], references: [id], onDelete: Restrict)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  investor Investor        @relation(fields: [businessId, investorId], references: [businessId, id], onDelete: Restrict)
+  creator  User            @relation("createdCapitalEntries", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider   User?           @relation("voidedCapitalEntries", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account  PaymentAccount? @relation("CapitalEntry", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1465,6 +1489,8 @@ model FundTransfer {
   kind                  String    @db.VarChar(12)
   entryDate             DateTime  @map("entry_date") @db.Date
   method                String    @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  accountId             String?   @map("account_id") @db.Uuid
   amount                Decimal   @db.Decimal(14, 2)
   note                  String?   @db.VarChar(500)
   status                String    @default("active") @db.VarChar(8)
@@ -1478,10 +1504,11 @@ model FundTransfer {
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business    Business @relation("fundTransferBusiness", fields: [businessId], references: [id], onDelete: Restrict)
-  counterpart Business @relation("fundTransferCounterpart", fields: [counterpartBusinessId], references: [id], onDelete: Restrict)
-  creator     User     @relation("createdFundTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
-  voider      User?    @relation("voidedFundTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+  business    Business        @relation("fundTransferBusiness", fields: [businessId], references: [id], onDelete: Restrict)
+  counterpart Business        @relation("fundTransferCounterpart", fields: [counterpartBusinessId], references: [id], onDelete: Restrict)
+  creator     User            @relation("createdFundTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider      User?           @relation("voidedFundTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account     PaymentAccount? @relation("FundTransfer", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([pairId, side])
   @@unique([businessId, code])
@@ -1503,6 +1530,10 @@ model MethodTransfer {
   entryDate      DateTime  @map("entry_date") @db.Date
   fromMethod     String    @map("from_method") @db.VarChar(16)
   toMethod       String    @map("to_method") @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  fromAccountId  String?   @map("from_account_id") @db.Uuid
+  /// The bank or mobile account the money went through; null for cash and older rows.
+  toAccountId    String?   @map("to_account_id") @db.Uuid
   amount         Decimal   @db.Decimal(14, 2)
   /// Transaction id, slip number and the like.
   reference      String?   @db.VarChar(64)
@@ -1518,13 +1549,58 @@ model MethodTransfer {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  creator  User     @relation("createdMethodTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
-  voider   User?    @relation("voidedMethodTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+  business    Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator     User            @relation("createdMethodTransfers", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider      User?           @relation("voidedMethodTransfers", fields: [voidedBy], references: [id], onDelete: Restrict)
+  fromAccount PaymentAccount? @relation("methodTransferFrom", fields: [businessId, fromAccountId], references: [businessId, id], onDelete: Restrict)
+  toAccount   PaymentAccount? @relation("methodTransferTo", fields: [businessId, toAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
   @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "method_transfers_business_date_idx")
   @@index([businessId, status], map: "method_transfers_business_status_idx")
   @@map("method_transfers")
+}
+
+/// A bank or mobile-banking account of one business (2026-12-22): where the money of a
+/// non-cash payment actually went. Never deleted, only made inactive. It holds no balance
+/// and no opening balance of its own: what it holds is the sum of the business ledger lines
+/// that name it, so the same money can never be counted twice.
+model PaymentAccount {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  /// bank (also takes cheques), or a mobile method key such as bkash or nagad.
+  channel        String   @db.VarChar(16)
+  /// Bank and branch: required for a bank account (CHECK), empty for mobile banking.
+  bankName       String?  @map("bank_name") @db.VarChar(100)
+  branchName     String?  @map("branch_name") @db.VarChar(100)
+  accountNumber  String   @map("account_number") @db.VarChar(40)
+  accountName    String   @map("account_name") @db.VarChar(100)
+  note           String?  @db.VarChar(500)
+  isActive       Boolean  @default(true) @map("is_active")
+  idempotencyKey String?  @map("idempotency_key") @db.VarChar(64)
+  version        Int      @default(1)
+  createdBy      String   @map("created_by") @db.Uuid
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business            Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator             User                  @relation("createdPaymentAccounts", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater             User?                 @relation("updatedPaymentAccounts", fields: [updatedBy], references: [id], onDelete: Restrict)
+  ledgerEntries       BusinessLedgerEntry[] @relation("BusinessLedgerEntry")
+  collections         Collection[]          @relation("Collection")
+  expenses            Expense[]             @relation("Expense")
+  purchases           Purchase[]            @relation("Purchase")
+  capitalEntries      CapitalEntry[]        @relation("CapitalEntry")
+  fundTransfers       FundTransfer[]        @relation("FundTransfer")
+  commissionReceipts  CommissionReceipt[]   @relation("CommissionReceipt")
+  methodTransfersFrom MethodTransfer[]      @relation("methodTransferFrom")
+  methodTransfersTo   MethodTransfer[]      @relation("methodTransferTo")
+
+  @@unique([businessId, channel, accountNumber])
+  // Target of the composite foreign keys (an account of the same business only).
+  @@unique([businessId, id])
+  @@index([businessId, isActive, channel])
+  @@map("payment_accounts")
 }

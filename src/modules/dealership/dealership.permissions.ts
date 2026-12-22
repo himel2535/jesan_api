@@ -33,6 +33,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'FundTransfer',
   'MethodTransfer',
   'Investor',
+  'PaymentAccount',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
@@ -101,6 +102,9 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'ledger.view', defaultRoles: ['accountant'] },
     { key: 'ledger.entry.create', defaultRoles: ['accountant'] },
     { key: 'payment.create', defaultRoles: ['accountant'] },
+    // Adding and changing the business's bank and mobile accounts: owner level by default.
+    // Seeing what they hold is `cashbook.view`.
+    { key: 'payment.account.manage' },
     // Expenses (Step 6). A manager runs the shop day to day, so recording an
     // expense is theirs too; correcting or voiding one is owner level by
     // default and staff send a change request instead.

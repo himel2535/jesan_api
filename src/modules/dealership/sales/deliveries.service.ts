@@ -24,6 +24,7 @@ import { CustomerAccounts } from './customer-accounts';
 import { CreateDeliveryDto, DeliveryListQueryDto, UpdateDeliveryDto } from './dto/requests';
 import { CODE_WIDTH, orderNotFound } from './orders.service';
 import { deliveryStatusOf, isUniqueViolation } from './sales.common';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 const customerRef = { select: { id: true, code: true, nameEn: true, nameBn: true } } as const;
 const personRef = { select: { id: true, name: true } } as const;
@@ -173,6 +174,15 @@ export class DeliveriesService {
         );
       }
     }
+    const freightAccountId = freight
+      ? await resolveAccount(db, {
+          businessId: access.businessId,
+          config,
+          method: freightMethod,
+          accountId: dto.freightAccountId,
+          field: 'freightAccountId',
+        })
+      : null;
     const seen = new Set<string>();
     dto.items.forEach((item, index) => {
       if (seen.has(item.orderItemId)) {
@@ -420,6 +430,7 @@ export class DeliveriesService {
               deliveryId: delivery.id,
               collectionDate: toDbDate(deliveryDate),
               method: freightMethod,
+              accountId: freightAccountId,
               amount: freight,
               freightAmount: freight,
               createdBy: actor.userId,
@@ -441,6 +452,7 @@ export class DeliveriesService {
             direction: 'in',
             amount: freight,
             method: freightMethod,
+            accountId: freightAccountId,
             referenceType: 'collection',
             referenceId: collection.id,
             entryDate: deliveryDate,
@@ -459,6 +471,7 @@ export class DeliveriesService {
                 deliveryId: delivery.id,
                 collectionDate: deliveryDate,
                 method: freightMethod,
+                accountId: freightAccountId,
                 amount: moneyString(freight),
                 freightAmount: moneyString(freight),
               },

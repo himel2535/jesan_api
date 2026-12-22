@@ -18,6 +18,8 @@ import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CapitalListQueryDto, CreateCapitalEntryDto } from './dto/requests';
 import { FundService } from './fund.service';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 export const CAPITAL_CODE_WIDTH = 4;
 
@@ -43,6 +45,7 @@ const select = {
   investor: { select: { id: true, code: true, name: true } },
   entryDate: true,
   method: true,
+  account: accountRefSelect,
   amount: true,
   reference: true,
   note: true,
@@ -65,6 +68,7 @@ function toResponse(row: Row) {
     investor: row.investor,
     entryDate: fromDbDate(row.entryDate),
     method: row.method,
+    account: accountRef(row.account),
     amount: moneyString(row.amount),
     reference: row.reference,
     note: row.note,
@@ -117,6 +121,13 @@ export class CapitalService {
     if (!allMethods(config).includes(dto.method)) {
       throw badRequest('CAPITAL_METHOD_UNKNOWN', 'Not one of this business’s methods', 'method');
     }
+    const accountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.method,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
     if (!dto.investorId) {
       throw badRequest('INVESTOR_REQUIRED', 'Choose who is putting the money in', 'investorId');
     }
@@ -157,6 +168,7 @@ export class CapitalService {
             investorId,
             entryDate: toDbDate(entryDate),
             method: dto.method,
+            accountId,
             amount,
             reference: dto.reference || null,
             note: dto.note || null,
@@ -171,6 +183,7 @@ export class CapitalService {
           direction: dto.kind === 'investment' ? 'in' : 'out',
           amount,
           method: dto.method,
+          accountId,
           referenceType: CAPITAL_REFERENCE_TYPE,
           referenceId: entry.id,
           entryDate,
@@ -188,6 +201,7 @@ export class CapitalService {
               investorId,
               amount: moneyString(amount),
               method: dto.method,
+              accountId,
               entryDate,
             },
             ip: actor.ip ?? null,
@@ -250,14 +264,20 @@ export class CapitalService {
       if (locked.length === 0) throw capitalNotFound();
       const row = await tx.capitalEntry.findUniqueOrThrow({
         where: { id },
-        select: { kind: true, amount: true, method: true, status: true },
+        select: { kind: true, amount: true, method: true, accountId: true, status: true },
       });
       if (row.status === 'void') {
         throw conflict('CAPITAL_ENTRY_ALREADY_VOID', 'This capital entry is already void');
       }
       // Voiding an investment takes that money out of the business again.
       if (row.kind === 'investment') {
-        await this.fund.assertCanSpend(tx, access.businessId, row.amount, row.method);
+        await this.fund.assertCanSpend(
+          tx,
+          access.businessId,
+          row.amount,
+          row.method,
+          row.accountId,
+        );
       }
       await tx.capitalEntry.update({
         where: { id },

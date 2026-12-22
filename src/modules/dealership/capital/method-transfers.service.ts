@@ -18,6 +18,8 @@ import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateMethodTransferDto, MethodTransferListQueryDto } from './dto/requests';
 import { FundService } from './fund.service';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 export const METHOD_TRANSFER_CODE_WIDTH = 4;
 
@@ -42,6 +44,8 @@ const select = {
   entryDate: true,
   fromMethod: true,
   toMethod: true,
+  fromAccount: accountRefSelect,
+  toAccount: accountRefSelect,
   amount: true,
   reference: true,
   note: true,
@@ -63,6 +67,8 @@ function toResponse(row: Row) {
     entryDate: fromDbDate(row.entryDate),
     fromMethod: row.fromMethod,
     toMethod: row.toMethod,
+    fromAccount: accountRef(row.fromAccount),
+    toAccount: accountRef(row.toAccount),
     amount: moneyString(row.amount),
     reference: row.reference,
     note: row.note,
@@ -119,7 +125,31 @@ export class MethodTransfersService {
     if (!methods.includes(dto.toMethod)) {
       throw badRequest('TO_METHOD_UNKNOWN', 'Not one of this business’s methods', 'toMethod');
     }
-    if (dto.fromMethod === dto.toMethod) {
+    // The source may name no account: that is how money recorded before the accounts existed
+    // is moved into them.
+    const fromAccountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.fromMethod,
+      accountId: dto.fromAccountId,
+      field: 'fromAccountId',
+      required: false,
+    });
+    const toAccountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.toMethod,
+      accountId: dto.toAccountId,
+      field: 'toAccountId',
+    });
+    if (fromAccountId && fromAccountId === toAccountId) {
+      throw badRequest(
+        'TO_ACCOUNT_INVALID',
+        'Choose a different account to move it to',
+        'toAccountId',
+      );
+    }
+    if (!fromAccountId && !toAccountId && dto.fromMethod === dto.toMethod) {
       throw badRequest('TO_METHOD_INVALID', 'Choose a different method to move it to', 'toMethod');
     }
     const amount = toDecimal(dto.amount);
@@ -148,6 +178,8 @@ export class MethodTransfersService {
             entryDate: toDbDate(entryDate),
             fromMethod: dto.fromMethod,
             toMethod: dto.toMethod,
+            fromAccountId,
+            toAccountId,
             amount,
             reference: dto.reference || null,
             note: dto.note || null,
@@ -163,6 +195,7 @@ export class MethodTransfersService {
           type: 'method_transfer_out',
           direction: 'out',
           method: dto.fromMethod,
+          accountId: fromAccountId,
           referenceId: transfer.id,
         });
         await this.ledger.append(tx, access.businessId, actor.userId, {
@@ -170,6 +203,7 @@ export class MethodTransfersService {
           type: 'method_transfer_in',
           direction: 'in',
           method: dto.toMethod,
+          accountId: toAccountId,
           referenceId: transfer.id,
         });
         await this.audit.record(
@@ -183,6 +217,8 @@ export class MethodTransfersService {
               code: transfer.code,
               fromMethod: dto.fromMethod,
               toMethod: dto.toMethod,
+              fromAccountId,
+              toAccountId,
               amount: moneyString(amount),
               entryDate,
             },
@@ -244,13 +280,19 @@ export class MethodTransfersService {
       if (locked.length === 0) throw notFound();
       const row = await tx.methodTransfer.findUniqueOrThrow({
         where: { id },
-        select: { amount: true, toMethod: true, status: true },
+        select: { amount: true, toMethod: true, toAccountId: true, status: true },
       });
       if (row.status === 'void') {
         throw conflict('METHOD_TRANSFER_ALREADY_VOID', 'This transfer is already void');
       }
       // Voiding hands the money back: the receiving pocket must still hold it.
-      await this.fund.assertCanSpend(tx, access.businessId, row.amount, row.toMethod);
+      await this.fund.assertCanSpend(
+        tx,
+        access.businessId,
+        row.amount,
+        row.toMethod,
+        row.toAccountId,
+      );
       await tx.methodTransfer.update({
         where: { id },
         data: {

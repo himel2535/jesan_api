@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 class PersonRef {
   @Expose() id!: string;
@@ -36,6 +37,7 @@ export class ExpenseResponse {
   @Expose() expenseDate!: string;
   @Expose() @Type(() => ExpenseCategoryRef) category!: ExpenseCategoryRef;
   @Expose() method!: string;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
   @Expose() amount!: string;
   @Expose() note!: string | null;
   @Expose() proofNote!: string | null;

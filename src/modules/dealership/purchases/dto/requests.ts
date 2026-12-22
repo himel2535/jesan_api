@@ -80,6 +80,11 @@ export class CreatePurchaseDto {
   @MaxLength(16)
   paymentMethod?: string;
 
+  /** The account `paidAmount` was paid from; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  paymentAccountId?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_PURCHASE_LINES)
@@ -178,6 +183,11 @@ export class UpdatePurchaseDto {
   @IsString()
   @MaxLength(16)
   paymentMethod?: string;
+
+  /** The bank or mobile account; required when the business has one for the method. */
+  @IsOptional()
+  @IsUUID()
+  paymentAccountId?: string;
 
   @IsOptional()
   @IsArray()

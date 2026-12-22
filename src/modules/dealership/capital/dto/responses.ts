@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 class PersonRef {
   @Expose() id!: string;
@@ -24,6 +25,7 @@ export class CapitalEntryResponse {
   @Expose() @Type(() => InvestorRef) investor!: InvestorRef;
   @Expose() entryDate!: string;
   @Expose() method!: string;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
   @Expose() amount!: string;
   @Expose() reference!: string | null;
   @Expose() note!: string | null;
@@ -53,6 +55,7 @@ export class FundTransferResponse {
   @Expose() kind!: string;
   @Expose() entryDate!: string;
   @Expose() method!: string;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
   @Expose() amount!: string;
   @Expose() note!: string | null;
   @Expose() status!: string;
@@ -246,7 +249,9 @@ export class MethodTransferResponse {
   @Expose() code!: string;
   @Expose() entryDate!: string;
   @Expose() fromMethod!: string;
+  @Expose() @Type(() => PaymentAccountRef) fromAccount!: PaymentAccountRef | null;
   @Expose() toMethod!: string;
+  @Expose() @Type(() => PaymentAccountRef) toAccount!: PaymentAccountRef | null;
   @Expose() amount!: string;
   @Expose() reference!: string | null;
   @Expose() note!: string | null;

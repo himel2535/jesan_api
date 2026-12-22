@@ -1,10 +1,13 @@
 import { Expose, Type } from 'class-transformer';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 export class EntryResponse {
   @Expose() id!: string;
   @Expose() amount!: string;
   @Expose() receivedDate!: string;
   @Expose() note!: string | null;
+  @Expose() method!: string | null;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
   @Expose() createdAt!: string;
 }
 

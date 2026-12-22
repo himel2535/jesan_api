@@ -32,6 +32,7 @@ interface Expected {
   date: string;
   amount: string;
   method: string | null;
+  accountId?: string | null;
 }
 
 export interface MissingEntry {
@@ -41,6 +42,7 @@ export interface MissingEntry {
   date: string;
   amount: string;
   method: string | null;
+  accountId?: string | null;
   /** Dated before the ledger went live (the gap the migration left), or after it. */
   beforeGoLive: boolean;
   /** Falls in a month the owner typed as an opening balance: possibly counted twice already. */
@@ -52,8 +54,8 @@ export interface StaleEntry {
   id: string;
   code: string | null;
   ledgerId: string;
-  ledger: { amount: string; method: string | null; date: string };
-  source: { amount: string; method: string | null; date: string };
+  ledger: { amount: string; method: string | null; accountId?: string | null; date: string };
+  source: { amount: string; method: string | null; accountId?: string | null; date: string };
 }
 
 export interface ReportOnlyEntry {
@@ -89,10 +91,15 @@ export interface LedgerBackfillReport {
 const ZERO = new Prisma.Decimal(0);
 
 function sameEntry(
-  a: { amount: string; method: string | null; date: string },
-  b: { amount: string; method: string | null; date: string },
+  a: { amount: string; method: string | null; accountId?: string | null; date: string },
+  b: { amount: string; method: string | null; accountId?: string | null; date: string },
 ): boolean {
-  return a.amount === b.amount && a.method === b.method && a.date === b.date;
+  return (
+    a.amount === b.amount &&
+    a.method === b.method &&
+    (a.accountId ?? null) === (b.accountId ?? null) &&
+    a.date === b.date
+  );
 }
 
 /**
@@ -140,6 +147,7 @@ export class LedgerBackfillService {
             direction: DIRECTION[entry.type],
             amount: new Prisma.Decimal(entry.amount),
             method: entry.method,
+            accountId: entry.accountId,
             referenceType: entry.type,
             referenceId: entry.id,
             entryDate: entry.date,
@@ -157,6 +165,7 @@ export class LedgerBackfillService {
               direction: DIRECTION[entry.type],
               amount: new Prisma.Decimal(entry.source.amount),
               method: entry.source.method,
+              accountId: entry.source.accountId,
               entryDate: entry.source.date,
             },
           );
@@ -226,11 +235,25 @@ export class LedgerBackfillService {
       await Promise.all([
         tx.collection.findMany({
           where: { status: 'active' },
-          select: { id: true, code: true, collectionDate: true, amount: true, method: true },
+          select: {
+            id: true,
+            code: true,
+            collectionDate: true,
+            amount: true,
+            method: true,
+            accountId: true,
+          },
         }),
         tx.expense.findMany({
           where: { status: 'active' },
-          select: { id: true, code: true, expenseDate: true, amount: true, method: true },
+          select: {
+            id: true,
+            code: true,
+            expenseDate: true,
+            amount: true,
+            method: true,
+            accountId: true,
+          },
         }),
         tx.purchase.findMany({
           where: { status: 'active' },
@@ -240,10 +263,11 @@ export class LedgerBackfillService {
             purchaseDate: true,
             totalAmount: true,
             paymentMethod: true,
+            paymentAccountId: true,
           },
         }),
         tx.commissionReceipt.findMany({
-          select: { id: true, receivedDate: true, amount: true },
+          select: { id: true, receivedDate: true, amount: true, method: true, accountId: true },
         }),
         tx.businessLedgerEntry.findMany({
           where: { status: 'active', referenceType: { in: SOURCE_TYPES } },
@@ -254,6 +278,7 @@ export class LedgerBackfillService {
             referenceId: true,
             amount: true,
             method: true,
+            accountId: true,
             entryDate: true,
           },
           orderBy: { id: 'asc' },
@@ -274,6 +299,7 @@ export class LedgerBackfillService {
         date: fromDbDate(row.collectionDate),
         amount: moneyString(row.amount),
         method: row.method,
+        accountId: row.accountId,
       })),
       ...expenses.map((row) => ({
         type: 'expense' as const,
@@ -282,6 +308,7 @@ export class LedgerBackfillService {
         date: fromDbDate(row.expenseDate),
         amount: moneyString(row.amount),
         method: row.method,
+        accountId: row.accountId,
       })),
       ...purchases.map((row) => ({
         type: 'purchase' as const,
@@ -290,6 +317,7 @@ export class LedgerBackfillService {
         date: fromDbDate(row.purchaseDate),
         amount: moneyString(row.totalAmount),
         method: row.paymentMethod,
+        accountId: row.paymentAccountId,
       })),
       ...receipts.map((row) => ({
         type: 'commission_receipt' as const,
@@ -297,7 +325,8 @@ export class LedgerBackfillService {
         code: null,
         date: fromDbDate(row.receivedDate),
         amount: moneyString(row.amount),
-        method: null,
+        method: row.method,
+        accountId: row.accountId,
       })),
     ];
 
@@ -328,6 +357,7 @@ export class LedgerBackfillService {
             date: doc.date,
             amount: doc.amount,
             method: doc.method,
+            accountId: doc.accountId,
             beforeGoLive: doc.date < LEDGER_GO_LIVE,
             inOpeningMonth: typedMonths.has(periodOf(doc.date)),
           });
@@ -349,9 +379,15 @@ export class LedgerBackfillService {
       const ledger = {
         amount: moneyString(first.amount),
         method: first.method,
+        accountId: first.accountId,
         date: fromDbDate(first.entryDate),
       };
-      const source = { amount: doc.amount, method: doc.method, date: doc.date };
+      const source = {
+        amount: doc.amount,
+        method: doc.method,
+        accountId: doc.accountId,
+        date: doc.date,
+      };
       if (!sameEntry(ledger, source)) {
         stale.push({
           type: doc.type,

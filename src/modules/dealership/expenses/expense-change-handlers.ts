@@ -16,6 +16,8 @@ import { badRequest, conflict } from '../../../core/errors';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { DealershipConfig, parseDealershipConfig } from '../dealership.config';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
+import { accountImpact, proposedAccountId } from '../accounts/payment-account-changes';
+import { correctedAccount } from '../accounts/payment-account-rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -73,12 +75,14 @@ interface ExpenseState {
   amount: Prisma.Decimal;
   timezone: string;
   methods: string[];
+  config: DealershipConfig;
 }
 
 const EXPENSE_FIELDS: Record<string, FieldRule> = {
   expenseDate: { label: 'Expense date', directPermission: 'expense.edit' },
   categoryId: { label: 'Expense kind', directPermission: 'expense.edit' },
   method: { label: 'Method', directPermission: 'expense.edit' },
+  accountId: { label: 'Account', directPermission: 'expense.edit' },
   amount: { label: 'Amount', directPermission: 'expense.edit', visibleWith: 'expense.view' },
   note: { label: 'Description', directPermission: 'expense.edit' },
   proofNote: { label: 'Proof note', directPermission: 'expense.edit' },
@@ -117,6 +121,7 @@ export class ExpenseChangeHandler implements ChangeHandler {
           expenseDate: true,
           categoryId: true,
           method: true,
+          accountId: true,
           amount: true,
           note: true,
           proofNote: true,
@@ -134,6 +139,7 @@ export class ExpenseChangeHandler implements ChangeHandler {
         expenseDate: fromDbDate(row.expenseDate),
         categoryId: row.categoryId,
         method: row.method,
+        accountId: row.accountId,
         amount: moneyString(row.amount),
         note: row.note,
         proofNote: row.proofNote,
@@ -144,6 +150,7 @@ export class ExpenseChangeHandler implements ChangeHandler {
       amount: row.amount,
       timezone: config.timezone,
       methods: config.expenseMethods,
+      config,
     });
     return record;
   }
@@ -172,6 +179,8 @@ export class ExpenseChangeHandler implements ChangeHandler {
           throw badRequest('EXPENSE_METHOD_UNKNOWN', 'Not one of this business’s methods', field);
         }
         values[key] = value;
+      } else if (key === 'accountId') {
+        values[key] = proposedAccountId(value, field);
       } else if (key === 'amount') {
         if (
           typeof value !== 'string' ||
@@ -241,7 +250,7 @@ export class ExpenseChangeHandler implements ChangeHandler {
       });
     }
     for (const [key, rule] of Object.entries(EXPENSE_FIELDS)) {
-      if (key === 'categoryId' || !(key in change.values)) continue;
+      if (key === 'categoryId' || key === 'accountId' || !(key in change.values)) continue;
       const after = change.values[key] ?? null;
       const before = current.values[key] ?? null;
       if (after === before) continue;
@@ -253,6 +262,15 @@ export class ExpenseChangeHandler implements ChangeHandler {
         ...(rule.visibleWith ? { visibleWith: rule.visibleWith } : {}),
       });
     }
+    lines.push(
+      ...(await accountImpact(
+        tx,
+        ctx,
+        'expense.accountId',
+        current.values['accountId'] as string | null,
+        await this.nextAccount(tx, ctx, current, change.values),
+      )),
+    );
     return lines;
   }
 
@@ -267,9 +285,11 @@ export class ExpenseChangeHandler implements ChangeHandler {
       await this.requireCategory(tx, ctx, values['categoryId'], 'categoryId');
     }
     const state = this.stateOf(current);
+    const accountId = await this.nextAccount(tx, ctx, current, values);
     await tx.expense.update({
       where: { id },
       data: {
+        accountId,
         ...('expenseDate' in values
           ? { expenseDate: toDbDate(String(values['expenseDate'])) }
           : {}),
@@ -285,7 +305,12 @@ export class ExpenseChangeHandler implements ChangeHandler {
     // The general ledger mirrors the expense, so a correction restates its entry (the same
     // fix as for purchases, b6f33e8): amount, day and method, so the money leaves the old
     // cash or bank bucket and counts in the new one.
-    if ('amount' in values || 'expenseDate' in values || 'method' in values) {
+    if (
+      'amount' in values ||
+      'expenseDate' in values ||
+      'method' in values ||
+      'accountId' in values
+    ) {
       await this.ledger.restateByReference(
         tx,
         ctx.businessId,
@@ -296,6 +321,7 @@ export class ExpenseChangeHandler implements ChangeHandler {
           direction: 'out',
           amount: typeof values['amount'] === 'string' ? toDecimal(values['amount']) : state.amount,
           method: String(values['method'] ?? current.values['method']),
+          accountId,
           entryDate: String(values['expenseDate'] ?? current.values['expenseDate']),
         },
       );
@@ -322,6 +348,25 @@ export class ExpenseChangeHandler implements ChangeHandler {
       },
     });
     await this.ledger.voidByReference(tx, ctx.businessId, 'expense', id);
+  }
+
+  private nextAccount(
+    tx: Prisma.TransactionClient,
+    ctx: ChangeContext,
+    current: LoadedRecord,
+    values: ChangeValues,
+  ): Promise<string | null> {
+    return correctedAccount(tx, {
+      businessId: ctx.businessId,
+      config: this.stateOf(current).config,
+      before: {
+        method: current.values['method'] as string,
+        accountId: current.values['accountId'] as string | null,
+      },
+      method: values['method'] as string | undefined,
+      accountId: values['accountId'] as string | null | undefined,
+      field: `${ctx.fieldPrefix}accountId`,
+    });
   }
 
   private async requireCategory(

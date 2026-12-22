@@ -25,6 +25,8 @@ import {
 } from './dto/requests';
 import { CODE_WIDTH, orderNotFound } from './orders.service';
 import { isUniqueViolation } from './sales.common';
+import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
+import { resolveAccount } from '../accounts/payment-account-rules';
 
 const personRef = { select: { id: true, name: true } } as const;
 
@@ -33,6 +35,7 @@ const select = {
   code: true,
   collectionDate: true,
   method: true,
+  account: accountRefSelect,
   amount: true,
   freightAmount: true,
   reference: true,
@@ -60,6 +63,7 @@ function toResponse(row: Row) {
     order: row.order,
     collectionDate: fromDbDate(row.collectionDate),
     method: row.method,
+    account: accountRef(row.account),
     amount: moneyString(row.amount),
     freightAmount: moneyString(row.freightAmount),
     delivery: row.delivery,
@@ -116,6 +120,13 @@ export class CollectionsService {
     if (!config.collectionMethods.includes(dto.method)) {
       throw badRequest('COLLECTION_METHOD_UNKNOWN', 'Not one of this business’s methods', 'method');
     }
+    const accountId = await resolveAccount(db, {
+      businessId: access.businessId,
+      config,
+      method: dto.method,
+      accountId: dto.accountId,
+      field: 'accountId',
+    });
     const amount = toDecimal(dto.amount);
     if (!amount.greaterThan(0)) {
       throw badRequest('AMOUNT_TOO_SMALL', 'The amount must be above zero', 'amount');
@@ -155,6 +166,7 @@ export class CollectionsService {
             orderId: order?.id ?? null,
             collectionDate: toDbDate(collectionDate),
             method: dto.method,
+            accountId,
             amount,
             reference: dto.reference || null,
             note: dto.note || null,
@@ -178,6 +190,7 @@ export class CollectionsService {
           direction: 'in',
           amount,
           method: dto.method,
+          accountId,
           referenceType: 'collection',
           referenceId: collection.id,
           entryDate: collectionDate,
@@ -195,6 +208,7 @@ export class CollectionsService {
               orderId: order?.id ?? null,
               collectionDate,
               method: dto.method,
+              accountId,
               amount: moneyString(amount),
             },
             ip: actor.ip ?? null,
@@ -267,7 +281,14 @@ export class CollectionsService {
 
   async updateDirect(access: BusinessAccess, id: string, dto: UpdateCollectionDto, actor: Actor) {
     const values: ChangeValues = {};
-    for (const key of ['collectionDate', 'method', 'amount', 'reference', 'note'] as const) {
+    for (const key of [
+      'collectionDate',
+      'method',
+      'accountId',
+      'amount',
+      'reference',
+      'note',
+    ] as const) {
       if (dto[key] !== undefined) values[key] = dto[key];
     }
     await this.changes.applyDirect(
