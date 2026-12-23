@@ -158,6 +158,8 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | DELETE | `/b/:businessSlug/users/:userId/access` | হ্যাঁ | `users.manage` (owner-only) | 204 |
 | PATCH | `/b/:businessSlug/users/:userId/status` | হ্যাঁ | `users.manage` (owner-only) | 204 |
 | POST | `/b/:businessSlug/users/:userId/reset-password` | হ্যাঁ | `users.manage` (owner-only) | 204 |
+| GET | `/b/:businessSlug/settings/letterhead` | হ্যাঁ | ব্যবসার যেকোনো সদস্য | 200 |
+| PUT | `/b/:businessSlug/settings/letterhead` | হ্যাঁ | `settings.manage` (owner-only) | 200 |
 | GET | `/b/:businessSlug/product-units` | হ্যাঁ | `product.view` | 200 |
 | GET | `/b/:businessSlug/product-categories?active=` | হ্যাঁ | `product.view` | 200 |
 | POST | `/b/:businessSlug/product-categories` | হ্যাঁ | `product.manage` | 201 |
@@ -730,6 +732,46 @@ Request: `{ "isActive": false }` → Response: **204**। নিষ্ক্র�
 ### `POST users/:userId/reset-password`: নতুন পাসওয়ার্ড বসানো
 
 Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউজারের সব সেশন শেষ হয়, আর লক থাকলে খুলে যায়। নতুন পাসওয়ার্ড ইউজারকে নিরাপদ পথে জানান।
+
+### `GET settings/letterhead` ও `PUT settings/letterhead`: ছাপার লেটারহেড
+
+প্রতিটা ব্যবসা নিজের ইনভয়েস, ভাউচার ও রিপোর্টের মাথায় যা ছাপে — তার কাগজের প্যাডে যেমন লেখা আছে, হুবহু তেমন। **প্রতি ব্যবসায় আলাদা**: জেসান এন্টারপ্রাইজের ইনভয়েসে জেসানের মাথা, পিআর ট্রেডের ইনভয়েসে পিআর ট্রেডের।
+
+- **`GET settings/letterhead`** — ব্যবসার **যেকোনো সদস্য** পড়তে পারেন (বিক্রয়কর্মী ডেলিভারি স্লিপ ছাপেন, স্লিপে মাথা থাকে)। কিছু বসানো না থাকলে সব ঘর `null`, `phones` খালি; frontend তখন শুধু ব্যবসার নিজের নাম ছাপে।
+- **`PUT settings/letterhead`** (`settings.manage`, owner-only) — **পুরো মাথা বদলে বসায়**: body-তে যে ঘর নেই সেটা মুছে যায়, তাই যা ফর্মে দেখা গেছে ঠিক তাই ছাপে। `null` বা `""` পাঠালে ঘর খালি হয়; আগে-পরের ফাঁকা জায়গা কেটে নেওয়া হয়; খালি ফোন বাদ যায়। বদল `audit_logs`-এ (`letterhead.updated`, ঘরভিত্তিক আগের/পরের মান)।
+
+মান ব্যবসার `config` JSONB-র `letterhead`-এ থাকে, তাই নতুন লাইন যোগ করতে migration লাগে না।
+
+| ঘর | ধরন | সর্বোচ্চ | পাডে যা |
+|---|---|---|---|
+| `tradeNameEn` / `tradeNameBn` | string \| null | ১৬০ | ব্যবসার ছাপার নাম (`M/S …`) |
+| `proprietorEn` / `proprietorBn` | string \| null | ১৬০ | `Proprietor: …` |
+| `taglineEn` / `taglineBn` | string \| null | ১৬০ | কী কারবার (`All Kind of Rod WholeSaler`) |
+| `distributorEn` / `distributorBn` | string \| null | ১৬০ | `Exclusive Distributor: …` |
+| `addressEn` / `addressBn` | string \| null | ২০০ | ঠিকানা এক লাইনে |
+| `phones` | string[] | সর্বোচ্চ ৫টা, প্রতিটা ৩২ অক্ষর | মোবাইল নম্বর, যে ক্রমে ছাপবে |
+
+**`GET` উদাহরণ (বসানো আছে):**
+
+```json
+{
+  "tradeNameEn": "M/S Example Enterprise",
+  "tradeNameBn": "এম/এস এক্সাম্পল এন্টারপ্রাইজ",
+  "proprietorEn": "A. Proprietor",
+  "proprietorBn": "এ. স্বত্বাধিকারী",
+  "taglineEn": "All Kind of Rod WholeSaler",
+  "taglineBn": "সব ধরনের রডের পাইকারি বিক্রেতা",
+  "distributorEn": "Exclusive Distributor: Example Cement Co. LTD.",
+  "distributorBn": "এক্সক্লুসিভ ডিস্ট্রিবিউটর: এক্সাম্পল সিমেন্ট কোং লিঃ",
+  "addressEn": "1/1, Example Ferry Ghat, Example Town",
+  "addressBn": "১/১, এক্সাম্পল ফেরিঘাট, এক্সাম্পল টাউন",
+  "phones": ["01700000000", "01800000000", "01900000000"]
+}
+```
+
+`PUT`-এর body একই রূপ; সাড়া 200-এ সদ্য সংরক্ষিত মাথা।
+
+**ত্রুটি:** লাইন সীমার বেশি লম্বা, `phones` পাঁচটার বেশি, বা ঘরের ধরন ভুল হলে 400 (`VALIDATION_FAILED`, `errors[]`-এ ঘরভিত্তিক বার্তা)। `settings.manage` না থাকলে `PUT`-এ 403 `ACCESS_DENIED`; ব্যবসার সদস্য না হলে দুটোতেই 403।
 
 ### ইউজার-সংক্রান্ত সাধারণ ত্রুটি
 

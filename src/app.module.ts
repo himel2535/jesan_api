@@ -11,6 +11,7 @@ import { GlobalRateLimitGuard } from './core/common/global-rate-limit.guard';
 import { validateEnv } from './core/config/env.validation';
 import { DatabaseModule } from './core/database/database.module';
 import { HealthModule } from './core/health/health.module';
+import { LetterheadModule } from './core/letterhead/letterhead.module';
 import { NumberingModule } from './core/numbering/numbering.module';
 import { BusinessAccessGuard } from './core/permissions/business-access.guard';
 import { PermissionGuard } from './core/permissions/permission.guard';
@@ -30,6 +31,7 @@ import { DealershipModule } from './modules/dealership/dealership.module';
     AdminModule,
     ApprovalsModule,
     HealthModule,
+    LetterheadModule,
     DealershipModule,
   ],
   providers: [

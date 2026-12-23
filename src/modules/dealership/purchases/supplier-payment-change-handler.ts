@@ -238,7 +238,9 @@ export class SupplierPaymentChangeHandler implements ChangeHandler {
     await tx.supplierPayment.update({
       where: { id },
       data: {
-        ...('paymentDate' in values ? { paymentDate: toDbDate(String(values['paymentDate'])) } : {}),
+        ...('paymentDate' in values
+          ? { paymentDate: toDbDate(String(values['paymentDate'])) }
+          : {}),
         ...('method' in values ? { method: String(values['method']) } : {}),
         ...('reference' in values ? { reference: values['reference'] as string | null } : {}),
         ...('note' in values ? { note: values['note'] as string | null } : {}),
