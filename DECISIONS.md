@@ -1011,3 +1011,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - principalSupplier **Akij Cement Company Ltd. অপরিবর্তিত** (যে কোম্পানির মাল এই ব্যবসা ডিলার করে); তাই কার্ডের দ্বিতীয় লাইনে ও topbar-এর switcher-এ সেটাই থাকে, অন্য দুই ব্যবসার মতোই।
 - slug `akij-cement` অপরিবর্তিত: মালিক শুধু নাম বদলাতে বলেছেন, URL বদলালে পুরনো bookmark ভাঙত।
 - বিদ্যমান সারি বদলায় data-only migration `20261224110000_rename_jesan_enterprise` (`db:deploy`-তে নিজে চলে)। schema বদল নেই।
+
+## ২০২৬-১২-২৩: project-level agent skill `performance-optimization` (মালিকের নির্দেশ)
+
+- `.claude/skills/performance-optimization`, `addyosmani/agent-skills` থেকে হুবহু; উৎস, commit ও লাইসেন্স `.claude/skills/README.md`-তে।
+- `addyosmani/web-quality-skills`-এর `performance` নয়: সেটা শুধু ব্রাউজারের গতি নিয়ে। এটাতে backend-এর N+1, `EXPLAIN ANALYZE`, index, connection pool ও cache আছে।
+- skill আর CLAUDE.md-র নিয়মে অমিল হলে CLAUDE.md মানা হবে (যেমন skill-এর N+1 সমাধান `include`, কিন্তু ব্যবসা-ডেটায় অন্য টেবিলের `include` নিষেধ)।
