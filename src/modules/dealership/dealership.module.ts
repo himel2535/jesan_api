@@ -43,6 +43,7 @@ import { ExpensesService } from './expenses/expenses.service';
 import { ReportsController } from './reports/reports.controller';
 import { CombinedReportService } from './reports/combined-report.service';
 import { InvestmentReportService } from './reports/investment-report.service';
+import { PartyReportService } from './reports/party-report.service';
 import { CommissionReportService } from './reports/commission-report.service';
 import { FiscalYearReportService } from './reports/fiscal-year.service';
 import { PurchasesReportService } from './reports/purchases-report.service';
@@ -188,6 +189,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     CommissionReportService,
     CombinedReportService,
     InvestmentReportService,
+    PartyReportService,
     CommissionService,
     BusinessLedgerService,
     AccountsService,

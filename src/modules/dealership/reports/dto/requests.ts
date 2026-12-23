@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
+import { PrintFlag } from '../report-window';
 
 const DATE_MESSAGE = 'must be a date like "2026-11-19"';
 
@@ -114,4 +115,42 @@ export class InvestmentReportQueryDto {
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
   to?: string;
+}
+
+/** One customer's or supplier's full account. Each section pages on its own; `all` prints. */
+export class PartyReportQueryDto {
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
+  from?: string;
+
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
+  to?: string;
+
+  @PrintFlag()
+  all?: 'true' | 'false';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  orderPage: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  deliveryPage: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  purchasePage: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  moneyPage: number = 1;
 }
