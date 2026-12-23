@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Matches, Min } from 'class-validator';
+import { PrintFlag } from '../../reports/report-window';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MESSAGE = 'must be a date like "2026-11-18"';
@@ -50,4 +51,8 @@ export class BalanceSheetTransactionsQueryDto {
   @IsInt()
   @Min(1)
   page: number = 1;
+
+  /** Every row of the list on one page, for printing. */
+  @PrintFlag()
+  all?: 'true' | 'false';
 }
