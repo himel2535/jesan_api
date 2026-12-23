@@ -75,6 +75,15 @@ export class EnvironmentVariables {
   LOGIN_RATE_LIMIT: number = 10;
 
   /**
+   * Requests allowed per IP address per minute, across every route (a first line
+   * of defense against a flood of requests, ahead of the per-endpoint limits).
+   */
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  API_RATE_LIMIT: number = 300;
+
+  /**
    * Development switch for POST /admin/reset-database. Anything but `true`
    * keeps the endpoint closed (403). Never enabled in production.
    */
@@ -91,6 +100,7 @@ const OPTIONAL_KEYS = new Set<string>([
   'COOKIE_DOMAIN',
   'TRUST_PROXY',
   'LOGIN_RATE_LIMIT',
+  'API_RATE_LIMIT',
   'ALLOW_DB_RESET',
 ]);
 const ENV_KEYS = [
@@ -103,6 +113,7 @@ const ENV_KEYS = [
   'COOKIE_DOMAIN',
   'TRUST_PROXY',
   'LOGIN_RATE_LIMIT',
+  'API_RATE_LIMIT',
   'ALLOW_DB_RESET',
 ] as const;
 

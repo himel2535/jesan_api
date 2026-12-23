@@ -7,6 +7,7 @@ import { ApprovalsModule } from './core/approvals/approvals.module';
 import { AuditModule } from './core/audit/audit.module';
 import { AuthModule } from './core/auth/auth.module';
 import { JwtAuthGuard } from './core/auth/jwt-auth.guard';
+import { GlobalRateLimitGuard } from './core/common/global-rate-limit.guard';
 import { validateEnv } from './core/config/env.validation';
 import { DatabaseModule } from './core/database/database.module';
 import { HealthModule } from './core/health/health.module';
@@ -32,7 +33,9 @@ import { DealershipModule } from './modules/dealership/dealership.module';
     DealershipModule,
   ],
   providers: [
-    // Order matters: sign in first, then business access, then the permission.
+    // Order matters: shed a flood of requests first, then sign in, then
+    // business access, then the permission.
+    { provide: APP_GUARD, useClass: GlobalRateLimitGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: BusinessAccessGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
