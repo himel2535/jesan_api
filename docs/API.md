@@ -3308,3 +3308,22 @@ Retry-After: 60
 
 `reports/combined`-এ নতুন `totals.money` (খাতা থেকে, সময়কালের যোগফল): `capitalIn`, `capitalOut`, `transferIn`, `transferOut`, `loanTaken`, `loanRepaid`, `methodMoved` (সব `capital.view`), `supplierPaid` (`supplier.payment.view`), `accounts[{ account, balance }]` (`cashbook.view`; `to` পর্যন্ত প্রতি ব্যাংক/মোবাইল অ্যাকাউন্টের ব্যালেন্স)। অনুমতি না থাকলে ঘরটি থাকে না। ছোট সময়কালে (`detail=transaction`) `transactions.money[{ id, date, type, direction, method, account, amount, note }]`, একই অনুমতিতে।
 
+
+## একজন গ্রাহক বা সরবরাহকারীর পুরো হিসাব (নতুন ২০২৬-১২-২৩)
+
+`GET reports/customers/:id` (অনুমতি `customer.due.view`) ও `GET reports/suppliers/:id` (অনুমতি `supplier.due.view`)। শুধু পড়া। বাতিল রেকর্ড ধরা হয় না। অন্য ব্যবসার বা না-থাকা id: 404 `CUSTOMER_NOT_FOUND` / `SUPPLIER_NOT_FOUND`।
+
+Query: `from`, `to` (`YYYY-MM-DD`; না দিলে সব সময়), প্রতি অংশের পাতা (`orderPage`, `deliveryPage`, `purchasePage`, `moneyPage`; ১০ সারি), `all=true` (প্রিন্ট: সব সারি, সর্বোচ্চ ২০০০, বেশি হলে 400 `REPORT_TOO_LARGE`)।
+
+গ্রাহকের উত্তর:
+
+- `totals`: `orders`, `orderedQuantity`, `orderedAmount` · `deliveries`, `deliveredQuantity`, `deliveredAmount` · `collections`, `collectedAmount`, `methods[{method,count,amount}]`।
+- `products[{product{id,code,nameEn,nameBn,unitKey}, orderedQuantity, orderedAmount, deliveredQuantity, deliveredAmount}]`।
+- `pendingOrders[]`: ডেলিভারি বাকি সব অর্ডার (সময়কাল ধরা হয় না)।
+- `orders{items,page,pageSize,total}`: `code`, `date`, `deliveryStatus`, মোট, `items[{product, quantity, deliveredQuantity, remainingQuantity, unitPrice, lineTotal}]`।
+- `deliveries{...}`: `code`, `date`, `orderCode`, মোট, `items[{product, quantity, unitPrice, lineTotal}]`।
+- `collections{...}`: `code`, `date`, `method`, `account`, `amount`, `freightAmount`, `reference`, `note`।
+
+অনুমতি না থাকলে অংশটা ও তার মোট আসেই না: অর্ডার `sale.view.all`, ডেলিভারি `delivery.view`, আদায় `collection.view`।
+
+সরবরাহকারীর উত্তর: `totals` (`purchases`, `purchasedQuantity`, `purchasedAmount`, `paidAtPurchase`, `payments`, `paymentAmount`, `methods`), `products[{product, purchasedQuantity, purchasedAmount}]`, `purchases{...}` (`code`, `date`, `supplierReference`, `totalQuantity`, `totalAmount`, `paidAmount`, `paymentMethod`, `items[{product,quantity,unitPrice,lineTotal}]`), `payments{...}`। কেনা `purchase.view`, পরিশোধ `supplier.payment.view`; `product.cost.view` না থাকলে দর ও কেনার টাকার ঘর আসে না।

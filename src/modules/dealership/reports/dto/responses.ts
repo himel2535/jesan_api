@@ -665,3 +665,162 @@ export class InvestmentReportResponse {
   @Expose() @Type(() => InvestmentBusiness) businesses!: InvestmentBusiness[];
   @Expose() @Type(() => InvestmentLoans) loans!: InvestmentLoans;
 }
+
+// --- One party's full account ------------------------------------------------
+
+class PartyProduct {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+  @Expose() unitKey!: string;
+}
+
+class PartyLine {
+  @Expose() quantity!: string;
+  @Expose() deliveredQuantity!: string;
+  @Expose() remainingQuantity!: string;
+  @Expose() unitPrice!: string;
+  @Expose() lineTotal!: string;
+  @Expose() @Type(() => PartyProduct) product!: PartyProduct;
+}
+
+class PartyMethod {
+  @Expose() method!: string;
+  @Expose() amount!: string;
+  @Expose() count!: number;
+}
+
+class PartyTotals {
+  @Expose() orders!: number;
+  @Expose() deliveries!: number;
+  @Expose() collections!: number;
+  @Expose() purchases!: number;
+  @Expose() payments!: number;
+  @Expose() orderedQuantity!: string;
+  @Expose() orderedAmount!: string;
+  @Expose() deliveredQuantity!: string;
+  @Expose() deliveredAmount!: string;
+  @Expose() collectedAmount!: string;
+  @Expose() purchasedQuantity!: string;
+  @Expose() purchasedAmount!: string;
+  @Expose() paidAtPurchase!: string;
+  @Expose() paymentAmount!: string;
+  @Expose() @Type(() => PartyMethod) methods!: PartyMethod[];
+}
+
+class PartyProductTotals {
+  @Expose() orderedQuantity!: string;
+  @Expose() orderedAmount!: string;
+  @Expose() deliveredQuantity!: string;
+  @Expose() deliveredAmount!: string;
+  @Expose() purchasedQuantity!: string;
+  @Expose() purchasedAmount!: string;
+  @Expose() @Type(() => PartyProduct) product!: PartyProduct;
+}
+
+class PartyOrder {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() deliveryStatus!: string;
+  @Expose() totalQuantity!: string;
+  @Expose() deliveredQuantity!: string;
+  @Expose() totalAmount!: string;
+  @Expose() @Type(() => PartyLine) items!: PartyLine[];
+}
+
+class PartyDelivery {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() orderCode!: string;
+  @Expose() totalQuantity!: string;
+  @Expose() totalAmount!: string;
+  @Expose() @Type(() => PartyLine) items!: PartyLine[];
+}
+
+class PartyCollection {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() method!: string;
+  @Expose() amount!: string;
+  @Expose() freightAmount!: string;
+  @Expose() reference!: string | null;
+  @Expose() note!: string | null;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef;
+}
+
+class PartyPurchase {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() totalQuantity!: string;
+  @Expose() totalAmount!: string;
+  @Expose() paidAmount!: string;
+  @Expose() paymentMethod!: string;
+  @Expose() supplierReference!: string | null;
+  @Expose() @Type(() => PartyLine) items!: PartyLine[];
+}
+
+class PartyPayment {
+  @Expose() id!: string;
+  @Expose() code!: string;
+  @Expose() date!: string;
+  @Expose() method!: string;
+  @Expose() amount!: string;
+  @Expose() reference!: string | null;
+  @Expose() note!: string | null;
+}
+
+class PartyOrders {
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+  @Expose() @Type(() => PartyOrder) items!: PartyOrder[];
+}
+
+class PartyDeliveries {
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+  @Expose() @Type(() => PartyDelivery) items!: PartyDelivery[];
+}
+
+class PartyCollections {
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+  @Expose() @Type(() => PartyCollection) items!: PartyCollection[];
+}
+
+class PartyPurchases {
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+  @Expose() @Type(() => PartyPurchase) items!: PartyPurchase[];
+}
+
+class PartyPayments {
+  @Expose() page!: number;
+  @Expose() pageSize!: number;
+  @Expose() total!: number;
+  @Expose() @Type(() => PartyPayment) items!: PartyPayment[];
+}
+
+export class CustomerReportResponse {
+  @Expose() @Type(() => PartyTotals) totals!: PartyTotals;
+  @Expose() @Type(() => PartyProductTotals) products!: PartyProductTotals[];
+  @Expose() @Type(() => PartyOrder) pendingOrders!: PartyOrder[];
+  @Expose() @Type(() => PartyOrders) orders!: PartyOrders;
+  @Expose() @Type(() => PartyDeliveries) deliveries!: PartyDeliveries;
+  @Expose() @Type(() => PartyCollections) collections!: PartyCollections;
+}
+
+export class SupplierReportResponse {
+  @Expose() @Type(() => PartyTotals) totals!: PartyTotals;
+  @Expose() @Type(() => PartyProductTotals) products!: PartyProductTotals[];
+  @Expose() @Type(() => PartyPurchases) purchases!: PartyPurchases;
+  @Expose() @Type(() => PartyPayments) payments!: PartyPayments;
+}

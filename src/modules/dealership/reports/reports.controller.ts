@@ -1,4 +1,5 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ParseIdPipe } from '../../../core/errors';
 import type { BusinessAccess } from '../../../core/common/request-context';
 import { CurrentAccess } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
@@ -7,6 +8,7 @@ import {
   CollectionsReportQueryDto,
   CombinedReportQueryDto,
   InvestmentReportQueryDto,
+  PartyReportQueryDto,
   CommissionReportQueryDto,
   DailySummaryQueryDto,
   DuesReportQueryDto,
@@ -24,17 +26,20 @@ import {
   DailySummaryResponse,
   DuesReportResponse,
   ExpensesReportResponse,
+  CustomerReportResponse,
   FiscalYearReportResponse,
   InvestmentReportResponse,
   PurchasesReportResponse,
   SalesReportResponse,
   StockMovementsReportResponse,
   StockReportResponse,
+  SupplierReportResponse,
 } from './dto/responses';
 import { CombinedReportService } from './combined-report.service';
 import { InvestmentReportService } from './investment-report.service';
 import { CommissionReportService } from './commission-report.service';
 import { FiscalYearReportService } from './fiscal-year.service';
+import { PartyReportService } from './party-report.service';
 import { PurchasesReportService } from './purchases-report.service';
 import { ReportComparisonService } from './report-comparison';
 import { ReportsService } from './reports.service';
@@ -71,6 +76,7 @@ export class ReportsController {
     private readonly combinedReport: CombinedReportService,
     private readonly comparison: ReportComparisonService,
     private readonly investmentReport: InvestmentReportService,
+    private readonly partyReport: PartyReportService,
   ) {}
 
   @Get('sales')
@@ -169,6 +175,28 @@ export class ReportsController {
   }
 
   /** Sales, purchases, collections, expenses and commission of one window side by side. */
+  @Get('customers/:id')
+  @RequirePermission('customer.due.view')
+  @SerializeWith(CustomerReportResponse)
+  customerReport(
+    @CurrentAccess() access: BusinessAccess,
+    @Param('id', ParseIdPipe) id: string,
+    @Query() query: PartyReportQueryDto,
+  ) {
+    return this.partyReport.customer(access, id, query);
+  }
+
+  @Get('suppliers/:id')
+  @RequirePermission('supplier.due.view')
+  @SerializeWith(SupplierReportResponse)
+  supplierReport(
+    @CurrentAccess() access: BusinessAccess,
+    @Param('id', ParseIdPipe) id: string,
+    @Query() query: PartyReportQueryDto,
+  ) {
+    return this.partyReport.supplier(access, id, query);
+  }
+
   @Get('combined')
   @RequirePermission('report.view')
   @SerializeWith(CombinedReportResponse)
