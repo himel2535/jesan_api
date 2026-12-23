@@ -8,9 +8,9 @@ import { badRequest } from '../../../core/errors';
 import { resolveDateRange } from '../business-dates';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DealershipConfig } from '../dealership.config';
-import { PAGE_SIZE } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
+import { pageInfo, rowWindow } from '../reports/report-window';
 import { BalanceSheetQueryDto, BalanceSheetTransactionsQueryDto } from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
@@ -121,8 +121,7 @@ export class BalanceSheetService {
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const range = { gte: toDbDate(from), lte: toDbDate(to) };
-    const skip = (query.page - 1) * PAGE_SIZE;
-    const page = { from, to, page: query.page, pageSize: PAGE_SIZE };
+    const window = rowWindow(query);
 
     if (query.list === 'sales') {
       const where = { status: 'active', deliveryDate: range };
@@ -130,17 +129,19 @@ export class BalanceSheetService {
         db.delivery.findMany({
           where,
           orderBy: [{ deliveryDate: 'desc' }, { id: 'desc' }],
-          skip,
-          take: PAGE_SIZE,
+          ...window,
           select: { id: true, code: true, deliveryDate: true, totalAmount: true, customerId: true },
         }),
         db.delivery.aggregate({ where, _sum: { totalAmount: true }, _count: { _all: true } }),
       ]);
+      const page = pageInfo(query, totals._count._all);
       const names = await this.customerNames(
         db,
         rows.map((row) => row.customerId),
       );
       return {
+        from,
+        to,
         ...page,
         items: rows.map((row) => ({
           id: row.id,
@@ -150,7 +151,6 @@ export class BalanceSheetService {
           reference: row.code,
           amount: moneyString(row.totalAmount),
         })),
-        total: totals._count._all,
         totalAmount: moneyString(totals._sum.totalAmount ?? ZERO),
       };
     }
@@ -160,17 +160,19 @@ export class BalanceSheetService {
         db.purchase.findMany({
           where,
           orderBy: [{ purchaseDate: 'desc' }, { id: 'desc' }],
-          skip,
-          take: PAGE_SIZE,
+          ...window,
           select: { id: true, code: true, purchaseDate: true, totalAmount: true, supplierId: true },
         }),
         db.purchase.aggregate({ where, _sum: { totalAmount: true }, _count: { _all: true } }),
       ]);
+      const page = pageInfo(query, totals._count._all);
       const names = await this.supplierNames(
         db,
         rows.map((row) => row.supplierId),
       );
       return {
+        from,
+        to,
         ...page,
         items: rows.map((row) => ({
           id: row.id,
@@ -180,7 +182,6 @@ export class BalanceSheetService {
           reference: row.code,
           amount: moneyString(row.totalAmount),
         })),
-        total: totals._count._all,
         totalAmount: moneyString(totals._sum.totalAmount ?? ZERO),
       };
     }
@@ -198,8 +199,7 @@ export class BalanceSheetService {
       db.businessLedgerEntry.findMany({
         where,
         orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
-        skip,
-        take: PAGE_SIZE,
+        ...window,
         select: {
           id: true,
           type: true,
@@ -212,8 +212,11 @@ export class BalanceSheetService {
       }),
       db.businessLedgerEntry.aggregate({ where, _sum: { amount: true }, _count: { _all: true } }),
     ]);
+    const page = pageInfo(query, totals._count._all);
     const documents = await this.documentsOf(db, rows);
     return {
+      from,
+      to,
       ...page,
       items: rows.map((row) => {
         const document = row.referenceId ? documents.get(row.referenceId) : undefined;
@@ -226,7 +229,6 @@ export class BalanceSheetService {
           amount: moneyString(row.amount),
         };
       }),
-      total: totals._count._all,
       totalAmount: moneyString(totals._sum.amount ?? ZERO),
     };
   }
