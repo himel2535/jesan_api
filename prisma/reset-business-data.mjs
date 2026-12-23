@@ -8,14 +8,19 @@
 //          bank and mobile accounts,
 //          fund transfers, change requests,
 //          audit logs, document counters (numbering starts again).
-// Afterwards `npm run db:seed` puts back each business's principal supplier
-// and its default expense kinds (it never touches users or roles).
+// Afterwards the base seed (prisma/seed.mjs) puts back each business's principal
+// supplier and its default expense kinds (it never touches users or roles). When
+// the delete really runs, this script now runs that seed AND the consistency
+// check for you, so the principal supplier always comes back automatically — no
+// separate `npm run db:seed` to remember. A dry run does neither.
 //
 // Safe by default: without --yes-delete-all-business-data it only prints how
 // many rows each table would lose (dry run). To really delete it also needs
 // CONFIRM_DB_HOST set to the database host name (a guard against pointing the
 // script at the wrong database). Everything runs in ONE transaction, so a
 // failure leaves the data untouched. There is no undo: take a backup first.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { connect } from './seed-helpers.mjs';
 
 // Children before parents (foreign keys are RESTRICT).
@@ -80,7 +85,7 @@ try {
   }
   if (apply) {
     await client.query('COMMIT');
-    console.log('\nDone. Now run: npm run db:seed && npm run consistency:check');
+    console.log('\nDelete done.');
   } else {
     await client.query('ROLLBACK');
     console.log(
@@ -92,4 +97,25 @@ try {
   throw error;
 } finally {
   await client.end();
+}
+
+// Only after a real delete (its own transaction committed and the connection
+// closed): re-seed the base data, then verify. Each runs in its own process so
+// it opens its own connection. A failure here stops with a non-zero exit.
+if (apply) {
+  const steps = [
+    { label: 'Re-seeding base data', script: 'seed.mjs' },
+    { label: 'Checking consistency', script: 'consistency-check.mjs' },
+  ];
+  for (const { label, script } of steps) {
+    console.log(`\n${label} (${script})...`);
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL(script, import.meta.url))], {
+      stdio: 'inherit',
+    });
+    if (result.status !== 0) {
+      console.error(`\n${script} failed (exit ${String(result.status ?? 'signal')}).`);
+      process.exit(result.status ?? 1);
+    }
+  }
+  console.log('\nDone: data cleared, base data re-seeded, consistency verified.');
 }
