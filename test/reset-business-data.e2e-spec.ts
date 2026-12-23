@@ -55,7 +55,7 @@ describe.skipIf(!hasDatabase)('reset-business-data script', () => {
     expect(await count('SELECT count(*) n FROM products')).toBeGreaterThan(0);
   });
 
-  it('wipes everything except users and access, and seed restores the base', async () => {
+  it('wipes business data, then auto re-seeds the base and keeps users and access', async () => {
     const keep = [
       'users',
       'roles',
@@ -67,16 +67,14 @@ describe.skipIf(!hasDatabase)('reset-business-data script', () => {
     const before = new Map<string, number>();
     for (const table of keep) before.set(table, await count(`SELECT count(*) n FROM ${table}`));
 
+    // A real delete now also re-seeds the base data and runs the consistency
+    // check within the one script run, so the principal supplier is back without
+    // a separate `npm run db:seed` (the run would reject if either step failed).
     await script(['--yes-delete-all-business-data'], { CONFIRM_DB_HOST: new URL(url).hostname });
-    for (const table of [
-      'products',
-      'customers',
-      'suppliers',
-      'product_categories',
-      'expense_categories',
-      'document_counters',
-      'audit_logs',
-    ]) {
+
+    // Runtime and sample data that the base seed never creates stays cleared
+    // (products, customers and categories come from seed-dev, which is not re-run).
+    for (const table of ['products', 'customers', 'product_categories', 'audit_logs']) {
       expect(await count(`SELECT count(*) n FROM ${table}`), table).toBe(0);
     }
     for (const table of keep) {
@@ -85,17 +83,13 @@ describe.skipIf(!hasDatabase)('reset-business-data script', () => {
     expect(await count('SELECT count(*) n FROM users')).toBe(1);
     expect(await count('SELECT count(*) n FROM roles')).toBeGreaterThan(0);
 
-    await run('node', ['prisma/seed.mjs'], {
-      env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
-    });
-    // One principal supplier per dealership business the seed declares (not a
-    // fixed number: seed.mjs may list more than one business).
+    // The base seed ran automatically: one principal supplier per dealership the
+    // seed declares (not a fixed number), plus each business's expense kinds.
     const businessCount = await count(
       `SELECT count(*) n FROM businesses WHERE config ? 'principalSupplier'`,
     );
     expect(businessCount).toBeGreaterThan(0);
     expect(await count('SELECT count(*) n FROM suppliers WHERE is_principal')).toBe(businessCount);
     expect(await count('SELECT count(*) n FROM expense_categories')).toBeGreaterThan(0);
-    expect(await count('SELECT count(*) n FROM products')).toBe(0);
   });
 });

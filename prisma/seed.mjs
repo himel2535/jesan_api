@@ -35,9 +35,9 @@ const businesses = [
     },
   },
   {
-    slug: 'zisan-enterprise',
-    nameEn: 'Zisan Enterprise',
-    nameBn: 'জিসান এন্টারপ্রাইজ',
+    slug: 'zisan-traders',
+    nameEn: 'Zisan Traders',
+    nameBn: 'জিসান ট্রেডার্স',
     type: 'dealership',
     config: {
       units: [{ key: 'ton', nameEn: 'Ton', nameBn: 'টন', decimals: 3 }],
@@ -46,7 +46,7 @@ const businesses = [
       principalSupplier: { nameEn: 'BSRM Steels Ltd', nameBn: 'বিএসআরএম স্টিলস লিমিটেড' },
       // Enterprise Dashboard-এর কার্ডে উপরের শিরোনাম; না থাকলে ডিফল্ট "Jesan Enterprise" দেখায়
       // (frontend-এর messages/*.json-এ)। এই ব্যবসা আলাদা trading entity-র, তাই নিজের নাম।
-      cardHeading: { nameEn: 'Zisan Enterprise', nameBn: 'জিসান এন্টারপ্রাইজ' },
+      cardHeading: { nameEn: 'Zisan Traders', nameBn: 'জিসান ট্রেডার্স' },
     },
   },
   {

@@ -981,3 +981,13 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **`NODE_ENV=test`-এ বন্ধ:** e2e টেস্টে একই IP থেকে এক মিনিটে ৩০০-র বেশি অনুরোধ স্বাভাবিক (অনেক টেস্ট ফাইল একই app instance ব্যবহার করে); CI সবুজ রাখতে শুধু test-এ এই guard বন্ধ, development ও production-এ সক্রিয়।
 - Request body-র আকার: Express/body-parser-এর ডিফল্ট ১০০kb সীমা আগে থেকেই আছে (কোনো বদল লাগেনি); 413 `PAYLOAD_TOO_LARGE` আগে থেকেই ম্যাপ করা (`exception.filter.ts`)।
 - `npm audit`-এ critical/high কয়েকটা পাওয়া গেছে (`cross-spawn`, `mysql2`, `minimatch`, `effect`) — সবই `eslint`/`prisma` CLI-র dev-টাইম transitive dependency, চলমান সার্ভারে কখনো লোড হয় না; `--force`/`--legacy-peer-deps` ছাড়া এখন ঠিক করার উপায় নেই, তাই রিপোর্টে রাখা হলো, কোড বদলানো হয়নি।
+
+## ২০২৬-১২-২৩: "Zisan Enterprise" → "Zisan Traders" নামকরণ (মালিক অনুমোদিত)
+
+- জিসান ব্যবসার `nameEn`/`nameBn`/`cardHeading` → "Zisan Traders"/"জিসান ট্রেডার্স"। principalSupplier **BSRM Steels Ltd অপরিবর্তিত** (এটাই মূল সরবরাহকারী/কোম্পানি, যা এই ব্যবসা ডিলার করে)।
+- slug `zisan-enterprise` → `zisan-traders` (মালিকের পছন্দ): URL `/b/zisan-traders/...` হবে; পুরনো bookmark আর কাজ করবে না। ডেটা `business_id`-ভিত্তিক, slug বদলে ডেটা হারায় না।
+- base reset `businesses` টেবিল রাখে আর seed `ON CONFLICT (slug) DO NOTHING` — তাই শুধু seed বদলালে বিদ্যমান DB-র সারি বদলাত না। নতুন data-only migration (`20261224100000_rename_zisan_traders`) বিদ্যমান সারি `WHERE slug='zisan-enterprise'` আপডেট করে, `db:deploy`-তে auto। schema বদল নেই, তাই `db:check` পরিষ্কার থাকে।
+
+## ২০২৬-১২-২৩: base reset-এর পর auto re-seed (মালিক অনুমোদিত)
+
+- `reset-business-data.mjs` এখন **আসল delete** (`--yes-delete-all-business-data`) সফল হলে নিজেই `seed.mjs` ও `consistency-check.mjs` চালায় (প্রতিটা আলাদা process)। ফলে মূল সরবরাহকারী (BSRM) সবসময় আপনা থেকেই ফিরে আসে — আলাদা করে `npm run db:seed` মনে রাখতে হয় না। dry run (ডিফল্ট) কিছুই delete বা seed করে না। reset-এর CONFIRM_DB_HOST গার্ড অপরিবর্তিত।
