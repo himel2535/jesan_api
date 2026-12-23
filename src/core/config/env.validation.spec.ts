@@ -9,6 +9,7 @@ describe('validateEnv', () => {
       CORS_ORIGIN: 'http://localhost:3000',
       TRUST_PROXY: 0,
       LOGIN_RATE_LIMIT: 10,
+      API_RATE_LIMIT: 300,
     });
   });
 
@@ -29,6 +30,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_SECRET: 's'.repeat(32),
       TRUST_PROXY: 0,
       LOGIN_RATE_LIMIT: 10,
+      API_RATE_LIMIT: 300,
     });
   });
 
@@ -100,15 +102,17 @@ describe('validateEnv: sign-in settings', () => {
     expect(() => validateEnv({ JWT_ACCESS_SECRET: short })).not.toThrow(short);
   });
 
-  it('reads the cookie domain, proxy count and login limit', () => {
+  it('reads the cookie domain, proxy count and rate limits', () => {
     const env = validateEnv({
       COOKIE_DOMAIN: 'example.com',
       TRUST_PROXY: '1',
       LOGIN_RATE_LIMIT: '5',
+      API_RATE_LIMIT: '500',
     });
     expect(env.COOKIE_DOMAIN).toBe('example.com');
     expect(env.TRUST_PROXY).toBe(1);
     expect(env.LOGIN_RATE_LIMIT).toBe(5);
+    expect(env.API_RATE_LIMIT).toBe(500);
   });
 
   it.each([
@@ -116,6 +120,7 @@ describe('validateEnv: sign-in settings', () => {
     { TRUST_PROXY: '-1' },
     { TRUST_PROXY: 'many' },
     { LOGIN_RATE_LIMIT: '0' },
+    { API_RATE_LIMIT: '0' },
   ])('rejects %j', (input) => {
     expect(() => validateEnv(input)).toThrow('Invalid environment configuration');
   });

@@ -974,3 +974,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - প্রিন্টের `?all=true`: রিপোর্টের একই সীমা (২০০০ সারি, `report-window.ts`)। স্টেটমেন্টের চলতি ব্যালেন্স (`balanceAfter`) সার্ভারে গোনা হয়, কোনো কলামে জমা নয়; কোনো হিসাবের নিয়ম বদলায়নি।
 - কম্বাইন্ড রিপোর্টের বিনিয়োগ/ঋণ/ট্রান্সফার লাইন ও অ্যাকাউন্ট ব্যালেন্স ব্যবসার খাতা থেকে (ক্যাশ বুকের সঙ্গে মেলে); আগের কোনো মোট বা লাভের হিসাব বদলায়নি। বিনিয়োগ রিপোর্ট `capital.view` (মালিক-স্তর)।
 - **২০২৬-১২-২৩:** `reports/customers/:id` ও `reports/suppliers/:id` (একজনের পুরো হিসাব) নতুন, শুধু পড়া; টেবিল বা টাকার নিয়মে বদল নেই। যোগফল সার্ভারে, অংশগুলো প্রতিটার নিজের অনুমতিতে।
+
+## ২০২৬-১২-২৩: সব route-এ IP-ভিত্তিক rate limit (নিরাপত্তা পর্যালোচনা)
+
+- নতুন `GlobalRateLimitGuard` (সব route-এ প্রথম guard, `AttemptTracker`-এর মতো in-memory): এক IP প্রতি মিনিটে `API_RATE_LIMIT` (ডিফল্ট ৩০০)-এর বেশি অনুরোধ করলে 429 `RATE_LIMITED`। লগইন/পাসওয়ার্ড বদল/ইউজার-খোঁজের নিজস্ব `@Throttle` সীমা অপরিবর্তিত, তার আগে এটা চলে।
+- **`NODE_ENV=test`-এ বন্ধ:** e2e টেস্টে একই IP থেকে এক মিনিটে ৩০০-র বেশি অনুরোধ স্বাভাবিক (অনেক টেস্ট ফাইল একই app instance ব্যবহার করে); CI সবুজ রাখতে শুধু test-এ এই guard বন্ধ, development ও production-এ সক্রিয়।
+- Request body-র আকার: Express/body-parser-এর ডিফল্ট ১০০kb সীমা আগে থেকেই আছে (কোনো বদল লাগেনি); 413 `PAYLOAD_TOO_LARGE` আগে থেকেই ম্যাপ করা (`exception.filter.ts`)।
+- `npm audit`-এ critical/high কয়েকটা পাওয়া গেছে (`cross-spawn`, `mysql2`, `minimatch`, `effect`) — সবই `eslint`/`prisma` CLI-র dev-টাইম transitive dependency, চলমান সার্ভারে কখনো লোড হয় না; `--force`/`--legacy-peer-deps` ছাড়া এখন ঠিক করার উপায় নেই, তাই রিপোর্টে রাখা হলো, কোড বদলানো হয়নি।
