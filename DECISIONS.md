@@ -1001,6 +1001,23 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - `PUT` পুরো মাথা বদলে বসায় (PATCH নয়): ফর্মে যা দেখা যাচ্ছে ঠিক তাই ছাপবে — আধা-বসানো অবস্থা হবে না। কিছু বসানো না থাকলে সব `null`, frontend তখন ব্যবসার নিজের নাম ছাপে (পুরনো আচরণ)।
 - seed-এ কোনো আসল ঠিকানা বা ফোন বসানো হয়নি: seed `ON CONFLICT DO NOTHING`, তাই চালু DB-তে কাজেও লাগত না, আর আসল ব্যবসার তথ্য git-এ রাখার দরকার নেই। মালিক প্রতি ব্যবসায় একবার Settings-এ বসাবেন।
 
+## ২০২৬-১২-২৩: ব্যালেন্সশিটের লেনদেনে `all=true` (মালিকের নির্দেশ)
+
+- `balance-sheet/transactions` এখন অন্য তালিকার মতো `all=true` নেয় (`PrintFlag`, `rowWindow`, `pageInfo`): PDF-এ প্রতিটা লেনদেন, সর্বোচ্চ ২০০০, বেশি হলে `REPORT_TOO_LARGE`। `all` ছাড়া উত্তর আগের মতোই; schema ও হিসাব বদলায়নি।
+
+## ২০২৬-১২-২৩: প্রথম ব্যবসার নাম "Akij Cement Company Ltd." → "Jesan Enterprise" (মালিকের নির্দেশ)
+
+- ব্যবসার `nameEn`/`nameBn` ও `cardHeading` → "Jesan Enterprise"/"জিসান এন্টারপ্রাইজ" (বাংলা বানান frontend-এর `dashboard.cardHeading`-এর সঙ্গে এক)। আগে কার্ডের শিরোনাম frontend-এর ডিফল্ট লেখা থেকে আসত, এখন ব্যবসার নিজের।
+- principalSupplier **Akij Cement Company Ltd. অপরিবর্তিত** (যে কোম্পানির মাল এই ব্যবসা ডিলার করে); তাই কার্ডের দ্বিতীয় লাইনে ও topbar-এর switcher-এ সেটাই থাকে, অন্য দুই ব্যবসার মতোই।
+- slug `akij-cement` অপরিবর্তিত: মালিক শুধু নাম বদলাতে বলেছেন, URL বদলালে পুরনো bookmark ভাঙত।
+- বিদ্যমান সারি বদলায় data-only migration `20261224110000_rename_jesan_enterprise` (`db:deploy`-তে নিজে চলে)। schema বদল নেই।
+
+## ২০২৬-১২-২৩: project-level agent skill `performance-optimization` (মালিকের নির্দেশ)
+
+- `.claude/skills/performance-optimization`, `addyosmani/agent-skills` থেকে হুবহু; উৎস, commit ও লাইসেন্স `.claude/skills/README.md`-তে।
+- `addyosmani/web-quality-skills`-এর `performance` নয়: সেটা শুধু ব্রাউজারের গতি নিয়ে। এটাতে backend-এর N+1, `EXPLAIN ANALYZE`, index, connection pool ও cache আছে।
+- skill আর CLAUDE.md-র নিয়মে অমিল হলে CLAUDE.md মানা হবে (যেমন skill-এর N+1 সমাধান `include`, কিন্তু ব্যবসা-ডেটায় অন্য টেবিলের `include` নিষেধ)।
+
 ## ২০২৬-১২-২৪: DB connection idle timeout + slow-query log (পারফরম্যান্স প্ল্যান, Phase 1, মালিক অনুমোদিত)
 
 - `PrismaService`-এর pool config-এ `idleTimeoutMillis: 240_000` (৪ মিনিট) যোগ হলো, যাতে Neon-এর pooler-side idle close-এর আগেই client নিজের অলস কানেকশন বন্ধ করে — সার্ভারের বন্ধ করা কানেকশন ক্লায়েন্ট আর হাতে না পায়।

@@ -35,6 +35,8 @@ interface Loan {
 }
 interface Transactions {
   items: { type: string; party: string | null; reference: string | null; amount: string }[];
+  page: number;
+  pageSize: number;
   total: number;
   totalAmount: string;
 }
@@ -244,5 +246,24 @@ describe.skipIf(!hasDatabase)('balance sheet and loans', () => {
       await get(t.server, pa(`balance-sheet?date=${addDays(TODAY, 1)}`), who('owner')).expect(400),
       'DATE_IN_FUTURE',
     );
+  });
+
+  it('gives every row at once for printing, and pages by ten otherwise', async () => {
+    const category = await idOf(pa('expense-categories'), { nameEn: 'Tea', nameBn: 'চা' });
+    for (let i = 0; i < 11; i += 1) {
+      await idOf(pa('expenses'), { categoryId: category, method: 'cash', amount: '10' });
+    }
+    const screen = await list('list=out&group=expenses');
+    expect(screen).toMatchObject({ page: 1, pageSize: 10, total: 11, totalAmount: '110.00' });
+    expect(screen.items).toHaveLength(10);
+    const print = await list('list=out&group=expenses&all=true&page=2');
+    expect(print).toMatchObject({ page: 1, pageSize: 2000, total: 11, totalAmount: '110.00' });
+    expect(print.items).toHaveLength(11);
+    expect(print.items.every((item) => item.reference !== null)).toBe(true);
+    for (const kind of ['in', 'sales', 'purchases']) {
+      const all = await list(`list=${kind}&all=true`);
+      expect(all.items).toHaveLength(all.total);
+    }
+    await get(t.server, pa('balance-sheet/transactions?list=in&all=yes'), who('owner')).expect(400);
   });
 });

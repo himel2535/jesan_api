@@ -373,11 +373,11 @@ Response: **204**, body নেই।
     {
       "id": "01a1e5eb-5eaa-7284-8da2-132c3b0a60c1",
       "slug": "akij-cement",
-      "nameEn": "Akij Cement Company Ltd.",
-      "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
+      "nameEn": "Jesan Enterprise",
+      "nameBn": "জিসান এন্টারপ্রাইজ",
       "type": "dealership",
       "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
-      "cardHeading": null,
+      "cardHeading": { "nameEn": "Jesan Enterprise", "nameBn": "জিসান এন্টারপ্রাইজ" },
       "role": {
         "id": "01a1e5eb-5ea6-7ded-b2b8-34910b19362a",
         "key": "owner",
@@ -458,11 +458,11 @@ Response: **204**, body নেই।
     {
       "id": "01a1e5eb-5eaa-7284-8da2-132c3b0a60c1",
       "slug": "akij-cement",
-      "nameEn": "Akij Cement Company Ltd.",
-      "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড",
+      "nameEn": "Jesan Enterprise",
+      "nameBn": "জিসান এন্টারপ্রাইজ",
       "type": "dealership",
       "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
-      "cardHeading": null,
+      "cardHeading": { "nameEn": "Jesan Enterprise", "nameBn": "জিসান এন্টারপ্রাইজ" },
       "role": {
         "id": "01a1e5eb-5ea8-7ae4-aa8c-ede97af2b5e4",
         "key": "manager",
@@ -2989,7 +2989,7 @@ business-এর হিসাব নতুন করে পরীক্ষার 
   - `assets.total = liabilitiesAndEquity` সবসময়, কারণ `retained` = সম্পদ − দায় − পুঁজি। আসল যাচাই `check`: `retained` রিপোর্টের নিট লাভের সাথে মেলে কি না (ফান্ড পাতার `profitCheck`-এর একই নিয়ম)।
   - টাকা, বাকি, দেনা, পুঁজি ও ঋণ এখন সক্রিয় রেকর্ড থেকে, প্রতিটা নিজের তারিখে; তাই বাতিল বা সংশোধন আগের দিনগুলোতেও প্রতিফলিত হয়। স্টক FIFO মূল্য, যেখানে পরের সংশোধন সেই দিনেই বসে; তাই পরে সংশোধিত পুরনো তারিখে `difference` আসতে পারে।
   - `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`।
-- **`GET balance-sheet/transactions?list=in|out|sales|purchases&group=&from=&to=&page=`** → `{ from, to, items: [{ id, date, type, party, reference, amount }], page, pageSize, total, totalAmount }`। না দিলে চলতি মাস। `in`/`out` = খাতার টাকা (পদ্ধতি-বদল বাদে); `group` (`all` ডিফল্ট, `collections`, `expenses`, `commission`, `supplier_payments` (কেনার সময়ের নগদসহ), `loans`, `capital`) শুধু এ দুটোয় খাটে। `sales` = ডেলিভারি, `purchases` = কেনা (টাকা দেওয়া হোক বা না হোক)। টাইপ-করা আগের মাস তালিকায় আসে না। `totalAmount` সব পাতার যোগফল।
+- **`GET balance-sheet/transactions?list=in|out|sales|purchases&group=&from=&to=&page=&all=`** → `{ from, to, items: [{ id, date, type, party, reference, amount }], page, pageSize, total, totalAmount }`। না দিলে চলতি মাস। `in`/`out` = খাতার টাকা (পদ্ধতি-বদল বাদে); `group` (`all` ডিফল্ট, `collections`, `expenses`, `commission`, `supplier_payments` (কেনার সময়ের নগদসহ), `loans`, `capital`) শুধু এ দুটোয় খাটে। `sales` = ডেলিভারি, `purchases` = কেনা (টাকা দেওয়া হোক বা না হোক)। টাইপ-করা আগের মাস তালিকায় আসে না। `totalAmount` সব পাতার যোগফল।
 
 ### ত্রুটি (ঋণ ও ব্যালেন্সশিট)
 
@@ -3327,6 +3327,7 @@ Retry-After: 60
 | `customers/:id/ledger`, `suppliers/:id/ledger` | `periodOpeningBalance`, `periodClosingBalance`; প্রতি সারিতে `balanceAfter` ও `lines` (পণ্য, পরিমাণ, দর, লাইন-মোট) |
 | `payment-accounts/:id/statement` | প্রতি সারিতে `balanceAfter` |
 | `cash-book` | সব দিনের সারি |
+| `balance-sheet/transactions` | নেই (`totalAmount` সবসময় আসে); প্রতিটা `list` আলাদা করে |
 
 - মোট শুধু **সক্রিয়** সারির (বাতিল সারি তালিকায় থাকলেও মোটে নয়)।
 - স্টেটমেন্টের সারি পুরনো থেকে নতুন (পর্দার পাতা আগের মতো নতুন থেকে পুরনো)।
