@@ -1004,3 +1004,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 ## ২০২৬-১২-২৩: ব্যালেন্সশিটের লেনদেনে `all=true` (মালিকের নির্দেশ)
 
 - `balance-sheet/transactions` এখন অন্য তালিকার মতো `all=true` নেয় (`PrintFlag`, `rowWindow`, `pageInfo`): PDF-এ প্রতিটা লেনদেন, সর্বোচ্চ ২০০০, বেশি হলে `REPORT_TOO_LARGE`। `all` ছাড়া উত্তর আগের মতোই; schema ও হিসাব বদলায়নি।
+
+## ২০২৬-১২-২৩: প্রথম ব্যবসার নাম "Akij Cement Company Ltd." → "Jesan Enterprise" (মালিকের নির্দেশ)
+
+- ব্যবসার `nameEn`/`nameBn` ও `cardHeading` → "Jesan Enterprise"/"জিসান এন্টারপ্রাইজ" (বাংলা বানান frontend-এর `dashboard.cardHeading`-এর সঙ্গে এক)। আগে কার্ডের শিরোনাম frontend-এর ডিফল্ট লেখা থেকে আসত, এখন ব্যবসার নিজের।
+- principalSupplier **Akij Cement Company Ltd. অপরিবর্তিত** (যে কোম্পানির মাল এই ব্যবসা ডিলার করে); তাই কার্ডের দ্বিতীয় লাইনে ও topbar-এর switcher-এ সেটাই থাকে, অন্য দুই ব্যবসার মতোই।
+- slug `akij-cement` অপরিবর্তিত: মালিক শুধু নাম বদলাতে বলেছেন, URL বদলালে পুরনো bookmark ভাঙত।
+- বিদ্যমান সারি বদলায় data-only migration `20261224110000_rename_jesan_enterprise` (`db:deploy`-তে নিজে চলে)। schema বদল নেই।

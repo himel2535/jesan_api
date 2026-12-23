@@ -21,8 +21,8 @@ const roles = [
 const businesses = [
   {
     slug: 'akij-cement',
-    nameEn: 'Akij Cement Company Ltd.',
-    nameBn: 'আকিজ সিমেন্ট কোম্পানি লিমিটেড',
+    nameEn: 'Jesan Enterprise',
+    nameBn: 'জিসান এন্টারপ্রাইজ',
     type: 'dealership',
     config: {
       units: [{ key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 }],
@@ -32,6 +32,7 @@ const businesses = [
         nameEn: 'Akij Cement Company Ltd.',
         nameBn: 'আকিজ সিমেন্ট কোম্পানি লিমিটেড',
       },
+      cardHeading: { nameEn: 'Jesan Enterprise', nameBn: 'জিসান এন্টারপ্রাইজ' },
     },
   },
   {
