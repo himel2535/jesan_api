@@ -1000,3 +1000,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - `GET` যেকোনো সদস্যের (`@AnyBusinessMember()`): বিক্রয়কর্মীও ডেলিভারি স্লিপ ছাপেন, স্লিপে মাথা লাগে। `PUT` শুধু `settings.manage` (owner-only), কারণ এটা বাইরের লোক যা দেখে তাই বদলায়।
 - `PUT` পুরো মাথা বদলে বসায় (PATCH নয়): ফর্মে যা দেখা যাচ্ছে ঠিক তাই ছাপবে — আধা-বসানো অবস্থা হবে না। কিছু বসানো না থাকলে সব `null`, frontend তখন ব্যবসার নিজের নাম ছাপে (পুরনো আচরণ)।
 - seed-এ কোনো আসল ঠিকানা বা ফোন বসানো হয়নি: seed `ON CONFLICT DO NOTHING`, তাই চালু DB-তে কাজেও লাগত না, আর আসল ব্যবসার তথ্য git-এ রাখার দরকার নেই। মালিক প্রতি ব্যবসায় একবার Settings-এ বসাবেন।
+
+## ২০২৬-১২-২৪: DB connection idle timeout + slow-query log (পারফরম্যান্স প্ল্যান, Phase 1, মালিক অনুমোদিত)
+
+- `PrismaService`-এর pool config-এ `idleTimeoutMillis: 240_000` (৪ মিনিট) যোগ হলো, যাতে Neon-এর pooler-side idle close-এর আগেই client নিজের অলস কানেকশন বন্ধ করে — সার্ভারের বন্ধ করা কানেকশন ক্লায়েন্ট আর হাতে না পায়।
+- `PrismaClient`-এ `log: [{ emit: 'event', level: 'query' }]` যোগ হলো; `$on('query', ...)` দিয়ে ১০০ms-এর বেশি সময় নেওয়া query-র duration ও query text লগ হয় (`Logger.warn`), **`params` কখনো লগ হয় না** (টাকা/ফোন/নাম লগে না যাওয়ার নিয়ম অনুযায়ী)। `raw` ফিল্ডের টাইপ `PrismaClient<'query'>` করা হলো যাতে `$on`-এর event টাইপ ঠিকভাবে infer হয়।
+- শুধু dashboard overview-র query-সংখ্যা কমানো বা report-এর date range বদল — এই দুটো আলাদা, পরের ধাপের কাজ; এই commit-এ ছোঁয়া হয়নি।

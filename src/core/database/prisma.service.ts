@@ -1,13 +1,17 @@
-import { Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../../generated/prisma/client';
+import { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { EnvironmentVariables } from '../config/env.validation';
 import { assertTenantScoped, isTenantModel, scopeTenantArgs } from './tenant-scope';
 
 const POOL_MAX_CONNECTIONS = 10;
 const POOL_CONNECTION_TIMEOUT_MS = 5000;
+// Kept below Neon's pooler-side idle close so the client never hands out a connection the
+// server already dropped (DECISIONS.md, "DB idle timeout").
+const POOL_IDLE_TIMEOUT_MS = 240_000;
 const SCOPED_CLIENT_CACHE_SIZE = 1000;
+const SLOW_QUERY_THRESHOLD_MS = 100;
 
 /**
  * Owns the single PrismaClient (and its connection pool) for the app.
@@ -19,7 +23,8 @@ const SCOPED_CLIENT_CACHE_SIZE = 1000;
  */
 @Injectable()
 export class PrismaService implements OnModuleDestroy {
-  private readonly raw: PrismaClient | null;
+  private readonly logger = new Logger(PrismaService.name);
+  private readonly raw: PrismaClient<'query'> | null;
   private readonly guarded: PrismaClient | null;
   private readonly scoped = new Map<string, PrismaClient>();
 
@@ -31,9 +36,18 @@ export class PrismaService implements OnModuleDestroy {
             connectionString: url,
             max: POOL_MAX_CONNECTIONS,
             connectionTimeoutMillis: POOL_CONNECTION_TIMEOUT_MS,
+            idleTimeoutMillis: POOL_IDLE_TIMEOUT_MS,
           }),
+          log: [{ emit: 'event', level: 'query' }],
         })
       : null;
+    // Slow-query visibility only: never the params, since business data (money, names, phone
+    // numbers) must never reach logs (CLAUDE.md, "Secret").
+    this.raw?.$on('query', (event: Prisma.QueryEvent) => {
+      if (event.duration > SLOW_QUERY_THRESHOLD_MS) {
+        this.logger.warn(`${String(event.duration)}ms ${event.query}`);
+      }
+    });
     // A query-only extension keeps the client's API, so the cast is safe.
     this.guarded = this.raw
       ? (this.raw.$extends({
