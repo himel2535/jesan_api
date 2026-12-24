@@ -1,0 +1,110 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sales page cards > manager 1`] = `
+{
+  "deliveries": {
+    "thisFiscalYear": 8,
+    "thisMonth": 5,
+    "total": 12,
+  },
+  "orders": {
+    "thisFiscalYear": 12,
+    "thisMonth": 9,
+    "total": 17,
+  },
+  "sales": {
+    "thisFiscalYear": {
+      "totalAmount": "279692.00",
+      "totalQuantity": "446",
+    },
+    "thisMonth": {
+      "totalAmount": "81942.00",
+      "totalQuantity": "126",
+    },
+    "today": {
+      "totalAmount": "27133.00",
+      "totalQuantity": "43",
+    },
+    "total": {
+      "totalAmount": "1725223.00",
+      "totalQuantity": "2927",
+    },
+  },
+}
+`;
+
+exports[`sales page cards > on the first minutes of a fiscal year in Dhaka, still 30 June in UTC 1`] = `
+{
+  "deliveries": {
+    "thisFiscalYear": 0,
+    "thisMonth": 0,
+    "total": 12,
+  },
+  "orders": {
+    "thisFiscalYear": 0,
+    "thisMonth": 0,
+    "total": 17,
+  },
+  "sales": {
+    "thisFiscalYear": {
+      "totalAmount": "0.00",
+      "totalQuantity": "0",
+    },
+    "thisMonth": {
+      "totalAmount": "0.00",
+      "totalQuantity": "0",
+    },
+    "today": {
+      "totalAmount": "0.00",
+      "totalQuantity": "0",
+    },
+    "total": {
+      "totalAmount": "1725223.00",
+      "totalQuantity": "2927",
+    },
+  },
+}
+`;
+
+exports[`sales page cards > owner 1`] = `
+{
+  "deliveries": {
+    "thisFiscalYear": 8,
+    "thisMonth": 5,
+    "total": 12,
+  },
+  "orders": {
+    "thisFiscalYear": 12,
+    "thisMonth": 9,
+    "total": 17,
+  },
+  "sales": {
+    "thisFiscalYear": {
+      "totalAmount": "279692.00",
+      "totalQuantity": "446",
+    },
+    "thisMonth": {
+      "totalAmount": "81942.00",
+      "totalQuantity": "126",
+    },
+    "today": {
+      "totalAmount": "27133.00",
+      "totalQuantity": "43",
+    },
+    "total": {
+      "totalAmount": "1725223.00",
+      "totalQuantity": "2927",
+    },
+  },
+}
+`;
+
+exports[`sales page cards > salesman 1`] = `
+{
+  "orders": {
+    "thisFiscalYear": 3,
+    "thisMonth": 3,
+    "total": 4,
+  },
+}
+`;
