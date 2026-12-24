@@ -285,4 +285,118 @@ export class PageBooks {
     await n.sell(theirCustomer, theirs, '500', '700', TODAY);
     await n.collect(theirCustomer, 'cash', '99999', TODAY);
   }
+  /**
+   * The money beside trade, for the pages that add up the whole business: capital, loans, money
+   * lent to and borrowed from the neighbour, expenses, payments to suppliers, commission, hand
+   * entries, money moved between pockets, stock counted by hand, and parties that came with a
+   * balance. On both sides of every edge, and with a voided one of each. Call it after `open`.
+   */
+  async openMoney(): Promise<void> {
+    const make = async (suffix: string, body: object, slug?: string) =>
+      (await this.write('post', suffix, body, slug ? { slug } : {})).id;
+    const suppliers = (await this.read('owner', 'suppliers').expect(200)).body as {
+      items: { id: string }[];
+    };
+    const company = suppliers.items[0]?.id;
+    const transport = await make('suppliers', {
+      nameEn: 'Transport',
+      nameBn: 'পরিবহন',
+      openingBalance: '9000',
+    });
+    await make('suppliers', { nameEn: 'Paid ahead', nameBn: 'অগ্রিম', openingBalance: '-2500' });
+    await make('customers', { nameEn: 'Ahead', phone: newPhone(), openingBalance: '-1200' });
+    const accountId = await make('payment-accounts', {
+      channel: 'bank',
+      bankName: 'Sample Bank',
+      branchName: 'Main',
+      accountNumber: '0012345',
+      accountName: 'Shop',
+    });
+
+    const investorId = await make('investors', { name: 'Investor' });
+    const capital = (kind: string, amount: string, entryDate: string, extra: object) =>
+      make('capital', { investorId, kind, amount, entryDate, ...extra });
+    const byBank = { method: 'bank', accountId };
+    await capital('investment', '900000', '2025-03-01', { method: 'cash' });
+    await capital('investment', '150000', LAST_YEAR, byBank);
+    await capital('investment', '70000', '2026-11-01', { method: 'cash' });
+    await capital('withdrawal', '12000', TODAY, { method: 'cash' });
+    await this.voidIt(
+      `capital/${await capital('investment', '5000', '2026-11-05', { method: 'cash' })}`,
+    );
+
+    const loan = (amount: string, entryDate: string) =>
+      make('loans', { lenderName: 'Lender', amount, entryDate, ...byBank });
+    const borrowed = await loan('300000', '2026-10-15');
+    await this.voidIt(`loans/${await loan('8000', '2026-10-16')}`);
+    const repay = (principal: string, interest: string, entryDate: string) =>
+      this.write<{ repayments: { id: string }[] }>('post', `loans/${borrowed}/repayments`, {
+        method: 'cash',
+        principal,
+        interest,
+        entryDate,
+      });
+    await repay('20000', '900', '2026-10-31');
+    await repay('30000', '1500', TODAY);
+
+    const between = (from: string, to: string, kind: string, amount: string, entryDate: string) =>
+      make('fund-transfers', { toBusinessSlug: to, kind, method: 'cash', amount, entryDate }, from);
+    const [ours, theirs] = [this.shop.slug, this.neighbour.slug];
+    await between(ours, theirs, 'loan', '40000', '2026-10-31');
+    await between(theirs, ours, 'repayment', '10000', '2026-11-15');
+    await between(theirs, ours, 'capital', '25000', '2026-11-03');
+    await between(ours, theirs, 'capital', '6000', TODAY);
+    await this.voidIt(
+      `fund-transfers/${await between(ours, theirs, 'loan', '3000', '2026-11-04')}`,
+    );
+
+    const categories = (await this.read('owner', 'expense-categories').expect(200)).body as {
+      items: { id: string }[];
+    };
+    const spend = (amount: string, expenseDate: string, extra: object = { method: 'cash' }) =>
+      make('expenses', { categoryId: categories.items[0]?.id, amount, expenseDate, ...extra });
+    await spend('1100', '2025-06-30');
+    await spend('2200', LAST_YEAR);
+    await spend('3300', '2026-07-01');
+    await spend('4400', '2026-10-31', byBank);
+    await spend('5500', '2026-11-01');
+    await spend('6600', TODAY);
+    await this.voidIt(`expenses/${await spend('7700', '2026-11-02')}`);
+
+    const pay = (supplierId: string | undefined, amount: string, paymentDate: string) =>
+      make('supplier-payments', { supplierId, method: 'cash', amount, paymentDate });
+    await pay(company, '100000', LAST_YEAR);
+    await pay(company, '60000', '2026-10-31');
+    await pay(transport, '11000', '2026-11-12');
+    await this.voidIt(`supplier-payments/${await pay(company, '4000', TODAY)}`);
+
+    await make('commission-entries', { amount: '9100', receivedDate: LAST_YEAR, note: 'Yearly' });
+    await make('commission-entries', { amount: '8200', receivedDate: '2026-11-10', note: 'Slab' });
+    await make('accounts/entries', { direction: 'in', amount: '750', method: 'cash' });
+    await make('accounts/entries', {
+      direction: 'out',
+      amount: '320',
+      method: 'cash',
+      entryDate: '2026-11-14',
+    });
+    await make('method-transfers', {
+      fromMethod: 'cash',
+      toMethod: 'bank',
+      toAccountId: accountId,
+      amount: '16000',
+      entryDate: '2026-11-13',
+    });
+
+    const products = (await this.read('owner', 'products').expect(200)).body as {
+      items: { id: string; nameEn: string }[];
+    };
+    const count = (nameEn: string, quantity: string) =>
+      this.write('post', 'stock/adjustments', {
+        productId: products.items.find((product) => product.nameEn === nameEn)?.id,
+        quantity,
+        reason: 'Counted by hand',
+      });
+    await count('Cement', '-3');
+    await count('Rod', '2');
+  }
 }
