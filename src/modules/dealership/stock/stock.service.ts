@@ -123,7 +123,7 @@ export class StockService {
     if (!product) {
       throw productNotFound();
     }
-    // Purchase numbers for this page in one query.
+    // Purchase numbers and this product's price on each, one query apiece for this page.
     const purchaseIds = [
       ...new Set(
         rows.flatMap((row) =>
@@ -131,13 +131,21 @@ export class StockService {
         ),
       ),
     ];
-    const purchases = purchaseIds.length
-      ? await db.purchase.findMany({
-          where: { id: { in: purchaseIds } },
-          select: { id: true, code: true },
-        })
-      : [];
+    const [purchases, lines] = purchaseIds.length
+      ? await Promise.all([
+          db.purchase.findMany({
+            where: { id: { in: purchaseIds } },
+            select: { id: true, code: true },
+          }),
+          db.purchaseItem.findMany({
+            where: { purchaseId: { in: purchaseIds }, productId },
+            select: { purchaseId: true, unitPrice: true },
+          }),
+        ])
+      : [[], []];
     const codeOf = new Map(purchases.map((purchase) => [purchase.id, purchase.code]));
+    // At most one line per purchase and product (unique in the database).
+    const priceOf = new Map(lines.map((line) => [line.purchaseId, line.unitPrice]));
     return {
       product: stockItem(product),
       items: rows.map((row) => ({
@@ -151,6 +159,9 @@ export class StockService {
           id: row.sourceId,
           code: row.sourceId ? (codeOf.get(row.sourceId) ?? null) : null,
         },
+        purchaseUnitPrice: moneyStringOrNull(
+          row.sourceId ? (priceOf.get(row.sourceId) ?? null) : null,
+        ),
         reason: row.reason,
         createdBy: row.creator,
         createdAt: row.createdAt.toISOString(),

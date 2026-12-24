@@ -1126,3 +1126,8 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **একসাথে দুই কেনা:** যাচাই হয় সরবরাহকারীর সারি লক করে, একই transaction-এ (পণ্যের লকের আগে)। সংশোধনেও এখন সরবরাহকারীর লক আগে।
 - **নতুন code, `CREDIT_LIMIT_EXCEEDED` নয়:** ওটা গ্রাহকের ডেলিভারির অর্থে প্রকাশিত। `details` শুধু `supplier.due.view` থাকলে, কারণ সীমা ও বাকি ওই অনুমতির ঘর। `field` নেই: বাকি আসে লাইন ও `paidAmount` মিলিয়ে, একটা ঘরের ত্রুটি নয়।
 - **`dashboard/finance-summary`-তে `supplierCreditLimit`:** active সরবরাহকারীদের সীমার যোগ, `customerCreditLimit`-এর হুবহু নিয়মে। কোনো migration নেই।
+
+## ২০২৬-১২-২৪ (১৫): স্টক-ইতিহাসে প্রতিটা কেনার দাম (মালিকের অনুরোধ)
+
+- **কী:** `GET stock/:productId/movements`-এর সারিতে `purchaseUnitPrice`, `purchase_items` থেকে পড়া (নতুন টেবিল বা হিসাব নেই); শুধু `product.cost.view`-এ, তাই বিক্রয়কর্মী দেখেন না।
+- **সংশোধন হলে এখনকার দাম**, আগেরটা নয়: কেনার পাতার সঙ্গে সবসময় মেলে, আর দাম সংশোধনে স্টকের আলাদা সারি হয় না।

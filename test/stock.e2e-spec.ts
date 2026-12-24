@@ -31,6 +31,7 @@ interface Movement {
   balanceAfter: string;
   movementDate: string;
   source: { type: string; id: string | null; code: string | null };
+  purchaseUnitPrice?: string | null;
   reason: string | null;
 }
 
@@ -167,6 +168,45 @@ describe.skipIf(!hasDatabase)('stock', () => {
     await get(t.server, path(`stock/${opc}/movements`, other.slug), who('otherManager')).expect(
       404,
     );
+  });
+
+  it('shows what each purchase cost per bag, only with product.cost.view', async () => {
+    const opc = await newProduct();
+    const another = await newProduct();
+    const bought = await send(t.server, 'post', path('purchases'), who('ownerRole'), {
+      items: [
+        { productId: opc, quantity: '50', unitPrice: '571' },
+        { productId: another, quantity: '7', unitPrice: '333' },
+      ],
+    }).expect(201);
+    const first = (bought.body as { id: string }).id;
+    await buy(opc, '20', '583');
+    await adjust('manager', opc, '-2').expect(201);
+    const prices = async () => {
+      const response = await get(t.server, path(`stock/${opc}/movements`), who('manager'));
+      return (response.body as { items: Movement[] }).items.map((m) => [
+        m.kind,
+        m.purchaseUnitPrice,
+      ]);
+    };
+    expect(await prices()).toEqual([
+      ['adjustment', null],
+      ['purchase', '583.00'],
+      ['purchase', '571.00'],
+    ]);
+
+    // The salesman sees the same history without the field, not an empty one.
+    const seen = await get(t.server, path(`stock/${opc}/movements`), who('salesman')).expect(200);
+    const items = (seen.body as { items: Movement[] }).items;
+    expect(items).toHaveLength(3);
+    for (const item of items) expect(item).not.toHaveProperty('purchaseUnitPrice');
+    expect(JSON.stringify(seen.body)).not.toMatch(/571\.00|583\.00/);
+
+    // A void keeps the price of the purchase it undoes.
+    await send(t.server, 'post', path(`purchases/${first}/void`), who('ownerRole'), {
+      reason: 'Entered twice by mistake',
+    }).expect(200);
+    expect((await prices())[0]).toEqual(['purchase_void', '571.00']);
   });
 
   describe('adjustments', () => {
