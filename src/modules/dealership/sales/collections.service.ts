@@ -56,7 +56,14 @@ const select = {
   voider: personRef,
 } satisfies Prisma.CollectionSelect;
 
+/** A list row also says what its customer owes now, read with the customer's name. */
+const listSelect = {
+  ...select,
+  customer: { select: { ...select.customer.select, currentBalance: true } },
+} satisfies Prisma.CollectionSelect;
+
 type Row = Prisma.CollectionGetPayload<{ select: typeof select }>;
+type ListRow = Prisma.CollectionGetPayload<{ select: typeof listSelect }>;
 
 function toResponse(row: Row) {
   return {
@@ -80,6 +87,14 @@ function toResponse(row: Row) {
     voidReason: row.voidReason,
     voidedBy: row.voider,
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toListItem(row: ListRow, mayDue: boolean) {
+  const { currentBalance, ...customer } = row.customer;
+  return {
+    ...toResponse({ ...row, customer }),
+    customer: { ...customer, ...(mayDue ? { currentBalance: moneyString(currentBalance) } : {}) },
   };
 }
 
@@ -251,7 +266,7 @@ export class CollectionsService {
         where,
         orderBy: [{ collectionDate: 'desc' }, { id: 'desc' }],
         ...rowWindow(query),
-        select,
+        select: listSelect,
       }),
       db.collection.count({ where }),
     ]);
@@ -263,8 +278,11 @@ export class CollectionsService {
         })
       : null;
 
+    // The balance is the customer's: whoever may not open the customer does not get it here.
+    // `customer.due.view` is checked on the field itself.
+    const mayDue = access.permissions.has('customer.view');
     return {
-      items: rows.map(toResponse),
+      items: rows.map((row) => toListItem(row, mayDue)),
       ...pageInfo(query, total),
       ...(totals ? { totalAmount: moneyString(totals._sum.amount ?? new Prisma.Decimal(0)) } : {}),
     };

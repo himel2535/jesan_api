@@ -212,6 +212,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/b/:businessSlug/deliveries/:id/void` | হ্যাঁ | `delivery.void` | 200 |
 | POST | `/b/:businessSlug/collections` | হ্যাঁ | `collection.create` | 201 (একই key: 200) |
 | GET | `/b/:businessSlug/collections?customerId=&orderId=&method=&status=&from=&to=&page=` | হ্যাঁ | `collection.view` | 200 |
+| GET | `/b/:businessSlug/collections/summary` | হ্যাঁ | `report.view` | 200 |
 | GET | `/b/:businessSlug/collections/:id` | হ্যাঁ | `collection.view` | 200 |
 | PATCH | `/b/:businessSlug/collections/:id` | হ্যাঁ | `collection.edit` + `reason` | 200 |
 | POST | `/b/:businessSlug/collections/:id/void` | হ্যাঁ | `collection.void` | 200 |
@@ -1786,7 +1787,24 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 **গাড়ি ভাড়ার ঘর (২০২৬-১২-১৩):** প্রতিটা আদায়ে `freightAmount` (টাকার স্ট্রিং) ও `delivery` (`{ id, code }` বা `null`)। সাধারণ আদায়ে `"0.00"` ও `null`। ডেলিভারির সময় নেওয়া আদায়ে `freightAmount` = `amount` (DB CHECK), `delivery` ওই ডেলিভারি। `POST collections`-এ ভাড়া বসানো যায় না। `PATCH collections/:id`-এ `amount` বদলালে ভাড়ার আদায়ের `freightAmount`ও নতুন `amount`-এর সমান হয়। `GET reports/collections`-এ `totalFreightAmount`: সময়ের সক্রিয় আদায়ের ভাড়ার যোগ (`totalAmount`-এর অংশ; বাতিল বাদ)।
 
+**তালিকায় এখনকার বাকি (২০২৬-১২-২৪):** `GET collections`-এর প্রতিটা সারির `customer`-এ `currentBalance` (টাকার স্ট্রিং, ঋণাত্মক হলে অগ্রিম): গ্রাহকের এখনকার ব্যালেন্স, হুবহু `GET customers/:id`-এর। শুধু `customer.view` **ও** `customer.due.view` দুটোই থাকলে; না থাকলে ঘরটাই নেই। একক আদায়ের উত্তরে (`GET collections/:id`, তৈরি, সংশোধন, বাতিল) এই ঘর নেই।
+
 **অগ্রিম ফেরত:** অর্ডার বাতিল হলে আদায় আপনা থেকে বদলায় না; অগ্রিম গ্রাহকের জমা (ঋণাত্মক ব্যালেন্স) হিসেবে থাকে। টাকা ফেরত দিলে সেই আদায় বাতিল করুন (`POST collections/:id/void`)। এতে খাতায় উল্টো লাইন বসে, বাতিলের দিনের তারিখে।
+
+### `GET collections/summary`: আদায় পাতার কার্ড
+
+আদায় পাতার সব কার্ড এক উত্তরে (২০২৬-১২-২৪); কোনো query parameter নেই। আজ, চলতি মাস (১ তারিখ থেকে), চলতি অর্থবছর (১ জুলাই থেকে) আর সব মিলিয়ে, সব আজ পর্যন্ত, ব্যবসার সময়-অঞ্চলে। অনুমতি: `report.view`।
+
+```json
+{
+  "today": { "totalAmount": "15600.00", "totalFreightAmount": "600.00" },
+  "thisMonth": { "totalAmount": "48356.00", "totalFreightAmount": "2100.00" },
+  "thisFiscalYear": { "totalAmount": "122010.00", "totalFreightAmount": "2100.00" },
+  "total": { "totalAmount": "1417441.00", "totalFreightAmount": "2100.00" }
+}
+```
+
+প্রতিটা window-র সংখ্যা হুবহু একই তারিখের `GET reports/collections`-এর (সক্রিয় আদায় + opening balance-এর মাস; `totalFreightAmount` তার ভেতরের গাড়ি ভাড়া)।
 
 ### `GET customers/:id/ledger?from=&to=&page=`: গ্রাহকের খাতা
 

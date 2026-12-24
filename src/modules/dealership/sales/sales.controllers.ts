@@ -37,6 +37,7 @@ import {
   CollectionListResponse,
   CollectionMethodsResponse,
   CollectionResponse,
+  CollectionsSummaryResponse,
   DeliveryListResponse,
   DeliveryResponse,
   LedgerResponse,
@@ -220,7 +221,10 @@ export class DeliveriesController {
 
 @Controller('b/:businessSlug/collections')
 export class CollectionsController {
-  constructor(private readonly collections: CollectionsService) {}
+  constructor(
+    private readonly collections: CollectionsService,
+    private readonly salesSummary: SalesSummaryService,
+  ) {}
 
   @Post()
   @RequirePermission('collection.create')
@@ -248,6 +252,17 @@ export class CollectionsController {
   @SerializeWith(CollectionListResponse)
   list(@CurrentAccess() access: BusinessAccess, @Query() query: CollectionListQueryDto) {
     return this.collections.list(access, query);
+  }
+
+  /**
+   * The cards of the Collections page in one answer, with the permission of the report they stand
+   * for. A literal segment, so it must be declared before `:id`.
+   */
+  @Get('summary')
+  @RequirePermission('report.view')
+  @SerializeWith(CollectionsSummaryResponse)
+  summary(@CurrentAccess() access: BusinessAccess) {
+    return this.salesSummary.collections(access);
   }
 
   @Get(':id')

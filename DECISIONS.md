@@ -1054,3 +1054,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - কার্ডের জন্য `purchases/summary` চারবার ডাকা হতো (৮ query, সাইন-ইন যাচাই বাদে); এখন এক অনুরোধে ২টা: সক্রিয় কেনা দিন ধরে `groupBy`, আর হাতে লেখা মাস। window-গুলো বিক্রি পাতার মতোই `summaryWindows` থেকে, সার্ভারে।
 - পুরনো `purchases/summary?from=&to=` অপরিবর্তিত রইল: যেকোনো তারিখ-সীমার জন্য, আর টেস্ট নতুন উত্তর ওটার সঙ্গেই মেলায় (`test/purchases-summary.e2e-spec.ts`)।
 - migration বা index নেই: covering index-এ কেনার এই query উল্টো ধীর হয়েছিল (১১.৮ → ২০.২ ms)।
+
+## ২০২৬-১২-২৪ (৬): আদায় পাতার কার্ড এক উত্তরে, তালিকায় গ্রাহকের বাকি (পারফরম্যান্স, পেজ ৩, মালিক অনুমোদিত)
+
+- **কার্ড:** `reports/collections` চারবার ডাকা হতো (৩২ query); এখন `GET collections/summary`-তে ২টা (সাইন-ইন যাচাই বাদে): সক্রিয় আদায় দিন ধরে `groupBy`, আর হাতে লেখা মাস। অনুমতি রিপোর্টের মতোই `report.view`। হাতে লেখা মাস শুধু মোট আদায়ে, গাড়ি ভাড়ায় নয় (আগের মতো)।
+- **বাকি:** তালিকার প্রতিটা সারির জন্য আলাদা `customers/:id` যেত (১০টা অনুরোধ)। এখন `GET collections`-এর `customer.currentBalance`-এ আসে, গ্রাহকের নাম পড়ার একই query-তে। দুটো অনুমতিই লাগে, আগে যেমন লাগত: `customer.view` (service-এ) ও `customer.due.view` (`@VisibleWith`)। একক আদায়ের উত্তরে ঘরটা নেই।
+- `test/collections-summary.e2e-spec.ts` আগের উত্তরগুলোর snapshot-এর সঙ্গে মেলায়। পুরনো endpoint-গুলো অপরিবর্তিত।
+- migration বা index নেই: covering index-এ ১৩.৯ → ১২.০ ms মাত্র।

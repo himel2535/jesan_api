@@ -1,4 +1,9 @@
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { BusinessAccess } from '../src/core/common/request-context';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { CollectionsService } from '../src/modules/dealership/sales/collections.service';
+import { SalesSummaryService } from '../src/modules/dealership/sales/sales-summary.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
 import { NOVEMBER, PageBooks, TODAY, noon, rangesOf } from './page-books';
@@ -68,6 +73,15 @@ describe.skipIf(!hasDatabase)('collections page', () => {
     return dues;
   }
 
+  /** The due column as it comes with the list. */
+  const duesInList = async (who: Who, page: number) =>
+    Object.fromEntries(
+      (await list(who, page)).items.map((row) => [row.code, row.customer.currentBalance]),
+    );
+
+  const summary = async (who: Who) =>
+    (await books.read(who, 'collections/summary').expect(200)).body as object;
+
   /** Gives the salesman the collections, and exactly these of the customer permissions. */
   async function letSalesmanSee(permissions: string[]) {
     const matrix = (await books.read('owner', 'roles/permissions').expect(200)).body as {
@@ -82,17 +96,23 @@ describe.skipIf(!hasDatabase)('collections page', () => {
   }
 
   it.each(['owner', 'manager', 'accountant'] as const)('the cards: %s', async (who) => {
-    expect(await cardsFromReports(who, NOVEMBER)).toMatchSnapshot();
+    const cards = await cardsFromReports(who, NOVEMBER);
+    expect(cards).toMatchSnapshot();
+    expect(await summary(who)).toEqual(cards);
   });
 
   it('the cards on the first minutes of a fiscal year in Dhaka, still 30 June in UTC', async () => {
     await books.at(new Date('2027-06-30T18:30:00.000Z'));
-    expect(await cardsFromReports('owner', rangesOf('2027-07-01', '2027-07-01'))).toMatchSnapshot();
+    const cards = await cardsFromReports('owner', rangesOf('2027-07-01', '2027-07-01'));
+    expect(cards).toMatchSnapshot();
+    expect(await summary('owner')).toEqual(cards);
     await books.at(noon(TODAY));
   });
 
   it.each(['owner', 'manager', 'accountant'] as const)('what is due, by row: %s', async (who) => {
-    expect([await duesFromCustomers(who, 1), await duesFromCustomers(who, 2)]).toMatchSnapshot();
+    const dues = [await duesFromCustomers(who, 1), await duesFromCustomers(who, 2)];
+    expect(dues).toMatchSnapshot();
+    expect([await duesInList(who, 1), await duesInList(who, 2)]).toEqual(dues);
   });
 
   it.each([[['customer.view']], [['customer.due.view']], [['customer.view', 'customer.due.view']]])(
@@ -101,6 +121,54 @@ describe.skipIf(!hasDatabase)('collections page', () => {
       await letSalesmanSee(permissions);
       const dues = await duesFromCustomers('salesman', 1);
       expect(Object.values(dues).some((due) => due !== undefined)).toBe(permissions.length === 2);
+      expect(await duesInList('salesman', 1)).toEqual(dues);
+      if (permissions.length < 2) {
+        const response = await books.read('salesman', 'collections').expect(200);
+        expect(JSON.stringify(response.body)).not.toContain('currentBalance');
+      }
     },
   );
+
+  it('the cards are refused like the report: no report.view, another business, signed out', async () => {
+    await books.read('salesman', 'collections/summary').expect(403);
+    await books.read('manager', 'collections/summary', books.neighbour.slug).expect(403);
+    const signedOut = `/api/v1${books.path('collections/summary')}`;
+    await request(books.t.server).get(signedOut).expect(401);
+  });
+
+  it('shows the neighbour only their own', async () => {
+    const own = { totalAmount: '99999.00', totalFreightAmount: '0.00' };
+    const cards = await books.read('owner', 'collections/summary', books.neighbour.slug);
+    expect(cards.body).toEqual({ today: own, thisMonth: own, thisFiscalYear: own, total: own });
+    const theirs = await books.read('owner', 'collections', books.neighbour.slug).expect(200);
+    // 500 bags at 700, less what was paid.
+    expect((theirs.body as ListBody).items.map((row) => row.customer.currentBalance)).toEqual([
+      '250001.00',
+    ]);
+  });
+
+  it('reads the collections once for the cards, and nothing more for what is due', async () => {
+    const { raw } = books.t.prisma as unknown as { raw: PrismaClient<'query'> };
+    let queries = 0;
+    raw.$on('query', () => {
+      queries += 1;
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const count = async (run: (access: BusinessAccess) => Promise<unknown>, ...may: string[]) => {
+      const access = { businessId: books.shop.id, permissions: new Set(may) };
+      await settle(); // the events of the last queries arrive just after their answers
+      queries = 0;
+      await run(access as unknown as BusinessAccess);
+      await settle();
+      return queries;
+    };
+    const cards = books.t.app.get(SalesSummaryService);
+    const collections = books.t.app.get(CollectionsService);
+    const page = { page: 1 } as Parameters<CollectionsService['list']>[1];
+    await count((access) => cards.collections(access)); // the settings are read (and kept) once
+    // The four reports it stands for took 32.
+    expect(await count((access) => cards.collections(access))).toBe(2);
+    const without = await count((access) => collections.list(access, page));
+    expect(await count((access) => collections.list(access, page), 'customer.view')).toBe(without);
+  });
 });
