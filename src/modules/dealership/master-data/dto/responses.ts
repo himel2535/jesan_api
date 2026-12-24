@@ -107,6 +107,18 @@ export class SupplierResponse {
   @Expose() updatedAt!: string;
 }
 
+/** All suppliers of the business together (`supplier.due.view`). */
+export class SupplierSummaryResponse {
+  @Expose() supplierCount!: number;
+  @Expose() due!: string;
+  @Expose() dueCount!: number;
+  @Expose() advance!: string;
+  @Expose() advanceCount!: number;
+  @Expose() openingBalance!: string;
+  @Expose() purchasedAmount!: string;
+  @Expose() paidAmount!: string;
+}
+
 export class SupplierListResponse {
   @Expose() @Type(() => SupplierResponse) items!: SupplierResponse[];
   @Expose() page!: number;

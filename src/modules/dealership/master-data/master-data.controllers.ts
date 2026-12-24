@@ -27,6 +27,7 @@ import {
   ProductResponse,
   SupplierListResponse,
   SupplierResponse,
+  SupplierSummaryResponse,
   UnitListResponse,
 } from './dto/responses';
 import { Actor } from './master-data.common';
@@ -186,6 +187,14 @@ export class SuppliersController {
   @SerializeWith(SupplierListResponse)
   list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
     return this.suppliers.list(access, query);
+  }
+
+  /** Before `:id`, or "summary" would be read as an id. */
+  @Get('summary')
+  @RequirePermission('supplier.due.view')
+  @SerializeWith(SupplierSummaryResponse)
+  summary(@CurrentAccess() access: BusinessAccess) {
+    return this.suppliers.summary(access);
   }
 
   @Get(':id')

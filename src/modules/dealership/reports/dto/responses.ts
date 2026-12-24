@@ -484,6 +484,38 @@ export class CombinedTransactionsResponse {
   commissions!: CombinedCommissionLine[];
 }
 
+class CombinedSupplierTotals {
+  @Expose() dueAtStart!: string;
+  @Expose() advanceAtStart!: string;
+  /** Signed: what all suppliers together were owed (`dueAtStart - advanceAtStart`). */
+  @Expose() opening!: string;
+  @Expose() purchased!: string;
+  @Expose() paidAtPurchase!: string;
+  @Expose() paidLater!: string;
+  /** `paidAtPurchase + paidLater`. */
+  @Expose() paid!: string;
+  /** Signed: `opening + purchased - paid`, also `dueAtEnd - advanceAtEnd`. */
+  @Expose() closing!: string;
+  @Expose() dueAtEnd!: string;
+  @Expose() dueCount!: number;
+  @Expose() advanceAtEnd!: string;
+  @Expose() advanceCount!: number;
+}
+
+/** One supplier in the window; a negative balance is an advance we paid. */
+class CombinedSupplierLine {
+  @Expose() @Type(() => PartyRef) supplier!: PartyRef;
+  @Expose() opening!: string;
+  @Expose() purchased!: string;
+  @Expose() paid!: string;
+  @Expose() closing!: string;
+}
+
+export class CombinedSuppliersResponse {
+  @Expose() @Type(() => CombinedSupplierTotals) totals!: CombinedSupplierTotals;
+  @Expose() @Type(() => CombinedSupplierLine) items!: CombinedSupplierLine[];
+}
+
 /**
  * Everything of one window side by side. `detail` is `transaction` (up to 7 days: every record on
  * its own line, in `transactions`, and one row per day in `rows` for the trend line), `day`
@@ -497,6 +529,9 @@ export class CombinedReportResponse {
   @Expose() @Type(() => CombinedTotalsResponse) totals!: CombinedTotalsResponse;
   @Expose() @Type(() => CombinedPreviousResponse) previous!: CombinedPreviousResponse;
   @Expose() @Type(() => CombinedChangeResponse) change!: CombinedChangeResponse;
+  @VisibleWith('supplier.due.view')
+  @Type(() => CombinedSuppliersResponse)
+  suppliers?: CombinedSuppliersResponse;
   @Expose() @Type(() => CombinedRowResponse) rows!: CombinedRowResponse[];
   /**
    * By day or transaction: the typed opening-balance months inside the window as one row (key
