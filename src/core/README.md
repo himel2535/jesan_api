@@ -19,6 +19,7 @@
 - `access/`: Settings API: রোলের অনুমতি, ইউজার তৈরি ও ব্যবস্থাপনা।
 - `audit/`: শুধু-যোগ-হয় audit log।
 - `approvals/`: সংশোধন ও বাতিলের অনুরোধ (maker-checker), handler registry।
+- `backup/`: পূর্ণ ব্যাকআপ: সব ব্যবসার হিসাব PDF ও Excel-এ, এক ZIP-এ। core শুধু সারণি (`BackupSheet`) লিখতে জানে; কোন সারণিতে কী, তা প্রতিটা module `BackupRegistry`-তে নিজের `BackupSource` দিয়ে দেয়।
 - `errors/`: ত্রুটির স্থির `code` ও `field` (সাহায্যকারী, validation pipe, global filter)।
 
 Core টেবিল (`prisma/schema.prisma`): `businesses`, `users`, `roles`, `user_business_access`, `permissions`, `role_permissions`, `sessions`, `audit_logs`।

@@ -148,6 +148,8 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET    | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
 | POST   | `/auth/change-password`                                                                                                               | হ্যাঁ                 | -                                                                                                                       | 204                                               |
 | POST   | `/admin/reset-database`                                                                                                               | হ্যাঁ                 | শুধু platform owner + `ALLOW_DB_RESET=true` (শুধু development)                                                              | 200                                               |
+| GET    | `/admin/backup`                                                                                                                       | হ্যাঁ                 | শুধু platform owner                                                                                                       | 200                                               |
+| POST   | `/admin/backup`                                                                                                                       | হ্যাঁ                 | শুধু platform owner + নিজের পাসওয়ার্ড                                                                                      | 200 (ZIP)                                         |
 | GET    | `/b/:businessSlug/roles/permissions`                                                                                                  | হ্যাঁ                 | `roles.manage` (owner-only)                                                                                             | 200                                               |
 | PUT    | `/b/:businessSlug/roles/:roleKey/permissions`                                                                                         | হ্যাঁ                 | `roles.manage` (owner-only)                                                                                             | 200                                               |
 | GET    | `/b/:businessSlug/users?page=1`                                                                                                       | হ্যাঁ                 | `users.view`                                                                                                            | 200                                               |
@@ -3457,6 +3459,41 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ---
 
+## ১৪-গ২. পূর্ণ ব্যাকআপ (নতুন ২০২৬-১২-২৪)
+
+সব ব্যবসার সব হিসাব মানুষের পড়ার মতো ফাইলে, যাতে software বা ইন্টারনেট না থাকলেও খাতায় বা Excel-এ ব্যবসা চালানো যায়। এই ফাইল থেকে software-এ ডেটা **ফেরানো যায় না**। শুধু platform owner; কোনো environment সুইচ লাগে না।
+
+### `GET /admin/backup`
+
+শেষ সম্পূর্ণ ব্যাকআপ কখন পাঠানো হয়েছে; একটাও না হলে `null`।
+
+```json
+{ "lastBackupAt": "2026-12-24T08:49:21.412Z" }
+```
+
+### `POST /admin/backup`
+
+```json
+{ "password": "নিজের পাসওয়ার্ড", "language": "bn" }
+```
+
+`language`: `en` বা `bn` (ফাইলের ভাষা)। মিনিটে ৫টির বেশি অনুরোধে 429; ১৫ মিনিটে ৫ বার পাসওয়ার্ড ভুল হলে ১৫ মিনিটের জন্য 429 `RATE_LIMITED`।
+
+সফল 200: `Content-Type: application/zip`, `Content-Disposition: attachment; filename="business-backup-YYYY-MM-DD.zip"`, `Cache-Control: no-store`। ZIP-এ প্রতিটা ব্যবসার আলাদা ফোল্ডার:
+
+- `<ব্যবসা> <তারিখ>.pdf`: প্রিন্ট করে খাতা শুরু করার জন্য। আগে এই মুহূর্তের অবস্থা (নগদ, প্রতিটা অ্যাকাউন্ট, স্টক, পাওনা, দেনা, ঋণ, পুঁজি), তারপর প্রতিটা গ্রাহক, সরবরাহকারী, টাকার জায়গা ও পণ্যের খাতা, শেষে সব রেকর্ড। ২০ হাজারের বেশি লাইন হলে PDF সাম্প্রতিক লাইন রাখে ও আগের জের টানে; প্রথম পাতায় তা লেখা থাকে।
+- `<ব্যবসা> <তারিখ>.xlsx`: সবকিছু, প্রতিটা বিষয় আলাদা শিটে, আসল সংখ্যা ও তারিখ হিসেবে।
+
+সব সংখ্যা একই মুহূর্তের (এক snapshot)। বাতিল রেকর্ড "বাতিল" চিহ্নসহ থাকে, যোগফলে ধরা হয় না। পাসওয়ার্ড, session বা ইউজারের লগইনের তথ্য ফাইলে নেই।
+
+প্রথম byte আসতে কয়েক সেকেন্ড, আর বড় ডেটায় পুরোটা নামতে এক মিনিটের কাছাকাছি লাগতে পারে: client-এর timeout লম্বা রাখুন। পাঠানোর মাঝপথে সমস্যা হলে সংযোগ কেটে যায় (আধখানা ফাইল সফল হিসেবে আসে না)।
+
+`audit_logs`-এ `database.backup_started` (পাঠানো শুরুর আগে) ও `database.backup` (পুরোটা পাঠানোর পরে)।
+
+ত্রুটি (সব JSON, প্রথম byte-এর আগে): 403 `BACKUP_FORBIDDEN`; 400 `PASSWORD_INVALID` (`password`); 409 `BACKUP_ALREADY_RUNNING`; 409 `BACKUP_TOO_LARGE`; 409 `BACKUP_UNSUPPORTED`।
+
+---
+
 ## ১৪-ঘ. Development: ডাটাবেস রিসেট
 
 business-এর হিসাব নতুন করে পরীক্ষার জন্য। **সুইচ `ALLOW_DB_RESET=true` না থাকলে (production-এ ডিফল্টে) সবসময় 403।** production-এ চালু করলে সব ব্যবসার সব ডেটা মুছে যায়; কাজ শেষে সুইচ বন্ধ করুন।
@@ -3722,11 +3759,15 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | **লগইন ও পাসওয়ার্ড**                                                                               |           |                                                                          |                                                                                                                                                     |
 | `INVALID_CREDENTIALS`                                                                             | 401       | -                                                                        | লগইন ব্যর্থ (ভুল পাসওয়ার্ড, অজানা ইউজার, নিষ্ক্রিয় বা লক, সবই একই)                                                                                        |
 | `CURRENT_PASSWORD_INCORRECT`                                                                      | 400       | `currentPassword`                                                        | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল                                                                                                                    |
-| `PASSWORD_INVALID`                                                                                | 400       | `password`                                                               | ডাটাবেস রিসেটে পাসওয়ার্ড ভুল                                                                                                                          |
+| `PASSWORD_INVALID`                                                                                | 400       | `password`                                                               | ডাটাবেস রিসেট বা পূর্ণ ব্যাকআপে পাসওয়ার্ড ভুল                                                                                                            |
 | `CONFIRM_TEXT_INVALID`                                                                            | 400       | `confirmText`                                                            | ডাটাবেস রিসেটে লেখা `RESET` নয়                                                                                                                      |
 | `DATABASE_RESET_NOT_ALLOWED`                                                                      | 403       | -                                                                        | `ALLOW_DB_RESET=true` নেই                                                                                                                           |
 | `DATABASE_RESET_FORBIDDEN`                                                                        | 403       | -                                                                        | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না                                                                                                 |
 | `DATABASE_RESET_UNSUPPORTED`                                                                      | 409       | -                                                                        | রিসেট নিরাপদ নয় (রাখা টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে); কিছু মোছা হয়নি                                                                         |
+| `BACKUP_FORBIDDEN`                                                                                | 403       | -                                                                        | পূর্ণ ব্যাকআপ platform owner ছাড়া কেউ নিতে পারেন না                                                                                                    |
+| `BACKUP_ALREADY_RUNNING`                                                                          | 409       | -                                                                        | আরেকটা ব্যাকআপ এখনও তৈরি হচ্ছে (একসাথে একটাই)                                                                                                         |
+| `BACKUP_TOO_LARGE`                                                                                | 409       | -                                                                        | ডেটার তুলনায় সার্ভারের মেমরি কম; চেষ্টা করলে পুরো software বন্ধ হয়ে যেত, তাই শুরুই হয় না                                                                   |
+| `BACKUP_UNSUPPORTED`                                                                              | 409       | -                                                                        | এমন ধরনের ব্যবসা আছে যার ব্যাকআপ লেখা হয়নি; কোনো ব্যবসা বাদ দিয়ে ফাইল দেওয়া হয় না                                                                      |
 | `PASSWORD_TOO_SHORT`                                                                              | 400       | `password` / `newPassword`                                               | নতুন পাসওয়ার্ড ১০ অক্ষরের কম                                                                                                                           |
 | `PASSWORD_TOO_LONG`                                                                               | 400       | `password` / `newPassword`                                               | নতুন পাসওয়ার্ড ১২৮ অক্ষরের বেশি                                                                                                                        |
 | `PASSWORD_MATCHES_IDENTITY`                                                                       | 400       | `password` / `newPassword`                                               | পাসওয়ার্ড ইউজারের নিজের ইমেইল বা ফোন                                                                                                                 |

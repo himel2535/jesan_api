@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ThrottlerException } from '@nestjs/throttler';
 import { AuditService } from '../audit/audit.service';
-import { AttemptTracker } from '../auth/attempt-tracker';
-import { PasswordService } from '../auth/password.service';
+import { PasswordConfirmation } from '../auth/password-confirmation.service';
 import { badRequest, conflict } from '../errors';
 import { PrismaService } from '../database/prisma.service';
 import { AccessResolver } from '../permissions/access-resolver.service';
@@ -27,8 +25,6 @@ export const PRESERVED_TABLES: readonly string[] = [
 /** Prisma's own bookkeeping: never touched, never listed as "emptied". */
 const MIGRATIONS_TABLE = '_prisma_migrations';
 
-const MAX_FAILED_PASSWORDS = 5;
-const LOCK_MS = 15 * 60 * 1000;
 const LOCK_TIMEOUT = '10s';
 const TRANSACTION_TIMEOUT_MS = 60_000;
 
@@ -52,31 +48,14 @@ function quoteIdent(name: string): string {
 export class DatabaseResetService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly passwords: PasswordService,
-    private readonly attempts: AttemptTracker,
+    private readonly passwords: PasswordConfirmation,
     private readonly audit: AuditService,
     private readonly resolver: AccessResolver,
   ) {}
 
   async reset(actor: ResetActor, password: string, confirmText: string): Promise<ResetResult> {
     const db = this.prisma.client;
-    const user = await db.user.findUnique({
-      where: { id: actor.userId },
-      select: { passwordHash: true },
-    });
-    const key = `dbreset:${actor.userId}`;
-    if (this.attempts.isLocked(key)) {
-      throw new ThrottlerException();
-    }
-    if (!user || !(await this.passwords.verify(user.passwordHash, password))) {
-      this.attempts.fail(key, {
-        limit: MAX_FAILED_PASSWORDS,
-        windowMs: LOCK_MS,
-        lockMs: LOCK_MS,
-      });
-      throw badRequest('PASSWORD_INVALID', 'Password is incorrect', 'password');
-    }
-    this.attempts.clear(key);
+    await this.passwords.confirm('dbreset', actor.userId, password);
     if (confirmText !== RESET_CONFIRM_TEXT) {
       throw badRequest('CONFIRM_TEXT_INVALID', 'Confirmation text does not match', 'confirmText');
     }

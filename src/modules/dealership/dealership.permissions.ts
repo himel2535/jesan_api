@@ -40,7 +40,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
   'InventoryBackfillRun',
-];
+] as const;
 
 /**
  * Permissions of the dealership module (declarations only, no features yet).

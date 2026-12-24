@@ -9,6 +9,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthSettings } from './auth.settings';
 import { OriginChecker } from './origin-checker';
+import { PasswordConfirmation } from './password-confirmation.service';
 import { PasswordService } from './password.service';
 import { RevocationList } from './revocation-list';
 import { SessionService } from './session.service';
@@ -43,10 +44,12 @@ const SECOND_MS = 1000;
     RevocationList,
     OriginChecker,
     AttemptTracker,
+    PasswordConfirmation,
   ],
   exports: [
     AuthSettings,
     AttemptTracker,
+    PasswordConfirmation,
     PasswordService,
     TokenService,
     SessionService,

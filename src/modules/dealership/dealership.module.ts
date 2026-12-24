@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../../core/approvals/approvals.module';
 import { ChangeHandlerRegistry } from '../../core/approvals/change-handler.registry';
+import { BackupModule } from '../../core/backup/backup.module';
+import { BackupRegistry } from '../../core/backup/backup.registry';
 import { registerTenantModels } from '../../core/database/tenant-scope';
 import { PermissionRegistry } from '../../core/permissions/permission-registry';
 import { PermissionsModule } from '../../core/permissions/permissions.module';
@@ -21,6 +23,7 @@ import {
 import { DealershipContext } from './master-data/master-data.context';
 import { ProductsService } from './master-data/products.service';
 import { SuppliersService } from './master-data/suppliers.service';
+import { DealershipBackupSource } from './backup/dealership-backup.source';
 import { DEALERSHIP_PERMISSIONS, DEALERSHIP_TENANT_MODELS } from './dealership.permissions';
 import { AccountsController } from './accounts/accounts.controller';
 import { AccountsService } from './accounts/accounts.service';
@@ -116,7 +119,7 @@ import { PaymentAccountsController } from './accounts/payment-accounts.controlle
 import { PaymentAccountsService } from './accounts/payment-accounts.service';
 
 @Module({
-  imports: [PermissionsModule, ApprovalsModule],
+  imports: [PermissionsModule, ApprovalsModule, BackupModule],
   controllers: [
     ProductUnitsController,
     ProductCategoriesController,
@@ -206,6 +209,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     PaymentAccountsService,
     LoansService,
     BalanceSheetService,
+    DealershipBackupSource,
   ],
 })
 export class DealershipModule {
@@ -219,6 +223,8 @@ export class DealershipModule {
     deliveryHandler: DeliveryChangeHandler,
     collectionHandler: CollectionChangeHandler,
     expenseHandler: ExpenseChangeHandler,
+    backups: BackupRegistry,
+    backupSource: DealershipBackupSource,
   ) {
     registry.register(DEALERSHIP_PERMISSIONS);
     registerTenantModels(DEALERSHIP_TENANT_MODELS);
@@ -239,5 +245,7 @@ export class DealershipModule {
     // Expenses and their kinds (Step 6).
     changeHandlers.register(expenseHandler);
     changeHandlers.register(expenseCategoryChangeHandler);
+    // Settings → full backup: everything a dealership has recorded, in readable files.
+    backups.register(backupSource);
   }
 }
