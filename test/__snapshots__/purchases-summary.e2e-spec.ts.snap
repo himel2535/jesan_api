@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`purchases page cards > manager 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "539785.00",
+    "totalQuantity": "935",
+  },
+  "thisMonth": {
+    "totalAmount": "67100.00",
+    "totalQuantity": "100",
+  },
+  "today": {
+    "totalAmount": "34260.00",
+    "totalQuantity": "60",
+  },
+  "total": {
+    "totalAmount": "1433985.00",
+    "totalQuantity": "2515",
+  },
+}
+`;
+
+exports[`purchases page cards > on the first minutes of a fiscal year in Dhaka, still 30 June in UTC 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "0.00",
+    "totalQuantity": "0",
+  },
+  "thisMonth": {
+    "totalAmount": "0.00",
+    "totalQuantity": "0",
+  },
+  "today": {
+    "totalAmount": "0.00",
+    "totalQuantity": "0",
+  },
+  "total": {
+    "totalAmount": "1433985.00",
+    "totalQuantity": "2515",
+  },
+}
+`;
+
+exports[`purchases page cards > owner 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "539785.00",
+    "totalQuantity": "935",
+  },
+  "thisMonth": {
+    "totalAmount": "67100.00",
+    "totalQuantity": "100",
+  },
+  "today": {
+    "totalAmount": "34260.00",
+    "totalQuantity": "60",
+  },
+  "total": {
+    "totalAmount": "1433985.00",
+    "totalQuantity": "2515",
+  },
+}
+`;
+
+exports[`purchases page cards > salesman 1`] = `
+{
+  "thisFiscalYear": {
+    "totalQuantity": "935",
+  },
+  "thisMonth": {
+    "totalQuantity": "100",
+  },
+  "today": {
+    "totalQuantity": "60",
+  },
+  "total": {
+    "totalQuantity": "2515",
+  },
+}
+`;

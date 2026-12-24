@@ -67,6 +67,19 @@ export class PurchaseSummaryResponse {
   @VisibleWith('product.cost.view') totalAmount!: string;
 }
 
+class PurchaseWindow {
+  @Expose() totalQuantity!: string;
+  @VisibleWith('product.cost.view') totalAmount!: string;
+}
+
+/** The cards of the Purchases page: what `PurchaseSummaryResponse` says for each fixed window. */
+export class PurchaseSummaryWindowsResponse {
+  @Expose() @Type(() => PurchaseWindow) today!: PurchaseWindow;
+  @Expose() @Type(() => PurchaseWindow) thisMonth!: PurchaseWindow;
+  @Expose() @Type(() => PurchaseWindow) thisFiscalYear!: PurchaseWindow;
+  @Expose() @Type(() => PurchaseWindow) total!: PurchaseWindow;
+}
+
 export class PurchaseResponse extends PurchaseListItemResponse {
   @Expose() note!: string | null;
   @Expose() version!: number;

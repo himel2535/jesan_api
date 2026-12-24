@@ -10,6 +10,20 @@ const EARLIER = '2026-11-10';
 /** The day the pages are opened. */
 export const TODAY = '2026-11-20';
 
+export type Window = 'today' | 'thisMonth' | 'thisFiscalYear' | 'total';
+export type Ranges = Record<Window, { from: string; to: string }>;
+
+/** The windows of a page's cards on a day: that day, since the 1st, since 1 July, and all time. */
+export const rangesOf = (today: string, fiscalFrom: string): Ranges => ({
+  today: { from: today, to: today },
+  thisMonth: { from: `${today.slice(0, 7)}-01`, to: today },
+  thisFiscalYear: { from: fiscalFrom, to: today },
+  total: { from: '2000-01-01', to: today },
+});
+
+/** The windows on the day the pages are opened. */
+export const NOVEMBER = rangesOf(TODAY, '2026-07-01');
+
 export type Who = 'owner' | 'manager' | 'accountant' | 'salesman';
 
 interface WithItems {
@@ -61,7 +75,7 @@ export class PageBooks {
   }
 
   async write<T = { id: string }>(
-    method: 'post' | 'patch',
+    method: 'post' | 'patch' | 'put',
     suffix: string,
     body: object,
     { who = 'owner', slug, status }: { who?: Who; slug?: string; status?: number } = {},
@@ -207,6 +221,8 @@ export class PageBooks {
 
     await b.buy(cement, '400', '547', '2026-07-01');
     await b.buy(cement, '250', '559', '2026-10-31');
+    const sentBackInPart = await b.buy(rod, '30', '823', '2026-10-31');
+    const boughtEarlier = await b.buy(rod, '25', '827', '2026-11-04');
     await b.buy(rod, '40', '821', '2026-11-01');
     const wrongPurchase = await b.buy(rod, '40', '999', '2026-11-02');
     // The edges of the fiscal year and of the month.
@@ -230,6 +246,11 @@ export class PageBooks {
     // --- 20 November, the day the pages are opened -----------------------------------------------
     await this.at(noon(TODAY));
     await this.voidIt(`purchases/${wrongPurchase.id}`);
+    // Ten of October's bags go back to the company, and a purchase turns out to be from October.
+    await this.correct(`purchases/${sentBackInPart.id}`, {
+      items: [{ id: sentBackInPart.items[0]?.id, quantity: '20' }],
+    });
+    await this.correct(`purchases/${boughtEarlier.id}`, { purchaseDate: '2026-10-29' });
     await b.buy(cement, '60', '571', TODAY);
     await b.sell(second, cement, '43', '631', TODAY);
     const voidedToday = await b.sell(second, cement, '17', '643', TODAY);

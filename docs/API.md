@@ -180,6 +180,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST | `/b/:businessSlug/purchases` | হ্যাঁ | `purchase.create` + `product.cost.view` | 201 (একই `Idempotency-Key` আবার: 200) |
 | GET | `/b/:businessSlug/purchases?from=&to=&supplierId=&productId=&status=&page=` | হ্যাঁ | `purchase.view` | 200 |
 | GET | `/b/:businessSlug/purchases/summary?from=&to=` | হ্যাঁ | `purchase.view` (টাকায় `product.cost.view`) | 200 |
+| GET | `/b/:businessSlug/purchases/summary/windows` | হ্যাঁ | `purchase.view` (টাকায় `product.cost.view`) | 200 |
 | GET | `/b/:businessSlug/purchases/:id` | হ্যাঁ | `purchase.view` | 200 |
 | PATCH | `/b/:businessSlug/purchases/:id` | হ্যাঁ | নোট/রেফারেন্সে `purchase.create`; তারিখ/বস্তা/দাম/`paidAmount`/`paymentMethod`-এ `purchase.edit` + `reason` | 200 |
 | POST | `/b/:businessSlug/purchases/:id/void` | হ্যাঁ | `purchase.void` | 200 |
@@ -1136,6 +1137,22 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "totalAmount": "5523400.00"
 }
 ```
+
+### `GET purchases/summary/windows`: কেনা পাতার কার্ড
+
+কেনা পাতার সব কার্ড এক উত্তরে (২০২৬-১২-২৪); কোনো query parameter নেই। আজ, চলতি মাস (১ তারিখ থেকে), চলতি অর্থবছর (১ জুলাই থেকে) আর সব মিলিয়ে, সব আজ পর্যন্ত, ব্যবসার সময়-অঞ্চলে।
+
+```json
+{
+  "today": { "totalQuantity": "60", "totalAmount": "34260.00" },
+  "thisMonth": { "totalQuantity": "100", "totalAmount": "67100.00" },
+  "thisFiscalYear": { "totalQuantity": "935", "totalAmount": "539785.00" },
+  "total": { "totalQuantity": "2515", "totalAmount": "1433985.00" }
+}
+```
+
+- অনুমতি: `purchase.view`। প্রতিটা window-র সংখ্যা হুবহু একই তারিখের `GET purchases/summary?from=&to=`-এর (সক্রিয় কেনা + opening balance-এর মাস)।
+- `totalAmount` শুধু `product.cost.view` থাকলে; না থাকলে ঘরটাই উত্তরে নেই।
 
 ### `GET purchases/:id`
 

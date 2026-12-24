@@ -1048,3 +1048,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **window সার্ভারে ঠিক হয়**, ব্যবসার সময়-অঞ্চলে; আগে ব্রাউজার পাঠাত।
 - **index বা migration নেই:** `EXPLAIN ANALYZE`-এ (১ লাখ ডেলিভারি) covering index-এ ১৩.৫ → ১২.৬ ms, প্রতিটা save-এর বাড়তি খরচের তুলনায় কিছু নয়। summary table বা server cache-ও নেই (মালিকের নির্দেশ)।
 - `test/page-books.ts` বাকি পেজগুলোর (কেনা, আদায়, ব্যালেন্সশিট, মূলধন) একই ধরনের টেস্টেও ব্যবহার হবে।
+
+## ২০২৬-১২-২৪ (৫): কেনা পাতার কার্ড এক উত্তরে, `GET purchases/summary/windows` (পারফরম্যান্স, পেজ ২, মালিক অনুমোদিত)
+
+- কার্ডের জন্য `purchases/summary` চারবার ডাকা হতো (৮ query, সাইন-ইন যাচাই বাদে); এখন এক অনুরোধে ২টা: সক্রিয় কেনা দিন ধরে `groupBy`, আর হাতে লেখা মাস। window-গুলো বিক্রি পাতার মতোই `summaryWindows` থেকে, সার্ভারে।
+- পুরনো `purchases/summary?from=&to=` অপরিবর্তিত রইল: যেকোনো তারিখ-সীমার জন্য, আর টেস্ট নতুন উত্তর ওটার সঙ্গেই মেলায় (`test/purchases-summary.e2e-spec.ts`)।
+- migration বা index নেই: covering index-এ কেনার এই query উল্টো ধীর হয়েছিল (১১.৮ → ২০.২ ms)।
