@@ -66,7 +66,8 @@ function profitCheckOf(input: {
  *
  * Every figure comes from a table the rest of the software already keeps and agrees with: the
  * fund from the business ledger (the cash book's closing balance), stock at FIFO cost, the
- * customers' and suppliers' balances, and capital from `capital_entries` and `fund_transfers`.
+ * customers' and suppliers' balances, capital from `capital_entries` and `fund_transfers`, and what
+ * is still owed on `loans`, as on the balance sheet.
  * Nothing here is typed in or kept in a second place.
  *
  * `profitCheck` is the guard against any two pages disagreeing. The finance summary already
@@ -107,6 +108,8 @@ export class FundPositionService {
       customerDue,
       suppliers,
       supplierDue,
+      borrowed,
+      repaid,
     ] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['method', 'accountId', 'direction'],
@@ -143,6 +146,11 @@ export class FundPositionService {
       db.supplier.aggregate({
         where: { businessId, currentBalance: { gt: 0 } },
         _sum: { currentBalance: true },
+      }),
+      db.loan.aggregate({ where: { businessId, status: 'active' }, _sum: { amount: true } }),
+      db.loanRepayment.aggregate({
+        where: { businessId, status: 'active' },
+        _sum: { principal: true },
       }),
     ]);
     // The same figures as `FundService.balance`, from the lines already read.
@@ -225,7 +233,12 @@ export class FundPositionService {
       .add(customerReceivable)
       .add(supplierAdvanceGiven)
       .add(interBusinessReceivable);
-    const liabilitiesTotal = supplierPayable.add(customerAdvanceHeld).add(interBusinessPayable);
+    // Borrowed money is in the fund but was never earned. Interest is an expense, not a debt.
+    const bankLoan = (borrowed._sum.amount ?? ZERO).sub(repaid._sum.principal ?? ZERO);
+    const liabilitiesTotal = supplierPayable
+      .add(customerAdvanceHeld)
+      .add(interBusinessPayable)
+      .add(bankLoan);
     const netWorth = assetsTotal.sub(liabilitiesTotal);
     const retained = netWorth.sub(capitalNet);
 
@@ -286,6 +299,7 @@ export class FundPositionService {
         supplierPayable: moneyString(supplierPayable),
         customerAdvance: moneyString(customerAdvanceHeld),
         interBusinessPayable: moneyString(interBusinessPayable),
+        bankLoan: moneyString(bankLoan),
         total: moneyString(liabilitiesTotal),
       },
       netWorth: moneyString(netWorth),

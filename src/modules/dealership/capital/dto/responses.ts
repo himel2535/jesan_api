@@ -168,6 +168,8 @@ class LiabilitiesBlock {
   @Expose() customerAdvance!: string;
   /** What this business owes the owner's other businesses. */
   @Expose() interBusinessPayable!: string;
+  /** What is still owed to banks and people: loans less the principal paid back. */
+  @Expose() bankLoan!: string;
   @Expose() total!: string;
 }
 
