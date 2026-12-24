@@ -73,3 +73,11 @@ export class BalanceSheetTransactionsResponse {
   /** The sum of every row of the list, not only of this page. */
   @Expose() totalAmount!: string;
 }
+
+/** What was delivered and bought in a period: the `totalAmount` of the two lists. */
+export class BalanceSheetTotalsResponse {
+  @Expose() from!: string;
+  @Expose() to!: string;
+  @Expose() salesAmount!: string;
+  @Expose() purchasesAmount!: string;
+}

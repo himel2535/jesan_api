@@ -1,0 +1,1324 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`balance sheet page > the records: list=in&group=all 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"capital_in","party":"Investor","reference":"CAP-0003","amount":"70000.00"}",
+    "{"date":"2026-11-03","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0003","amount":"25000.00"}",
+    "{"date":"2026-11-05","type":"collection","party":"Shop","reference":"COL-0010","amount":"7800.00"}",
+    "{"date":"2026-11-08","type":"collection","party":"Shop","reference":"COL-0005","amount":"1500.00"}",
+    "{"date":"2026-11-09","type":"collection","party":"Shop","reference":"COL-0008","amount":"23456.00"}",
+    "{"date":"2026-11-10","type":"commission_receipt","party":"Slab","reference":null,"amount":"8200.00"}",
+    "{"date":"2026-11-15","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0002","amount":"10000.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0011","amount":"600.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0012","amount":"15000.00"}",
+    "{"date":"2026-11-20","type":"manual","party":null,"reference":null,"amount":"750.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 10,
+  "totalAmount": "162306.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=all 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-01","type":"capital_in","party":"Investor","reference":"CAP-0001","amount":"900000.00"}",
+    "{"date":"2025-03-31","type":"collection","party":"Shop","reference":"COL-0001","amount":"40000.00"}",
+    "{"date":"2025-06-30","type":"collection","party":"Shop","reference":"COL-0002","amount":"12345.00"}",
+    "{"date":"2025-07-01","type":"collection","party":"Shop","reference":"COL-0003","amount":"98765.00"}",
+    "{"date":"2026-06-30","type":"capital_in","party":"Investor","reference":"CAP-0002","amount":"150000.00"}",
+    "{"date":"2026-06-30","type":"collection","party":"Shop","reference":"COL-0004","amount":"4321.00"}",
+    "{"date":"2026-06-30","type":"commission_receipt","party":"Yearly","reference":null,"amount":"9100.00"}",
+    "{"date":"2026-10-15","type":"loan_in","party":"Lender","reference":"LOAN-0001","amount":"300000.00"}",
+    "{"date":"2026-10-28","type":"collection","party":"Shop","reference":"COL-0009","amount":"3210.00"}",
+    "{"date":"2026-10-31","type":"collection","party":"Shop","reference":"COL-0006","amount":"4444.00"}",
+    "{"date":"2026-11-01","type":"capital_in","party":"Investor","reference":"CAP-0003","amount":"70000.00"}",
+    "{"date":"2026-11-03","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0003","amount":"25000.00"}",
+    "{"date":"2026-11-05","type":"collection","party":"Shop","reference":"COL-0010","amount":"7800.00"}",
+    "{"date":"2026-11-08","type":"collection","party":"Shop","reference":"COL-0005","amount":"1500.00"}",
+    "{"date":"2026-11-09","type":"collection","party":"Shop","reference":"COL-0008","amount":"23456.00"}",
+    "{"date":"2026-11-10","type":"commission_receipt","party":"Slab","reference":null,"amount":"8200.00"}",
+    "{"date":"2026-11-15","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0002","amount":"10000.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0011","amount":"600.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0012","amount":"15000.00"}",
+    "{"date":"2026-11-20","type":"manual","party":null,"reference":null,"amount":"750.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 20,
+  "totalAmount": "1684491.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=capital 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"capital_in","party":"Investor","reference":"CAP-0003","amount":"70000.00"}",
+    "{"date":"2026-11-03","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0003","amount":"25000.00"}",
+    "{"date":"2026-11-15","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0002","amount":"10000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 3,
+  "totalAmount": "105000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=capital 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-01","type":"capital_in","party":"Investor","reference":"CAP-0001","amount":"900000.00"}",
+    "{"date":"2026-06-30","type":"capital_in","party":"Investor","reference":"CAP-0002","amount":"150000.00"}",
+    "{"date":"2026-11-01","type":"capital_in","party":"Investor","reference":"CAP-0003","amount":"70000.00"}",
+    "{"date":"2026-11-03","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0003","amount":"25000.00"}",
+    "{"date":"2026-11-15","type":"transfer_in","party":"Shop pages-next","reference":"FTR-0002","amount":"10000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 5,
+  "totalAmount": "1155000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=collections 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-05","type":"collection","party":"Shop","reference":"COL-0010","amount":"7800.00"}",
+    "{"date":"2026-11-08","type":"collection","party":"Shop","reference":"COL-0005","amount":"1500.00"}",
+    "{"date":"2026-11-09","type":"collection","party":"Shop","reference":"COL-0008","amount":"23456.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0011","amount":"600.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0012","amount":"15000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 5,
+  "totalAmount": "48356.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=collections 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-31","type":"collection","party":"Shop","reference":"COL-0001","amount":"40000.00"}",
+    "{"date":"2025-06-30","type":"collection","party":"Shop","reference":"COL-0002","amount":"12345.00"}",
+    "{"date":"2025-07-01","type":"collection","party":"Shop","reference":"COL-0003","amount":"98765.00"}",
+    "{"date":"2026-06-30","type":"collection","party":"Shop","reference":"COL-0004","amount":"4321.00"}",
+    "{"date":"2026-10-28","type":"collection","party":"Shop","reference":"COL-0009","amount":"3210.00"}",
+    "{"date":"2026-10-31","type":"collection","party":"Shop","reference":"COL-0006","amount":"4444.00"}",
+    "{"date":"2026-11-05","type":"collection","party":"Shop","reference":"COL-0010","amount":"7800.00"}",
+    "{"date":"2026-11-08","type":"collection","party":"Shop","reference":"COL-0005","amount":"1500.00"}",
+    "{"date":"2026-11-09","type":"collection","party":"Shop","reference":"COL-0008","amount":"23456.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0011","amount":"600.00"}",
+    "{"date":"2026-11-20","type":"collection","party":"Shop","reference":"COL-0012","amount":"15000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 11,
+  "totalAmount": "211441.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=commission 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-10","type":"commission_receipt","party":"Slab","reference":null,"amount":"8200.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 1,
+  "totalAmount": "8200.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=commission 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-06-30","type":"commission_receipt","party":"Yearly","reference":null,"amount":"9100.00"}",
+    "{"date":"2026-11-10","type":"commission_receipt","party":"Slab","reference":null,"amount":"8200.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 2,
+  "totalAmount": "17300.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=loans 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [],
+  "to": "2026-11-20",
+  "total": 0,
+  "totalAmount": "0.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=in&group=loans 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-10-15","type":"loan_in","party":"Lender","reference":"LOAN-0001","amount":"300000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 1,
+  "totalAmount": "300000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=all 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"expense","party":"Loan interest","reference":"EXP-0007","amount":"5500.00"}",
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-12","type":"supplier_payment","party":"Transport","reference":"SPAY-0003","amount":"11000.00"}",
+    "{"date":"2026-11-14","type":"manual","party":null,"reference":null,"amount":"320.00"}",
+    "{"date":"2026-11-20","type":"capital_out","party":"Investor","reference":"CAP-0004","amount":"12000.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0002","amount":"1500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0008","amount":"6600.00"}",
+    "{"date":"2026-11-20","type":"loan_out","party":"Lender","reference":"LRP-0002","amount":"30000.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+    "{"date":"2026-11-20","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0004","amount":"6000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 10,
+  "totalAmount": "140020.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=all 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0001","amount":"240000.00"}",
+    "{"date":"2025-06-30","type":"expense","party":"Loan interest","reference":"EXP-0003","amount":"1100.00"}",
+    "{"date":"2025-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0002","amount":"50000.00"}",
+    "{"date":"2026-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0004","amount":"243300.00"}",
+    "{"date":"2026-06-30","type":"expense","party":"Loan interest","reference":"EXP-0004","amount":"2200.00"}",
+    "{"date":"2026-06-30","type":"purchase","party":"Principal Co","reference":"PUR-0003","amount":"106600.00"}",
+    "{"date":"2026-06-30","type":"supplier_payment","party":"Principal Co","reference":"SPAY-0001","amount":"100000.00"}",
+    "{"date":"2026-07-01","type":"expense","party":"Loan interest","reference":"EXP-0005","amount":"3300.00"}",
+    "{"date":"2026-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0005","amount":"218800.00"}",
+    "{"date":"2026-10-29","type":"purchase","party":"Principal Co","reference":"PUR-0008","amount":"20675.00"}",
+    "{"date":"2026-10-31","type":"expense","party":"Loan interest","reference":"EXP-0001","amount":"900.00"}",
+    "{"date":"2026-10-31","type":"expense","party":"Loan interest","reference":"EXP-0006","amount":"4400.00"}",
+    "{"date":"2026-10-31","type":"loan_out","party":"Lender","reference":"LRP-0001","amount":"20000.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0006","amount":"139750.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0007","amount":"16460.00"}",
+    "{"date":"2026-10-31","type":"supplier_payment","party":"Principal Co","reference":"SPAY-0002","amount":"60000.00"}",
+    "{"date":"2026-10-31","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0001","amount":"40000.00"}",
+    "{"date":"2026-11-01","type":"expense","party":"Loan interest","reference":"EXP-0007","amount":"5500.00"}",
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-12","type":"supplier_payment","party":"Transport","reference":"SPAY-0003","amount":"11000.00"}",
+    "{"date":"2026-11-14","type":"manual","party":null,"reference":null,"amount":"320.00"}",
+    "{"date":"2026-11-20","type":"capital_out","party":"Investor","reference":"CAP-0004","amount":"12000.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0002","amount":"1500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0008","amount":"6600.00"}",
+    "{"date":"2026-11-20","type":"loan_out","party":"Lender","reference":"LRP-0002","amount":"30000.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+    "{"date":"2026-11-20","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0004","amount":"6000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 27,
+  "totalAmount": "1407505.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=capital 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-20","type":"capital_out","party":"Investor","reference":"CAP-0004","amount":"12000.00"}",
+    "{"date":"2026-11-20","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0004","amount":"6000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 2,
+  "totalAmount": "18000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=capital 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-10-31","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0001","amount":"40000.00"}",
+    "{"date":"2026-11-20","type":"capital_out","party":"Investor","reference":"CAP-0004","amount":"12000.00"}",
+    "{"date":"2026-11-20","type":"transfer_out","party":"Shop pages-next","reference":"FTR-0004","amount":"6000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 3,
+  "totalAmount": "58000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=expenses 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"expense","party":"Loan interest","reference":"EXP-0007","amount":"5500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0002","amount":"1500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0008","amount":"6600.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 3,
+  "totalAmount": "13600.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=expenses 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-06-30","type":"expense","party":"Loan interest","reference":"EXP-0003","amount":"1100.00"}",
+    "{"date":"2026-06-30","type":"expense","party":"Loan interest","reference":"EXP-0004","amount":"2200.00"}",
+    "{"date":"2026-07-01","type":"expense","party":"Loan interest","reference":"EXP-0005","amount":"3300.00"}",
+    "{"date":"2026-10-31","type":"expense","party":"Loan interest","reference":"EXP-0001","amount":"900.00"}",
+    "{"date":"2026-10-31","type":"expense","party":"Loan interest","reference":"EXP-0006","amount":"4400.00"}",
+    "{"date":"2026-11-01","type":"expense","party":"Loan interest","reference":"EXP-0007","amount":"5500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0002","amount":"1500.00"}",
+    "{"date":"2026-11-20","type":"expense","party":"Loan interest","reference":"EXP-0008","amount":"6600.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 8,
+  "totalAmount": "25500.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=loans 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-20","type":"loan_out","party":"Lender","reference":"LRP-0002","amount":"30000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 1,
+  "totalAmount": "30000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=loans 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-10-31","type":"loan_out","party":"Lender","reference":"LRP-0001","amount":"20000.00"}",
+    "{"date":"2026-11-20","type":"loan_out","party":"Lender","reference":"LRP-0002","amount":"30000.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 2,
+  "totalAmount": "50000.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=supplier_payments 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-12","type":"supplier_payment","party":"Transport","reference":"SPAY-0003","amount":"11000.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 3,
+  "totalAmount": "78100.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=out&group=supplier_payments 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0001","amount":"240000.00"}",
+    "{"date":"2025-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0002","amount":"50000.00"}",
+    "{"date":"2026-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0004","amount":"243300.00"}",
+    "{"date":"2026-06-30","type":"purchase","party":"Principal Co","reference":"PUR-0003","amount":"106600.00"}",
+    "{"date":"2026-06-30","type":"supplier_payment","party":"Principal Co","reference":"SPAY-0001","amount":"100000.00"}",
+    "{"date":"2026-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0005","amount":"218800.00"}",
+    "{"date":"2026-10-29","type":"purchase","party":"Principal Co","reference":"PUR-0008","amount":"20675.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0006","amount":"139750.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0007","amount":"16460.00"}",
+    "{"date":"2026-10-31","type":"supplier_payment","party":"Principal Co","reference":"SPAY-0002","amount":"60000.00"}",
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-12","type":"supplier_payment","party":"Transport","reference":"SPAY-0003","amount":"11000.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 13,
+  "totalAmount": "1273685.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=purchases 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 2,
+  "totalAmount": "67100.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=purchases 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0001","amount":"240000.00"}",
+    "{"date":"2025-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0002","amount":"150300.00"}",
+    "{"date":"2026-03-05","type":"purchase","party":"Principal Co","reference":"PUR-0004","amount":"243300.00"}",
+    "{"date":"2026-06-30","type":"purchase","party":"Principal Co","reference":"PUR-0003","amount":"106600.00"}",
+    "{"date":"2026-07-01","type":"purchase","party":"Principal Co","reference":"PUR-0005","amount":"218800.00"}",
+    "{"date":"2026-10-29","type":"purchase","party":"Principal Co","reference":"PUR-0008","amount":"20675.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0006","amount":"139750.00"}",
+    "{"date":"2026-10-31","type":"purchase","party":"Principal Co","reference":"PUR-0007","amount":"16460.00"}",
+    "{"date":"2026-11-01","type":"purchase","party":"Principal Co","reference":"PUR-0009","amount":"32840.00"}",
+    "{"date":"2026-11-20","type":"purchase","party":"Principal Co","reference":"PUR-0011","amount":"34260.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 10,
+  "totalAmount": "1202985.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=sales 1`] = `
+{
+  "from": "2026-11-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2026-11-01","type":"sale","party":"Shop","reference":"DEL-0007","amount":"43949.00"}",
+    "{"date":"2026-11-08","type":"sale","party":"Shop","reference":"DEL-0010","amount":"10860.00"}",
+    "{"date":"2026-11-20","type":"sale","party":"Shop","reference":"DEL-0011","amount":"27133.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 3,
+  "totalAmount": "81942.00",
+}
+`;
+
+exports[`balance sheet page > the records: list=sales 2`] = `
+{
+  "from": "2000-01-01",
+  "page": 1,
+  "pageSize": 2000,
+  "rows": [
+    "{"date":"2025-03-12","type":"sale","party":"Shop","reference":"DEL-0001","amount":"72360.00"}",
+    "{"date":"2025-06-30","type":"sale","party":"Shop","reference":"DEL-0002","amount":"22459.00"}",
+    "{"date":"2025-07-01","type":"sale","party":"Shop","reference":"DEL-0003","amount":"128921.00"}",
+    "{"date":"2026-06-30","type":"sale","party":"Shop","reference":"DEL-0004","amount":"11791.00"}",
+    "{"date":"2026-07-01","type":"sale","party":"Shop","reference":"DEL-0005","amount":"55783.00"}",
+    "{"date":"2026-10-20","type":"sale","party":"Shop","reference":"DEL-0008","amount":"17777.00"}",
+    "{"date":"2026-10-31","type":"sale","party":"Shop","reference":"DEL-0006","amount":"43190.00"}",
+    "{"date":"2026-11-01","type":"sale","party":"Shop","reference":"DEL-0007","amount":"43949.00"}",
+    "{"date":"2026-11-08","type":"sale","party":"Shop","reference":"DEL-0010","amount":"10860.00"}",
+    "{"date":"2026-11-20","type":"sale","party":"Shop","reference":"DEL-0011","amount":"27133.00"}",
+  ],
+  "to": "2026-11-20",
+  "total": 10,
+  "totalAmount": "434223.00",
+}
+`;
+
+exports[`balance sheet page > the sheet of the neighbour 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "70999.00",
+      "customerReceivable": "250001.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "-200000.00",
+      "supplierAdvance": "0.00",
+      "total": "121000.00",
+    },
+    "equity": {
+      "capital": "-19000.00",
+      "retained": "150000.00",
+      "total": "131000.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "-10000.00",
+      "supplierPayable": "0.00",
+      "total": "-10000.00",
+    },
+    "liabilitiesAndEquity": "121000.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "-289001.00",
+      "customerReceivable": "250001.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "200000.00",
+      "supplierAdvance": "0.00",
+      "total": "161000.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "150000.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-20",
+    "equity": {
+      "capital": "-19000.00",
+      "retained": "150000.00",
+      "total": "131000.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "30000.00",
+      "supplierPayable": "0.00",
+      "total": "30000.00",
+    },
+    "liabilitiesAndEquity": "161000.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "-360000.00",
+      "customerReceivable": "0.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "400000.00",
+      "supplierAdvance": "0.00",
+      "total": "40000.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "0.00",
+    },
+    "costComplete": true,
+    "date": "2026-10-31",
+    "equity": {
+      "capital": "0.00",
+      "retained": "0.00",
+      "total": "0.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "40000.00",
+      "supplierPayable": "0.00",
+      "total": "40000.00",
+    },
+    "liabilitiesAndEquity": "40000.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet on the first minutes of a fiscal year in Dhaka, still 30 June in UTC 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "0.00",
+      "customerReceivable": "0.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "0.00",
+      "supplierAdvance": "0.00",
+      "total": "0.00",
+    },
+    "equity": {
+      "capital": "0.00",
+      "retained": "0.00",
+      "total": "0.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "0.00",
+    },
+    "liabilitiesAndEquity": "0.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2027-07-01",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2027-06-30",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: before there was anything 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "1081600.00",
+      "customerReceivable": "0.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "240000.00",
+      "supplierAdvance": "0.00",
+      "total": "1321600.00",
+    },
+    "equity": {
+      "capital": "900000.00",
+      "retained": "421600.00",
+      "total": "1321600.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "0.00",
+    },
+    "liabilitiesAndEquity": "1321600.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "1081600.00",
+      "customerReceivable": "7000.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "240000.00",
+      "supplierAdvance": "2500.00",
+      "total": "1331100.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "420900.00",
+    },
+    "costComplete": true,
+    "date": "2025-03-05",
+    "equity": {
+      "capital": "900000.00",
+      "retained": "420900.00",
+      "total": "1320900.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "10200.00",
+    },
+    "liabilitiesAndEquity": "1331100.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "0.00",
+      "customerReceivable": "7000.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "0.00",
+      "supplierAdvance": "2500.00",
+      "total": "9500.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "-700.00",
+    },
+    "costComplete": true,
+    "date": "2024-06-30",
+    "equity": {
+      "capital": "0.00",
+      "retained": "-700.00",
+      "total": "-700.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "10200.00",
+    },
+    "liabilitiesAndEquity": "9500.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: last fiscal year 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "248765.00",
+      "cash": "72921.00",
+      "customerReceivable": "37626.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "388377.00",
+      "supplierAdvance": "0.00",
+      "total": "747689.00",
+    },
+    "equity": {
+      "capital": "150000.00",
+      "retained": "597389.00",
+      "total": "747389.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "300.00",
+      "total": "300.00",
+    },
+    "liabilitiesAndEquity": "747689.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "261110.00",
+      "cash": "1193421.00",
+      "customerReceivable": "87100.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "553017.00",
+      "supplierAdvance": "2500.00",
+      "total": "2097148.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "1036648.00",
+    },
+    "costComplete": true,
+    "date": "2026-06-30",
+    "equity": {
+      "capital": "1050000.00",
+      "retained": "1036648.00",
+      "total": "2086648.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9300.00",
+      "total": "10500.00",
+    },
+    "liabilitiesAndEquity": "2097148.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "12345.00",
+      "cash": "1120500.00",
+      "customerReceivable": "49474.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "164640.00",
+      "supplierAdvance": "2500.00",
+      "total": "1349459.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "439259.00",
+    },
+    "costComplete": true,
+    "date": "2025-06-30",
+    "equity": {
+      "capital": "900000.00",
+      "retained": "439259.00",
+      "total": "1339259.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "10200.00",
+    },
+    "liabilitiesAndEquity": "1349459.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: last month 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "295600.00",
+      "cash": "-290131.00",
+      "customerReceivable": "53313.00",
+      "interBusinessReceivable": "40000.00",
+      "stock": "115702.00",
+      "supplierAdvance": "59700.00",
+      "total": "274184.00",
+    },
+    "equity": {
+      "capital": "0.00",
+      "retained": "-5516.00",
+      "total": "-5516.00",
+    },
+    "liabilities": {
+      "bankLoan": "280000.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "-300.00",
+      "total": "279700.00",
+    },
+    "liabilitiesAndEquity": "274184.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "556710.00",
+      "cash": "668790.00",
+      "customerReceivable": "196196.00",
+      "interBusinessReceivable": "40000.00",
+      "stock": "843839.00",
+      "supplierAdvance": "62200.00",
+      "total": "2367735.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-12445.00",
+      "expectedRetained": "1039980.00",
+    },
+    "costComplete": true,
+    "date": "2026-10-31",
+    "equity": {
+      "capital": "1050000.00",
+      "retained": "1027535.00",
+      "total": "2077535.00",
+    },
+    "liabilities": {
+      "bankLoan": "280000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "290200.00",
+    },
+    "liabilitiesAndEquity": "2367735.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "261110.00",
+      "cash": "958921.00",
+      "customerReceivable": "142883.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "728137.00",
+      "supplierAdvance": "2500.00",
+      "total": "2093551.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "1033051.00",
+    },
+    "costComplete": true,
+    "date": "2026-09-30",
+    "equity": {
+      "capital": "1050000.00",
+      "retained": "1033051.00",
+      "total": "2083051.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9300.00",
+      "total": "10500.00",
+    },
+    "liabilitiesAndEquity": "2093551.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: the first day of a fiscal year 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "98765.00",
+      "cash": "-50000.00",
+      "customerReceivable": "30156.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "49020.00",
+      "supplierAdvance": "0.00",
+      "total": "127941.00",
+    },
+    "equity": {
+      "capital": "0.00",
+      "retained": "27641.00",
+      "total": "27641.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "100300.00",
+      "total": "100300.00",
+    },
+    "liabilitiesAndEquity": "127941.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "111110.00",
+      "cash": "1070500.00",
+      "customerReceivable": "79630.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "213660.00",
+      "supplierAdvance": "2500.00",
+      "total": "1477400.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "466900.00",
+    },
+    "costComplete": true,
+    "date": "2025-07-01",
+    "equity": {
+      "capital": "900000.00",
+      "retained": "466900.00",
+      "total": "1366900.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "109300.00",
+      "total": "110500.00",
+    },
+    "liabilitiesAndEquity": "1477400.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "12345.00",
+      "cash": "1120500.00",
+      "customerReceivable": "49474.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "164640.00",
+      "supplierAdvance": "2500.00",
+      "total": "1349459.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "439259.00",
+    },
+    "costComplete": true,
+    "date": "2025-06-30",
+    "equity": {
+      "capital": "900000.00",
+      "retained": "439259.00",
+      "total": "1339259.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "10200.00",
+    },
+    "liabilitiesAndEquity": "1349459.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: this fiscal year 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "335056.00",
+      "cash": "-541801.00",
+      "customerReceivable": "142682.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "302018.00",
+      "supplierAdvance": "61700.00",
+      "total": "329655.00",
+    },
+    "equity": {
+      "capital": "77000.00",
+      "retained": "11955.00",
+      "total": "88955.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "-9300.00",
+      "total": "240700.00",
+    },
+    "liabilitiesAndEquity": "329655.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-20",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "261110.00",
+      "cash": "1193421.00",
+      "customerReceivable": "87100.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "553017.00",
+      "supplierAdvance": "2500.00",
+      "total": "2097148.00",
+    },
+    "check": {
+      "balanced": true,
+      "difference": "0.00",
+      "expectedRetained": "1036648.00",
+    },
+    "costComplete": true,
+    "date": "2026-06-30",
+    "equity": {
+      "capital": "1050000.00",
+      "retained": "1036648.00",
+      "total": "2086648.00",
+    },
+    "liabilities": {
+      "bankLoan": "0.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9300.00",
+      "total": "10500.00",
+    },
+    "liabilitiesAndEquity": "2097148.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: this month 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "39456.00",
+      "cash": "-17170.00",
+      "customerReceivable": "33586.00",
+      "interBusinessReceivable": "-10000.00",
+      "stock": "11196.00",
+      "supplierAdvance": "2000.00",
+      "total": "59068.00",
+    },
+    "equity": {
+      "capital": "77000.00",
+      "retained": "21068.00",
+      "total": "98068.00",
+    },
+    "liabilities": {
+      "bankLoan": "-30000.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "-9000.00",
+      "total": "-39000.00",
+    },
+    "liabilitiesAndEquity": "59068.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-20",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "556710.00",
+      "cash": "668790.00",
+      "customerReceivable": "196196.00",
+      "interBusinessReceivable": "40000.00",
+      "stock": "843839.00",
+      "supplierAdvance": "62200.00",
+      "total": "2367735.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-12445.00",
+      "expectedRetained": "1039980.00",
+    },
+    "costComplete": true,
+    "date": "2026-10-31",
+    "equity": {
+      "capital": "1050000.00",
+      "retained": "1027535.00",
+      "total": "2077535.00",
+    },
+    "liabilities": {
+      "bankLoan": "280000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "9000.00",
+      "total": "290200.00",
+    },
+    "liabilitiesAndEquity": "2367735.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: today 1`] = `
+{
+  "change": {
+    "assets": {
+      "bankMobile": "0.00",
+      "cash": "-74010.00",
+      "customerReceivable": "11533.00",
+      "interBusinessReceivable": "0.00",
+      "stock": "-36976.00",
+      "supplierAdvance": "0.00",
+      "total": "-99453.00",
+    },
+    "equity": {
+      "capital": "-18000.00",
+      "retained": "-51453.00",
+      "total": "-69453.00",
+    },
+    "liabilities": {
+      "bankLoan": "-30000.00",
+      "customerAdvance": "0.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "-30000.00",
+    },
+    "liabilitiesAndEquity": "-99453.00",
+  },
+  "current": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-20",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+  "previous": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "725630.00",
+      "customerReceivable": "218249.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "892011.00",
+      "supplierAdvance": "64200.00",
+      "total": "2526256.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "48190.00",
+      "expectedRetained": "1051866.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-19",
+    "equity": {
+      "capital": "1145000.00",
+      "retained": "1100056.00",
+      "total": "2245056.00",
+    },
+    "liabilities": {
+      "bankLoan": "280000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "281200.00",
+    },
+    "liabilitiesAndEquity": "2526256.00",
+  },
+}
+`;
+
+exports[`balance sheet page > the sheet: with nothing to compare 1`] = `
+{
+  "change": null,
+  "current": {
+    "assets": {
+      "bankMobile": "596166.00",
+      "cash": "651620.00",
+      "customerReceivable": "229782.00",
+      "interBusinessReceivable": "30000.00",
+      "stock": "855035.00",
+      "supplierAdvance": "64200.00",
+      "total": "2426803.00",
+    },
+    "check": {
+      "balanced": false,
+      "difference": "-1503.00",
+      "expectedRetained": "1050106.00",
+    },
+    "costComplete": true,
+    "date": "2026-11-20",
+    "equity": {
+      "capital": "1127000.00",
+      "retained": "1048603.00",
+      "total": "2175603.00",
+    },
+    "liabilities": {
+      "bankLoan": "250000.00",
+      "customerAdvance": "1200.00",
+      "interBusinessPayable": "0.00",
+      "supplierPayable": "0.00",
+      "total": "251200.00",
+    },
+    "liabilitiesAndEquity": "2426803.00",
+  },
+  "previous": null,
+}
+`;

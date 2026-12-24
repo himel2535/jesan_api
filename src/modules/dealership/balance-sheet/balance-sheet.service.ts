@@ -6,17 +6,29 @@ import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest } from '../../../core/errors';
 import { resolveDateRange } from '../business-dates';
+import { profitOf } from '../dashboard/dashboard.helpers';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DealershipConfig } from '../dealership.config';
 import { DealershipContext } from '../master-data/master-data.context';
-import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { pageInfo, rowWindow } from '../reports/report-window';
-import { BalanceSheetQueryDto, BalanceSheetTransactionsQueryDto } from './dto/requests';
+import {
+  BalanceSheetPeriodQueryDto,
+  BalanceSheetQueryDto,
+  BalanceSheetTransactionsQueryDto,
+} from './dto/requests';
 
 const ZERO = new Prisma.Decimal(0);
 
 /** Before any business on this platform: the start of the window that means "all time". */
 const ALL_TIME_FROM = '2000-01-01';
+
+/** Enough of a ledger line to know its pocket and whether profit counts it. */
+const LEDGER_BY = [
+  'type',
+  'method',
+  'accountId',
+  'direction',
+] satisfies Prisma.BusinessLedgerEntryScalarFieldEnum[];
 
 type Db = ReturnType<PrismaService['forBusiness']>;
 
@@ -72,6 +84,190 @@ function changeOf(current: Lines, previous: Lines) {
   };
 }
 
+/** What the books hold up to the end of one day: grouped sums, still to be added up. */
+interface Position {
+  costs: Awaited<ReturnType<DashboardService['costsAt']>>[number];
+  ledger: {
+    type: string;
+    method: string | null;
+    accountId: string | null;
+    direction: string;
+    _sum: { amount: Prisma.Decimal | null };
+  }[];
+  customers: { id: string; openingBalance: Prisma.Decimal }[];
+  delivered: { customerId: string; _sum: { totalAmount: Prisma.Decimal | null } }[];
+  collected: { customerId: string; _sum: { amount: Prisma.Decimal | null } }[];
+  suppliers: { id: string; openingBalance: Prisma.Decimal }[];
+  bought: {
+    supplierId: string;
+    _sum: { totalAmount: Prisma.Decimal | null; paidAmount: Prisma.Decimal | null };
+  }[];
+  paid: { supplierId: string; _sum: { amount: Prisma.Decimal | null } }[];
+  capital: { kind: string; _sum: { amount: Prisma.Decimal | null } }[];
+  transfers: {
+    counterpartBusinessId: string;
+    kind: string;
+    side: string;
+    _sum: { amount: Prisma.Decimal | null };
+  }[];
+  borrowed: Prisma.Decimal;
+  repaid: Prisma.Decimal;
+  /** Records dated before `ALL_TIME_FROM`: money the business holds, but in no report's profit. */
+  early: Pick<Position, 'ledger'> & { sales: Prisma.Decimal };
+}
+
+function snapshotOf(config: DealershipConfig, date: string, position: Position) {
+  const { costs, ledger, customers, delivered, collected, suppliers, bought, paid } = position;
+  const { capital, transfers, borrowed, repaid, early } = position;
+  const { typed } = costs;
+
+  // Cash is money of the cash methods (and money with no method) held in no account; the
+  // typed pre-platform months are the owner's hand money too. Everything else is bank/mobile.
+  const openingMonthsNet = typed.collection
+    .add(typed.commission)
+    .sub(typed.purchase)
+    .sub(typed.expense);
+  let cash = openingMonthsNet;
+  let bankMobile = ZERO;
+  for (const row of ledger) {
+    const amount = row._sum.amount ?? ZERO;
+    const signed = row.direction === 'in' ? amount : amount.negated();
+    const isCash =
+      !row.accountId && (row.method === null || config.cashMethodKeys.includes(row.method));
+    if (isCash) cash = cash.add(signed);
+    else bankMobile = bankMobile.add(signed);
+  }
+
+  const byCustomer = new Map(customers.map((row) => [row.id, row.openingBalance]));
+  for (const row of delivered) {
+    const value = byCustomer.get(row.customerId) ?? ZERO;
+    byCustomer.set(row.customerId, value.add(row._sum.totalAmount ?? ZERO));
+  }
+  for (const row of collected) {
+    const value = byCustomer.get(row.customerId) ?? ZERO;
+    byCustomer.set(row.customerId, value.sub(row._sum.amount ?? ZERO));
+  }
+  const receivables = sides(byCustomer.values());
+
+  const bySupplier = new Map(suppliers.map((row) => [row.id, row.openingBalance]));
+  for (const row of bought) {
+    const value = bySupplier.get(row.supplierId) ?? ZERO;
+    bySupplier.set(
+      row.supplierId,
+      value.add(row._sum.totalAmount ?? ZERO).sub(row._sum.paidAmount ?? ZERO),
+    );
+  }
+  for (const row of paid) {
+    const value = bySupplier.get(row.supplierId) ?? ZERO;
+    bySupplier.set(row.supplierId, value.sub(row._sum.amount ?? ZERO));
+  }
+  const payables = sides(bySupplier.values());
+
+  // Loans between the owner's businesses, per counterpart; capital moved is not a debt.
+  const byBusiness = new Map<string, Prisma.Decimal>();
+  let movedIn = ZERO;
+  let movedOut = ZERO;
+  for (const row of transfers) {
+    const amount = row._sum.amount ?? ZERO;
+    if (row.kind === 'capital') {
+      if (row.side === 'in') movedIn = movedIn.add(amount);
+      else movedOut = movedOut.add(amount);
+      continue;
+    }
+    // Money we sent (a loan or a repayment) raises what they owe us; money received lowers it.
+    const value = byBusiness.get(row.counterpartBusinessId) ?? ZERO;
+    byBusiness.set(
+      row.counterpartBusinessId,
+      row.side === 'out' ? value.add(amount) : value.sub(amount),
+    );
+  }
+  const interBusiness = sides(byBusiness.values());
+
+  const capitalOf = (kind: string) =>
+    sum(capital.filter((row) => row.kind === kind).map((row) => row._sum.amount ?? ZERO));
+  const capitalNet = capitalOf('investment')
+    .sub(capitalOf('withdrawal'))
+    .add(movedIn)
+    .sub(movedOut);
+  const stock = costs.closingStockValue;
+  const bankLoan = borrowed.sub(repaid);
+
+  const assetsTotal = sum([
+    cash,
+    bankMobile,
+    stock,
+    receivables.positive,
+    payables.negative,
+    interBusiness.positive,
+  ]);
+  const liabilitiesTotal = sum([
+    payables.positive,
+    receivables.negative,
+    interBusiness.negative,
+    bankLoan,
+  ]);
+  const equityTotal = assetsTotal.sub(liabilitiesTotal);
+  const retained = equityTotal.sub(capitalNet);
+
+  // The reported net profit, from the sales and the ledger lines read above.
+  const booked = (type: string, direction: 'in' | 'out') => {
+    const of = (rows: Position['ledger']) =>
+      sum(
+        rows
+          .filter((row) => row.type === type && row.direction === direction)
+          .map((row) => row._sum.amount ?? ZERO),
+      );
+    return of(ledger).sub(of(early.ledger));
+  };
+  const { netProfit } = profitOf({
+    liveSales: sum(delivered.map((row) => row._sum.totalAmount ?? ZERO)).sub(early.sales),
+    cogs: costs.cogs,
+    expenses: booked('expense', 'out').add(typed.expense),
+    commissionReceived: booked('commission_receipt', 'in').add(typed.commission),
+    typed,
+  });
+  const manualNet = booked('manual', 'out').sub(booked('manual', 'in'));
+  const expectedRetained = netProfit
+    .toDecimalPlaces(2)
+    .sub(manualNet.toDecimalPlaces(2))
+    .add(sum(customers.map((row) => row.openingBalance)))
+    .sub(sum(suppliers.map((row) => row.openingBalance)))
+    .sub(typed.sales.sub(typed.collection));
+  const difference = retained.sub(expectedRetained);
+
+  return {
+    date,
+    assets: {
+      cash: moneyString(cash),
+      bankMobile: moneyString(bankMobile),
+      stock: moneyString(stock),
+      customerReceivable: moneyString(receivables.positive),
+      supplierAdvance: moneyString(payables.negative),
+      interBusinessReceivable: moneyString(interBusiness.positive),
+      total: moneyString(assetsTotal),
+    },
+    liabilities: {
+      supplierPayable: moneyString(payables.positive),
+      customerAdvance: moneyString(receivables.negative),
+      interBusinessPayable: moneyString(interBusiness.negative),
+      bankLoan: moneyString(bankLoan),
+      total: moneyString(liabilitiesTotal),
+    },
+    equity: {
+      capital: moneyString(capitalNet),
+      retained: moneyString(retained),
+      total: moneyString(equityTotal),
+    },
+    liabilitiesAndEquity: moneyString(liabilitiesTotal.add(equityTotal)),
+    check: {
+      expectedRetained: moneyString(expectedRetained),
+      difference: moneyString(difference),
+      balanced: difference.toDecimalPlaces(2).isZero(),
+    },
+    costComplete: costs.costComplete,
+  };
+}
+
 /**
  * The balance sheet of a business at the end of any day, built from the same records every other
  * page reads; nothing is typed in or stored for it.
@@ -94,7 +290,6 @@ export class BalanceSheetService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
-    private readonly openingBalances: OpeningBalancesService,
     private readonly dashboard: DashboardService,
   ) {}
 
@@ -110,9 +305,14 @@ export class BalanceSheetService {
         'compareDate',
       );
     }
-    // One after the other: each snapshot is already a dozen parallel reads.
-    const current = await this.snapshot(access, config, date);
-    const previous = compareDate ? await this.snapshot(access, config, compareDate) : null;
+    const days = compareDate ? [compareDate, date] : [date];
+    for (const to of [...days].reverse()) {
+      resolveDateRange({ from: ALL_TIME_FROM, to }, config.timezone);
+    }
+    const snapshots = await this.snapshots(access, config, days);
+    const current = snapshots.at(-1);
+    if (!current) throw new Error('A balance sheet has at least one day');
+    const previous = compareDate ? (snapshots[0] ?? null) : null;
     return { current, previous, change: previous ? changeOf(current, previous) : null };
   }
 
@@ -233,6 +433,30 @@ export class BalanceSheetService {
     };
   }
 
+  /** What was delivered and bought in the period, whether or not money moved. */
+  async totals(access: BusinessAccess, query: BalanceSheetPeriodQueryDto) {
+    const config = await this.context.config(access.businessId);
+    const { from, to } = resolveDateRange(query, config.timezone);
+    const db = this.prisma.forBusiness(access.businessId);
+    const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    const [sales, purchases] = await Promise.all([
+      db.delivery.aggregate({
+        where: { status: 'active', deliveryDate: range },
+        _sum: { totalAmount: true },
+      }),
+      db.purchase.aggregate({
+        where: { status: 'active', purchaseDate: range },
+        _sum: { totalAmount: true },
+      }),
+    ]);
+    return {
+      from,
+      to,
+      salesAmount: moneyString(sales._sum.totalAmount ?? ZERO),
+      purchasesAmount: moneyString(purchases._sum.totalAmount ?? ZERO),
+    };
+  }
+
   private dayOf(
     value: string | undefined,
     today: string,
@@ -247,197 +471,122 @@ export class BalanceSheetService {
     return value;
   }
 
-  private async snapshot(access: BusinessAccess, config: DealershipConfig, date: string) {
+  /**
+   * The position at the end of each of `days` (oldest first). A later day holds everything the
+   * earlier one does, so the big tables are added up for the stretch between two days only and
+   * carried forward; the small ones are read once, by day.
+   */
+  private async snapshots(access: BusinessAccess, config: DealershipConfig, days: string[]) {
     const db = this.prisma.forBusiness(access.businessId);
-    const upTo = { lte: toDbDate(date) };
     const active = 'active';
+    // The first stretch has no beginning: nothing may be left out of what the business holds.
+    const stretches = days.map((to, at) => {
+      const before = days[at - 1];
+      return { ...(before === undefined ? {} : { gt: toDbDate(before) }), lte: toDbDate(to) };
+    });
+    const last = { lte: toDbDate(days.at(-1) ?? '') };
+    const early = { lt: toDbDate(ALL_TIME_FROM) };
     const [
-      ledger,
-      openingFlows,
-      finance,
+      costs,
+      moved,
+      earlyLedger,
+      earlySales,
       customers,
-      delivered,
-      collected,
       suppliers,
-      bought,
-      paid,
-      capital,
-      transfers,
-      borrowed,
-      repaid,
+      capitalByDay,
+      transfersByDay,
+      loansByDay,
+      repaymentsByDay,
     ] = await Promise.all([
+      this.dashboard.costsAt(access, ALL_TIME_FROM, days),
+      Promise.all(stretches.map((dates) => this.movedIn(db, dates))),
       db.businessLedgerEntry.groupBy({
-        by: ['method', 'accountId', 'direction'],
-        where: { status: active, entryDate: upTo },
+        by: LEDGER_BY,
+        where: { status: active, entryDate: early },
         _sum: { amount: true },
       }),
-      this.openingBalances.flowTotalsInRange(access.businessId, ALL_TIME_FROM, date),
-      this.dashboard.financeSummary(access, { from: ALL_TIME_FROM, to: date }),
+      db.delivery.aggregate({
+        where: { status: active, deliveryDate: early },
+        _sum: { totalAmount: true },
+      }),
       db.customer.findMany({ select: { id: true, openingBalance: true } }),
+      db.supplier.findMany({ select: { id: true, openingBalance: true } }),
+      db.capitalEntry.groupBy({
+        by: ['entryDate', 'kind'],
+        where: { status: active, entryDate: last },
+        _sum: { amount: true },
+      }),
+      db.fundTransfer.groupBy({
+        by: ['entryDate', 'counterpartBusinessId', 'kind', 'side'],
+        where: { status: active, entryDate: last },
+        _sum: { amount: true },
+      }),
+      db.loan.groupBy({
+        by: ['entryDate'],
+        where: { status: active, entryDate: last },
+        _sum: { amount: true },
+      }),
+      db.loanRepayment.groupBy({
+        by: ['entryDate'],
+        where: { status: active, entryDate: last },
+        _sum: { principal: true },
+      }),
+    ]);
+    return days.map((date, at) => {
+      const spent = costs[at];
+      if (!spent) throw new Error('Every day has its costs');
+      const until = <T extends { entryDate: Date }>(rows: T[]) =>
+        rows.filter((row) => fromDbDate(row.entryDate) <= date);
+      const soFar = moved.slice(0, at + 1);
+      return snapshotOf(config, date, {
+        costs: spent,
+        ledger: soFar.flatMap((part) => part.ledger),
+        customers,
+        delivered: soFar.flatMap((part) => part.delivered),
+        collected: soFar.flatMap((part) => part.collected),
+        suppliers,
+        bought: soFar.flatMap((part) => part.bought),
+        paid: soFar.flatMap((part) => part.paid),
+        capital: until(capitalByDay),
+        transfers: until(transfersByDay),
+        borrowed: sum(until(loansByDay).map((row) => row._sum.amount ?? ZERO)),
+        early: { ledger: earlyLedger, sales: earlySales._sum.totalAmount ?? ZERO },
+        repaid: sum(until(repaymentsByDay).map((row) => row._sum.principal ?? ZERO)),
+      });
+    });
+  }
+
+  /** What the ledger and each party moved on `dates`. */
+  private async movedIn(db: Db, dates: Prisma.DateTimeFilter) {
+    const status = 'active';
+    const [ledger, delivered, collected, bought, paid] = await Promise.all([
+      db.businessLedgerEntry.groupBy({
+        by: LEDGER_BY,
+        where: { status, entryDate: dates },
+        _sum: { amount: true },
+      }),
       db.delivery.groupBy({
         by: ['customerId'],
-        where: { status: active, deliveryDate: upTo },
+        where: { status, deliveryDate: dates },
         _sum: { totalAmount: true },
       }),
       db.collection.groupBy({
         by: ['customerId'],
-        where: { status: active, collectionDate: upTo },
+        where: { status, collectionDate: dates },
         _sum: { amount: true },
       }),
-      db.supplier.findMany({ select: { id: true, openingBalance: true } }),
       db.purchase.groupBy({
         by: ['supplierId'],
-        where: { status: active, purchaseDate: upTo },
+        where: { status, purchaseDate: dates },
         _sum: { totalAmount: true, paidAmount: true },
       }),
       db.supplierPayment.groupBy({
         by: ['supplierId'],
-        where: { status: active, paymentDate: upTo },
+        where: { status, paymentDate: dates },
         _sum: { amount: true },
       }),
-      db.capitalEntry.groupBy({
-        by: ['kind'],
-        where: { status: active, entryDate: upTo },
-        _sum: { amount: true },
-      }),
-      db.fundTransfer.groupBy({
-        by: ['counterpartBusinessId', 'kind', 'side'],
-        where: { status: active, entryDate: upTo },
-        _sum: { amount: true },
-      }),
-      db.loan.aggregate({ where: { status: active, entryDate: upTo }, _sum: { amount: true } }),
-      db.loanRepayment.aggregate({
-        where: { status: active, entryDate: upTo },
-        _sum: { principal: true },
-      }),
     ]);
-
-    // Cash is money of the cash methods (and money with no method) held in no account; the
-    // typed pre-platform months are the owner's hand money too. Everything else is bank/mobile.
-    const openingMonthsNet = openingFlows.collection
-      .add(openingFlows.commission)
-      .sub(openingFlows.purchase)
-      .sub(openingFlows.expense);
-    let cash = openingMonthsNet;
-    let bankMobile = ZERO;
-    for (const row of ledger) {
-      const amount = row._sum.amount ?? ZERO;
-      const signed = row.direction === 'in' ? amount : amount.negated();
-      const isCash =
-        !row.accountId && (row.method === null || config.cashMethodKeys.includes(row.method));
-      if (isCash) cash = cash.add(signed);
-      else bankMobile = bankMobile.add(signed);
-    }
-
-    const byCustomer = new Map(customers.map((row) => [row.id, row.openingBalance]));
-    for (const row of delivered) {
-      const value = byCustomer.get(row.customerId) ?? ZERO;
-      byCustomer.set(row.customerId, value.add(row._sum.totalAmount ?? ZERO));
-    }
-    for (const row of collected) {
-      const value = byCustomer.get(row.customerId) ?? ZERO;
-      byCustomer.set(row.customerId, value.sub(row._sum.amount ?? ZERO));
-    }
-    const receivables = sides(byCustomer.values());
-
-    const bySupplier = new Map(suppliers.map((row) => [row.id, row.openingBalance]));
-    for (const row of bought) {
-      const value = bySupplier.get(row.supplierId) ?? ZERO;
-      bySupplier.set(
-        row.supplierId,
-        value.add(row._sum.totalAmount ?? ZERO).sub(row._sum.paidAmount ?? ZERO),
-      );
-    }
-    for (const row of paid) {
-      const value = bySupplier.get(row.supplierId) ?? ZERO;
-      bySupplier.set(row.supplierId, value.sub(row._sum.amount ?? ZERO));
-    }
-    const payables = sides(bySupplier.values());
-
-    // Loans between the owner's businesses, per counterpart; capital moved is not a debt.
-    const byBusiness = new Map<string, Prisma.Decimal>();
-    let movedIn = ZERO;
-    let movedOut = ZERO;
-    for (const row of transfers) {
-      const amount = row._sum.amount ?? ZERO;
-      if (row.kind === 'capital') {
-        if (row.side === 'in') movedIn = movedIn.add(amount);
-        else movedOut = movedOut.add(amount);
-        continue;
-      }
-      // Money we sent (a loan or a repayment) raises what they owe us; money received lowers it.
-      const value = byBusiness.get(row.counterpartBusinessId) ?? ZERO;
-      byBusiness.set(
-        row.counterpartBusinessId,
-        row.side === 'out' ? value.add(amount) : value.sub(amount),
-      );
-    }
-    const interBusiness = sides(byBusiness.values());
-
-    const capitalOf = (kind: string) =>
-      capital.find((row) => row.kind === kind)?._sum.amount ?? ZERO;
-    const capitalNet = capitalOf('investment')
-      .sub(capitalOf('withdrawal'))
-      .add(movedIn)
-      .sub(movedOut);
-    const stock = toDecimal(finance.closingStockValue);
-    const bankLoan = (borrowed._sum.amount ?? ZERO).sub(repaid._sum.principal ?? ZERO);
-
-    const assetsTotal = sum([
-      cash,
-      bankMobile,
-      stock,
-      receivables.positive,
-      payables.negative,
-      interBusiness.positive,
-    ]);
-    const liabilitiesTotal = sum([
-      payables.positive,
-      receivables.negative,
-      interBusiness.negative,
-      bankLoan,
-    ]);
-    const equityTotal = assetsTotal.sub(liabilitiesTotal);
-    const retained = equityTotal.sub(capitalNet);
-
-    const expectedRetained = toDecimal(finance.netProfit)
-      .sub(toDecimal(finance.bridge.manualNet))
-      .add(sum(customers.map((row) => row.openingBalance)))
-      .sub(sum(suppliers.map((row) => row.openingBalance)))
-      .sub(openingFlows.sales.sub(openingFlows.collection));
-    const difference = retained.sub(expectedRetained);
-
-    return {
-      date,
-      assets: {
-        cash: moneyString(cash),
-        bankMobile: moneyString(bankMobile),
-        stock: moneyString(stock),
-        customerReceivable: moneyString(receivables.positive),
-        supplierAdvance: moneyString(payables.negative),
-        interBusinessReceivable: moneyString(interBusiness.positive),
-        total: moneyString(assetsTotal),
-      },
-      liabilities: {
-        supplierPayable: moneyString(payables.positive),
-        customerAdvance: moneyString(receivables.negative),
-        interBusinessPayable: moneyString(interBusiness.negative),
-        bankLoan: moneyString(bankLoan),
-        total: moneyString(liabilitiesTotal),
-      },
-      equity: {
-        capital: moneyString(capitalNet),
-        retained: moneyString(retained),
-        total: moneyString(equityTotal),
-      },
-      liabilitiesAndEquity: moneyString(liabilitiesTotal.add(equityTotal)),
-      check: {
-        expectedRetained: moneyString(expectedRetained),
-        difference: moneyString(difference),
-        balanced: difference.toDecimalPlaces(2).isZero(),
-      },
-      costComplete: finance.costComplete,
-    };
+    return { ledger, delivered, collected, bought, paid };
   }
 
   private async customerNames(db: Db, ids: string[]) {
@@ -465,40 +614,61 @@ export class BalanceSheetService {
       rows.flatMap((row) =>
         row.referenceType === type && row.referenceId ? [row.referenceId] : [],
       );
+    // Ten lines are of a few kinds; a kind that is not among them is not asked for.
+    const some = async <T>(type: string, read: (ids: string[]) => Promise<T[]>): Promise<T[]> => {
+      const ids = idsOf(type);
+      return ids.length > 0 ? read(ids) : [];
+    };
     const [collections, expenses, purchases, payments, capital, transfers, loans, repayments] =
       await Promise.all([
-        db.collection.findMany({
-          where: { id: { in: idsOf('collection') } },
-          select: { id: true, code: true, customer: { select: { nameEn: true } } },
-        }),
-        db.expense.findMany({
-          where: { id: { in: idsOf('expense') } },
-          select: { id: true, code: true, category: { select: { nameEn: true } } },
-        }),
-        db.purchase.findMany({
-          where: { id: { in: idsOf('purchase') } },
-          select: { id: true, code: true, supplier: { select: { nameEn: true } } },
-        }),
-        db.supplierPayment.findMany({
-          where: { id: { in: idsOf('supplier_payment') } },
-          select: { id: true, code: true, supplier: { select: { nameEn: true } } },
-        }),
-        db.capitalEntry.findMany({
-          where: { id: { in: idsOf('capital_entry') } },
-          select: { id: true, code: true, investor: { select: { name: true } } },
-        }),
-        db.fundTransfer.findMany({
-          where: { id: { in: idsOf('fund_transfer') } },
-          select: { id: true, code: true, counterpart: { select: { nameEn: true } } },
-        }),
-        db.loan.findMany({
-          where: { id: { in: idsOf('loan') } },
-          select: { id: true, code: true, lenderName: true },
-        }),
-        db.loanRepayment.findMany({
-          where: { id: { in: idsOf('loan_repayment') } },
-          select: { id: true, code: true, loan: { select: { lenderName: true } } },
-        }),
+        some('collection', (ids) =>
+          db.collection.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, customer: { select: { nameEn: true } } },
+          }),
+        ),
+        some('expense', (ids) =>
+          db.expense.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, category: { select: { nameEn: true } } },
+          }),
+        ),
+        some('purchase', (ids) =>
+          db.purchase.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, supplier: { select: { nameEn: true } } },
+          }),
+        ),
+        some('supplier_payment', (ids) =>
+          db.supplierPayment.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, supplier: { select: { nameEn: true } } },
+          }),
+        ),
+        some('capital_entry', (ids) =>
+          db.capitalEntry.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, investor: { select: { name: true } } },
+          }),
+        ),
+        some('fund_transfer', (ids) =>
+          db.fundTransfer.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, counterpart: { select: { nameEn: true } } },
+          }),
+        ),
+        some('loan', (ids) =>
+          db.loan.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, lenderName: true },
+          }),
+        ),
+        some('loan_repayment', (ids) =>
+          db.loanRepayment.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, code: true, loan: { select: { lenderName: true } } },
+          }),
+        ),
       ]);
     const found = new Map<string, { reference: string; party: string }>();
     const put = (id: string, reference: string, party: string) =>

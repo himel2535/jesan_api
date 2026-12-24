@@ -101,6 +101,33 @@ export function sumDecimals(values: Prisma.Decimal[]): Prisma.Decimal {
 }
 
 /**
+ * Gross and net profit, in the one place that defines them. Months typed by hand from before the
+ * software have no cost of their own, so that month's purchases stand for it (see
+ * `DashboardService.financeSummary`).
+ */
+export function profitOf(input: {
+  liveSales: Prisma.Decimal;
+  cogs: Prisma.Decimal;
+  /** Expenses and commission include the typed months already. */
+  expenses: Prisma.Decimal;
+  commissionReceived: Prisma.Decimal;
+  typed: { sales: Prisma.Decimal; purchase: Prisma.Decimal };
+}) {
+  const typedGross = input.typed.sales.sub(input.typed.purchase);
+  const grossProfit = input.liveSales.sub(input.cogs).add(typedGross);
+  const netProfit = grossProfit.sub(input.expenses).add(input.commissionReceived);
+  return { grossProfit, netProfit };
+}
+
+/** `from` to the last of `days` (oldest first), cut after each of them: no day falls in two. */
+export function spansTo(from: string, days: readonly string[]): CalendarRange[] {
+  return days.map((to, at) => {
+    const before = days[at - 1];
+    return { from: before === undefined ? from : addDays(before, 1), to };
+  });
+}
+
+/**
  * The days covered by any of the ranges, as the fewest ranges that do not overlap (oldest first).
  * Every day appears once, so a sum over them never counts a day twice.
  */

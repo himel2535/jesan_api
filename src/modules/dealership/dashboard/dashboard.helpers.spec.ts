@@ -8,6 +8,7 @@ import {
   monthKey,
   monthKeyOf,
   monthRange,
+  spansTo,
 } from './dashboard.helpers';
 
 const D = (value: string) => new Prisma.Decimal(value);
@@ -101,5 +102,17 @@ describe('mergeRanges', () => {
     const month = range('2026-11-01', '2026-11-10');
     mergeRanges([month, range('2026-11-05', '2026-11-20')]);
     expect(month).toEqual(range('2026-11-01', '2026-11-10'));
+  });
+});
+
+describe('spansTo', () => {
+  it('cuts the days so that each falls in one span only', () => {
+    expect(spansTo('2000-01-01', ['2026-10-31', '2026-11-20'])).toEqual([
+      { from: '2000-01-01', to: '2026-10-31' },
+      { from: '2026-11-01', to: '2026-11-20' },
+    ]);
+    expect(spansTo('2000-01-01', ['2026-11-20'])).toEqual([
+      { from: '2000-01-01', to: '2026-11-20' },
+    ]);
   });
 });

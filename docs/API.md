@@ -20,10 +20,10 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 12. [সংশোধনের অনুরোধ ও অনুমোদন](#১২-সংশোধনের-অনুরোধ-ও-অনুমোদন)
 13. [খরচ, ক্যাশ বই ও মূল রিপোর্ট](#১৩-খরচ-ক্যাশ-বই-ও-মূল-রিপোর্ট)
 14. [হিসাব (Accounts)](#১৪-হিসাব-accounts)
-14-ক. [ড্যাশবোর্ড: নগদ অবস্থান ও মাসিক সারসংক্ষেপ](#১৪-ক-ড্যাশবোর্ড-নগদ-অবস্থান-ও-মাসিক-সারসংক্ষেপ)
-14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
-14-ঘ. [Development: ডাটাবেস রিসেট](#১৪-ঘ-development-ডাটাবেস-রিসেট)
-14-ঙ. [ব্যাংক ও মোবাইল অ্যাকাউন্ট](#১৪-ঙ-ব্যাংক-ও-মোবাইল-অ্যাকাউন্ট-নতুন-২০২৬-১২-২২)
+    14-ক. [ড্যাশবোর্ড: নগদ অবস্থান ও মাসিক সারসংক্ষেপ](#১৪-ক-ড্যাশবোর্ড-নগদ-অবস্থান-ও-মাসিক-সারসংক্ষেপ)
+    14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
+    14-ঘ. [Development: ডাটাবেস রিসেট](#১৪-ঘ-development-ডাটাবেস-রিসেট)
+    14-ঙ. [ব্যাংক ও মোবাইল অ্যাকাউন্ট](#১৪-ঙ-ব্যাংক-ও-মোবাইল-অ্যাকাউন্ট-নতুন-২০২৬-১২-২২)
 15. [ত্রুটির রূপ ও কোড](#১৫-ত্রুটির-রূপ-ও-কোড)
 16. [রোল ও অনুমতি](#১৬-রোল-ও-অনুমতি)
 
@@ -31,16 +31,16 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 
 ## ১. সাধারণ নিয়ম
 
-| বিষয় | মান |
-|---|---|
-| Base URL (লোকাল) | `http://localhost:4000/api/v1` |
-| Request/Response | JSON (`Content-Type: application/json`), UTF-8 |
-| সময় | ISO 8601, UTC (`"2026-11-17T07:35:26.027Z"`) |
-| id | UUID (v7, সময়ক্রমে সাজানো), স্ট্রিং |
-| প্রমাণীকরণ | সব route ডিফল্টে লগইন লাগে; শুধু health ও `login`/`refresh`/`logout` খোলা |
-| ব্যবসার route | `/b/:businessSlug/...`, যেমন `/b/akij-cement/users` |
-| তালিকা | প্রতি পাতায় ১০টা, `?page=1` থেকে শুরু; উত্তর `{ items, page, pageSize, total }` |
-| টাকা | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং, সংখ্যা নয়। পাঠানো টাকা **পূর্ণ টাকা** (`"570"`, বা `"570.00"`); পয়সা (`"570.50"`) 400 `VALIDATION_FAILED` (মালিক, ২০২৬-১২-০৮)। আগের রেকর্ডে পয়সা থাকলে তা যেমন আছে তেমনই আসে |
+| বিষয়             | মান                                                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base URL (লোকাল) | `http://localhost:4000/api/v1`                                                                                                                                                                                                     |
+| Request/Response | JSON (`Content-Type: application/json`), UTF-8                                                                                                                                                                                     |
+| সময়              | ISO 8601, UTC (`"2026-11-17T07:35:26.027Z"`)                                                                                                                                                                                       |
+| id               | UUID (v7, সময়ক্রমে সাজানো), স্ট্রিং                                                                                                                                                                                                   |
+| প্রমাণীকরণ        | সব route ডিফল্টে লগইন লাগে; শুধু health ও `login`/`refresh`/`logout` খোলা                                                                                                                                                             |
+| ব্যবসার route     | `/b/:businessSlug/...`, যেমন `/b/akij-cement/users`                                                                                                                                                                                |
+| তালিকা           | প্রতি পাতায় ১০টা, `?page=1` থেকে শুরু; উত্তর `{ items, page, pageSize, total }`                                                                                                                                                        |
+| টাকা             | **স্ট্রিং**, ঠিক দুই দশমিক (`"570.00"`); পাঠানোর সময়ও স্ট্রিং, সংখ্যা নয়। পাঠানো টাকা **পূর্ণ টাকা** (`"570"`, বা `"570.00"`); পয়সা (`"570.50"`) 400 `VALIDATION_FAILED` (মালিক, ২০২৬-১২-০৮)। আগের রেকর্ডে পয়সা থাকলে তা যেমন আছে তেমনই আসে |
 
 - **Rate limit (সব route):** এক IP থেকে প্রতি মিনিটে `API_RATE_LIMIT` (ডিফল্ট ৩০০)-এর বেশি অনুরোধে 429 `RATE_LIMITED` (`Retry-After` header), সব endpoint-এ। লগইন, পাসওয়ার্ড বদল ইত্যাদির নিজস্ব কড়া সীমা এর উপরেই আলাদাভাবে চলে (অংশ ৭, ১৩, ১৪-ঘ)।
 - request body-তে অঘোষিত কোনো ফিল্ড পাঠালে 400 (`property x should not exist`)।
@@ -54,9 +54,9 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 
 লগইনের পর API দুটো cookie বসায়। token কখনো response body-তে আসে না।
 
-| Cookie | কাজ | মেয়াদ | Path | ধরন |
-|---|---|---|---|---|
-| `jesan_at` | access token (JWT) | ১৫ মিনিট (`Max-Age=900`) | `/` | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
+| Cookie     | কাজ                           | মেয়াদ                      | Path           | ধরন                                                |
+| ---------- | ----------------------------- | -------------------------- | -------------- | -------------------------------------------------- |
+| `jesan_at` | access token (JWT)            | ১৫ মিনিট (`Max-Age=900`)   | `/`            | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
 | `jesan_rt` | refresh token (এলোমেলো স্ট্রিং) | ৩০ দিন (`Max-Age=2592000`) | `/api/v1/auth` | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
 
 আসল `Set-Cookie` header (মান সরানো):
@@ -138,139 +138,139 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 
 সব পথ base URL (`/api/v1`)-এর পরে।
 
-| Method | পথ | লগইন | অনুমতি | সফল status |
-|---|---|---|---|---|
-| GET | `/health` | না | - | 200 |
-| GET | `/health/ready` | না | - | 200 (ডাটাবেস না পেলে 503) |
-| POST | `/auth/login` | না | - | 200 |
-| POST | `/auth/refresh` | না (refresh cookie) | - | 200 |
-| POST | `/auth/logout` | না | - | 204 |
-| GET | `/auth/me` | হ্যাঁ | - | 200 |
-| POST | `/auth/change-password` | হ্যাঁ | - | 204 |
-| POST | `/admin/reset-database` | হ্যাঁ | শুধু platform owner + `ALLOW_DB_RESET=true` (শুধু development) | 200 |
-| GET | `/b/:businessSlug/roles/permissions` | হ্যাঁ | `roles.manage` (owner-only) | 200 |
-| PUT | `/b/:businessSlug/roles/:roleKey/permissions` | হ্যাঁ | `roles.manage` (owner-only) | 200 |
-| GET | `/b/:businessSlug/users?page=1` | হ্যাঁ | `users.view` | 200 |
-| POST | `/b/:businessSlug/users` | হ্যাঁ | `users.manage` (owner-only) | 201 |
-| POST | `/b/:businessSlug/users/lookup` | হ্যাঁ | `users.manage` (owner-only); প্রতি ইউজার মিনিটে ২০টা | 200 |
-| POST | `/b/:businessSlug/users/:userId/access` | হ্যাঁ | `users.manage` (owner-only) | 200 |
-| PATCH | `/b/:businessSlug/users/:userId/role` | হ্যাঁ | `users.manage` (owner-only) | 200 |
-| DELETE | `/b/:businessSlug/users/:userId/access` | হ্যাঁ | `users.manage` (owner-only) | 204 |
-| PATCH | `/b/:businessSlug/users/:userId/status` | হ্যাঁ | `users.manage` (owner-only) | 204 |
-| POST | `/b/:businessSlug/users/:userId/reset-password` | হ্যাঁ | `users.manage` (owner-only) | 204 |
-| GET | `/b/:businessSlug/settings/letterhead` | হ্যাঁ | ব্যবসার যেকোনো সদস্য | 200 |
-| PUT | `/b/:businessSlug/settings/letterhead` | হ্যাঁ | `settings.manage` (owner-only) | 200 |
-| GET | `/b/:businessSlug/product-units` | হ্যাঁ | `product.view` | 200 |
-| GET | `/b/:businessSlug/product-categories?active=` | হ্যাঁ | `product.view` | 200 |
-| POST | `/b/:businessSlug/product-categories` | হ্যাঁ | `product.manage` | 201 |
-| PATCH | `/b/:businessSlug/product-categories/:id` | হ্যাঁ | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`) | 200 |
-| GET | `/b/:businessSlug/products?search=&categoryId=&active=&page=` | হ্যাঁ | `product.view` | 200 |
-| GET | `/b/:businessSlug/products/:id` | হ্যাঁ | `product.view` | 200 |
-| POST | `/b/:businessSlug/products` | হ্যাঁ | `product.manage` | 201 |
-| PATCH | `/b/:businessSlug/products/:id` | হ্যাঁ | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`) | 200 |
-| GET | `/b/:businessSlug/customers?search=&active=&page=` | হ্যাঁ | `customer.view` | 200 |
-| GET | `/b/:businessSlug/customers/:id` | হ্যাঁ | `customer.view` | 200 |
-| POST | `/b/:businessSlug/customers` | হ্যাঁ | `customer.manage` (+ বাকি/সীমায় `customer.due.view`) | 201 |
-| PATCH | `/b/:businessSlug/customers/:id` | হ্যাঁ | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`) | 200 |
-| GET | `/b/:businessSlug/suppliers?search=&active=&page=` | হ্যাঁ | `supplier.view` | 200 |
-| GET | `/b/:businessSlug/suppliers/:id` | হ্যাঁ | `supplier.view` | 200 |
-| POST | `/b/:businessSlug/suppliers` | হ্যাঁ | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view`) | 201 |
-| PATCH | `/b/:businessSlug/suppliers/:id` | হ্যাঁ | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view` ও `supplier.balance.edit`, নিষ্ক্রিয়ে `supplier.deactivate`) | 200 |
-| GET | `/b/:businessSlug/suppliers/:id/ledger?from=&to=&page=` | হ্যাঁ | `supplier.due.view` | 200 |
-| POST | `/b/:businessSlug/purchases` | হ্যাঁ | `purchase.create` + `product.cost.view` | 201 (একই `Idempotency-Key` আবার: 200) |
-| GET | `/b/:businessSlug/purchases?from=&to=&supplierId=&productId=&status=&page=` | হ্যাঁ | `purchase.view` | 200 |
-| GET | `/b/:businessSlug/purchases/summary?from=&to=` | হ্যাঁ | `purchase.view` (টাকায় `product.cost.view`) | 200 |
-| GET | `/b/:businessSlug/purchases/summary/windows` | হ্যাঁ | `purchase.view` (টাকায় `product.cost.view`) | 200 |
-| GET | `/b/:businessSlug/purchases/:id` | হ্যাঁ | `purchase.view` | 200 |
-| PATCH | `/b/:businessSlug/purchases/:id` | হ্যাঁ | নোট/রেফারেন্সে `purchase.create`; তারিখ/বস্তা/দাম/`paidAmount`/`paymentMethod`-এ `purchase.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/purchases/:id/void` | হ্যাঁ | `purchase.void` | 200 |
-| POST | `/b/:businessSlug/supplier-payments` | হ্যাঁ | `supplier.payment.create` | 201 (একই `Idempotency-Key` আবার: 200) |
-| GET | `/b/:businessSlug/supplier-payments?from=&to=&supplierId=&purchaseId=&method=&status=&page=` | হ্যাঁ | `supplier.payment.view` | 200 |
-| GET | `/b/:businessSlug/supplier-payments/:id` | হ্যাঁ | `supplier.payment.view` | 200 |
-| PATCH | `/b/:businessSlug/supplier-payments/:id` | হ্যাঁ | `supplier.payment.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/supplier-payments/:id/void` | হ্যাঁ | `supplier.payment.void` | 200 |
-| GET | `/b/:businessSlug/supplier-payment-methods` | হ্যাঁ | `supplier.payment.create` | 200 |
-| GET | `/b/:businessSlug/stock?search=&categoryId=&active=&page=` | হ্যাঁ | `stock.view` | 200 |
-| GET | `/b/:businessSlug/stock/:productId/movements?from=&to=&kind=&page=` | হ্যাঁ | `stock.view` | 200 |
-| POST | `/b/:businessSlug/stock/adjustments` | হ্যাঁ | `stock.adjust` (দৈনিক সীমার বেশি হলে `stock.adjust.large`) | 201 |
-| GET | `/b/:businessSlug/purchase-counters?year=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
-| GET | `/b/:businessSlug/commission-entries?page=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
-| POST | `/b/:businessSlug/commission-entries` | হ্যাঁ | `commission.manage` (owner-only) | 201 |
-| GET | `/b/:businessSlug/commission-entries/:id` | হ্যাঁ | `commission.view` (owner-only) | 200 |
-| PATCH | `/b/:businessSlug/commission-entries/:id` | হ্যাঁ | `commission.manage` (owner-only) | 200 |
-| GET | `/b/:businessSlug/commission-summary?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
-| POST | `/b/:businessSlug/orders` | হ্যাঁ | `sale.create` | 201 (একই `Idempotency-Key`: 200) |
-| GET | `/b/:businessSlug/orders?status=&customerId=&from=&to=&page=` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
-| GET | `/b/:businessSlug/orders/summary` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` (`deliveries`-এ `delivery.view`, `sales`-এ `report.view`) | 200 |
-| GET | `/b/:businessSlug/orders/:id` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
-| PATCH | `/b/:businessSlug/orders/:id` | হ্যাঁ | `sale.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/orders/:id/void` | হ্যাঁ | `sale.void` | 200 |
-| POST | `/b/:businessSlug/deliveries` | হ্যাঁ | `delivery.create` (block মোডে সীমা পারে `delivery.credit.override`) | 201 (একই key: 200) |
-| GET | `/b/:businessSlug/deliveries?orderId=&customerId=&status=&from=&to=&page=` | হ্যাঁ | `delivery.view` | 200 |
-| GET | `/b/:businessSlug/deliveries/:id` | হ্যাঁ | `delivery.view` | 200 |
-| PATCH | `/b/:businessSlug/deliveries/:id` | হ্যাঁ | `delivery.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/deliveries/:id/void` | হ্যাঁ | `delivery.void` | 200 |
-| POST | `/b/:businessSlug/collections` | হ্যাঁ | `collection.create` | 201 (একই key: 200) |
-| GET | `/b/:businessSlug/collections?customerId=&orderId=&method=&status=&from=&to=&page=` | হ্যাঁ | `collection.view` | 200 |
-| GET | `/b/:businessSlug/collections/summary` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/collections/:id` | হ্যাঁ | `collection.view` | 200 |
-| PATCH | `/b/:businessSlug/collections/:id` | হ্যাঁ | `collection.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/collections/:id/void` | হ্যাঁ | `collection.void` | 200 |
-| GET | `/b/:businessSlug/collection-methods` | হ্যাঁ | `collection.create` | 200 |
-| GET | `/b/:businessSlug/customers/:id/ledger?from=&to=&page=` | হ্যাঁ | `customer.due.view` | 200 |
-| POST | `/b/:businessSlug/change-requests/preview` | হ্যাঁ | `change.request` বা `change.approve` | 200 |
-| POST | `/b/:businessSlug/change-requests` | হ্যাঁ | `change.request` (+ রেকর্ড দেখার অনুমতি) | 201 (একই `Idempotency-Key` আবার: 200) |
-| GET | `/b/:businessSlug/change-requests/mine?status=&page=` | হ্যাঁ | `change.view.own` | 200 |
-| GET | `/b/:businessSlug/change-requests?status=&entityType=&entityId=&requestedBy=&from=&to=&page=` | হ্যাঁ | `change.view.all` | 200 |
-| GET | `/b/:businessSlug/change-requests/pending-count` | হ্যাঁ | `change.view.all` | 200 |
-| GET | `/b/:businessSlug/change-requests/:id` | হ্যাঁ | নিজের হলে `change.view.own`, নইলে `change.view.all` | 200 |
-| POST | `/b/:businessSlug/change-requests/:id/approve` | হ্যাঁ | `change.approve` + সংশ্লিষ্ট সরাসরি-অনুমতি; নিজের নয় | 200 |
-| POST | `/b/:businessSlug/change-requests/:id/reject` | হ্যাঁ | `change.approve`; নিজের নয় | 200 |
-| POST | `/b/:businessSlug/change-requests/:id/cancel` | হ্যাঁ | `change.view.own`; শুধু নিজের | 200 |
-| GET | `/b/:businessSlug/expense-categories?active=` | হ্যাঁ | `expense.view` | 200 |
-| POST | `/b/:businessSlug/expense-categories` | হ্যাঁ | `expense.category.manage` | 201 |
-| PATCH | `/b/:businessSlug/expense-categories/:id` | হ্যাঁ | `expense.category.manage` (নিষ্ক্রিয়ে `reason`) | 200 |
-| GET | `/b/:businessSlug/expense-methods` | হ্যাঁ | `expense.create` | 200 |
-| POST | `/b/:businessSlug/expenses` | হ্যাঁ | `expense.create` | 201 (একই `Idempotency-Key`: 200) |
-| GET | `/b/:businessSlug/expenses?from=&to=&categoryId=&method=&status=&page=` | হ্যাঁ | `expense.view` | 200 |
-| GET | `/b/:businessSlug/expenses/:id` | হ্যাঁ | `expense.view` | 200 |
-| PATCH | `/b/:businessSlug/expenses/:id` | হ্যাঁ | `expense.edit` + `reason` | 200 |
-| POST | `/b/:businessSlug/expenses/:id/void` | হ্যাঁ | `expense.void` | 200 |
-| GET | `/b/:businessSlug/cash-book?from=&to=&page=` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/reports/sales?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/collections?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/dues?page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/purchases?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` + `purchase.view` (টাকা `product.cost.view`) | 200 |
-| GET | `/b/:businessSlug/reports/commission?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` + `commission.view` (owner-only) | 200 |
-| GET | `/b/:businessSlug/reports/combined?from=&to=` | হ্যাঁ | `report.view` (প্রতিটা অংশ নিজের অনুমতিতে, নিচে) | 200 |
-| GET | `/b/:businessSlug/reports/fiscal-year?fiscalYear=` | হ্যাঁ | `report.view` (কেনার টাকা `product.cost.view`, বস্তা `purchase.view`, কমিশন `commission.view`, বাকি `customer.due.view`) | 200 |
-| GET | `/b/:businessSlug/reports/stock?page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/stock-movements?from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/expenses?groupBy=&from=&to=&page=&all=` | হ্যাঁ | `report.view` | 200 |
-| GET | `/b/:businessSlug/reports/daily-summary?date=` | হ্যাঁ | `report.view` (নগদ অংশ `cashbook.view`) | 200 |
-| GET | `/b/:businessSlug/accounts/summary?from=&to=` | হ্যাঁ | `ledger.view` | 200 |
-| GET | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=` | হ্যাঁ | `ledger.view` | 200 |
-| GET | `/b/:businessSlug/accounts/ledger/:id` | হ্যাঁ | `ledger.view` | 200 |
-| POST | `/b/:businessSlug/accounts/entries` | হ্যাঁ | `ledger.entry.create` | 201 (একই `Idempotency-Key`: 200) |
-| POST | `/b/:businessSlug/accounts/payments` | হ্যাঁ | `payment.create` | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
-| GET | `/b/:businessSlug/payment-accounts` | হ্যাঁ | ব্যবসার যে কেউ (পুরো নম্বর `payment.account.manage`) | 200 |
-| GET | `/b/:businessSlug/payment-accounts/balances` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/payment-accounts/:id/statement?from=&to=&page=` | হ্যাঁ | `cashbook.view` | 200 |
-| POST | `/b/:businessSlug/payment-accounts` | হ্যাঁ | `payment.account.manage` | 201 (একই `Idempotency-Key`: 200) |
-| PATCH | `/b/:businessSlug/payment-accounts/:id` | হ্যাঁ | `payment.account.manage` | 200 |
-| GET | `/b/:businessSlug/dashboard/cashbook?from=&to=` | হ্যাঁ | `cashbook.view` | 200 |
-| GET | `/b/:businessSlug/dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=&part=` | হ্যাঁ | `report.view` (কমিশনের অংশ `commission.view`, ক্যাশ-বইয়ের অংশ `cashbook.view`; প্রতিটা ঘর নিজের endpoint-এর নিয়মে) | 200 |
-| GET | `/b/:businessSlug/dashboard/finance-summary?from=&to=` | হ্যাঁ | `report.view` (খরচ ও লাভের ঘর `profit.view`, কমিশন রসিদ `commission.view` owner-only) | 200 |
-| GET | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ | `profit.view` (owner-only) | 200 |
-| GET | `/b/:businessSlug/inventory/batches/:id` | হ্যাঁ | `profit.view` (owner-only) | 200 |
-| GET | `/b/:businessSlug/dashboard/kpis?from=&to=&prevFrom=&prevTo=` | হ্যাঁ | `report.view` (কেনার বস্তা `purchase.view`) | 200 |
-| GET | `/b/:businessSlug/dashboard/monthly-series?year=` বা `?fiscalYear=` | হ্যাঁ | `report.view` (কেনার টাকায় `product.cost.view`) | 200 |
-| GET | `/b/:businessSlug/dashboard/commission-series?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
-| GET | `/b/:businessSlug/dashboard/settings` | হ্যাঁ | `report.view` | 200 |
-| PUT | `/b/:businessSlug/dashboard/settings` | হ্যাঁ | `dashboard.settings.manage` (owner-only) | 200 |
-| GET | `/b/:businessSlug/opening-balances?fiscalYear=&page=` | হ্যাঁ | `opening.balance.view` বা `opening.balance.manage` | 200 |
-| POST | `/b/:businessSlug/opening-balances` | হ্যাঁ | `opening.balance.manage` | 201 |
-| PATCH | `/b/:businessSlug/opening-balances/:id` | হ্যাঁ | `opening.balance.manage` + `reason` | 200 |
+| Method | পথ                                                                                                                                    | লগইন                | অনুমতি                                                                                                                   | সফল status                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| GET    | `/health`                                                                                                                             | না                  | -                                                                                                                       | 200                                               |
+| GET    | `/health/ready`                                                                                                                       | না                  | -                                                                                                                       | 200 (ডাটাবেস না পেলে 503)                         |
+| POST   | `/auth/login`                                                                                                                         | না                  | -                                                                                                                       | 200                                               |
+| POST   | `/auth/refresh`                                                                                                                       | না (refresh cookie) | -                                                                                                                       | 200                                               |
+| POST   | `/auth/logout`                                                                                                                        | না                  | -                                                                                                                       | 204                                               |
+| GET    | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
+| POST   | `/auth/change-password`                                                                                                               | হ্যাঁ                 | -                                                                                                                       | 204                                               |
+| POST   | `/admin/reset-database`                                                                                                               | হ্যাঁ                 | শুধু platform owner + `ALLOW_DB_RESET=true` (শুধু development)                                                              | 200                                               |
+| GET    | `/b/:businessSlug/roles/permissions`                                                                                                  | হ্যাঁ                 | `roles.manage` (owner-only)                                                                                             | 200                                               |
+| PUT    | `/b/:businessSlug/roles/:roleKey/permissions`                                                                                         | হ্যাঁ                 | `roles.manage` (owner-only)                                                                                             | 200                                               |
+| GET    | `/b/:businessSlug/users?page=1`                                                                                                       | হ্যাঁ                 | `users.view`                                                                                                            | 200                                               |
+| POST   | `/b/:businessSlug/users`                                                                                                              | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 201                                               |
+| POST   | `/b/:businessSlug/users/lookup`                                                                                                       | হ্যাঁ                 | `users.manage` (owner-only); প্রতি ইউজার মিনিটে ২০টা                                                                     | 200                                               |
+| POST   | `/b/:businessSlug/users/:userId/access`                                                                                               | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 200                                               |
+| PATCH  | `/b/:businessSlug/users/:userId/role`                                                                                                 | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 200                                               |
+| DELETE | `/b/:businessSlug/users/:userId/access`                                                                                               | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 204                                               |
+| PATCH  | `/b/:businessSlug/users/:userId/status`                                                                                               | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 204                                               |
+| POST   | `/b/:businessSlug/users/:userId/reset-password`                                                                                       | হ্যাঁ                 | `users.manage` (owner-only)                                                                                             | 204                                               |
+| GET    | `/b/:businessSlug/settings/letterhead`                                                                                                | হ্যাঁ                 | ব্যবসার যেকোনো সদস্য                                                                                                      | 200                                               |
+| PUT    | `/b/:businessSlug/settings/letterhead`                                                                                                | হ্যাঁ                 | `settings.manage` (owner-only)                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/product-units`                                                                                                      | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/product-categories?active=`                                                                                         | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
+| POST   | `/b/:businessSlug/product-categories`                                                                                                 | হ্যাঁ                 | `product.manage`                                                                                                        | 201                                               |
+| PATCH  | `/b/:businessSlug/product-categories/:id`                                                                                             | হ্যাঁ                 | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`)                                                                      | 200                                               |
+| GET    | `/b/:businessSlug/products?search=&categoryId=&active=&page=`                                                                         | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
+| POST   | `/b/:businessSlug/products`                                                                                                           | হ্যাঁ                 | `product.manage`                                                                                                        | 201                                               |
+| PATCH  | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`)                                                                      | 200                                               |
+| GET    | `/b/:businessSlug/customers?search=&active=&page=`                                                                                    | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
+| PATCH  | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`)                                | 200                                               |
+| GET    | `/b/:businessSlug/suppliers?search=&active=&page=`                                                                                    | হ্যাঁ                 | `supplier.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/suppliers/:id`                                                                                                      | হ্যাঁ                 | `supplier.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/suppliers`                                                                                                          | হ্যাঁ                 | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view`)                                                                    | 201                                               |
+| PATCH  | `/b/:businessSlug/suppliers/:id`                                                                                                      | হ্যাঁ                 | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view` ও `supplier.balance.edit`, নিষ্ক্রিয়ে `supplier.deactivate`)          | 200                                               |
+| GET    | `/b/:businessSlug/suppliers/:id/ledger?from=&to=&page=`                                                                               | হ্যাঁ                 | `supplier.due.view`                                                                                                     | 200                                               |
+| POST   | `/b/:businessSlug/purchases`                                                                                                          | হ্যাঁ                 | `purchase.create` + `product.cost.view`                                                                                 | 201 (একই `Idempotency-Key` আবার: 200)             |
+| GET    | `/b/:businessSlug/purchases?from=&to=&supplierId=&productId=&status=&page=`                                                           | হ্যাঁ                 | `purchase.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/purchases/summary?from=&to=`                                                                                        | হ্যাঁ                 | `purchase.view` (টাকায় `product.cost.view`)                                                                             | 200                                               |
+| GET    | `/b/:businessSlug/purchases/summary/windows`                                                                                          | হ্যাঁ                 | `purchase.view` (টাকায় `product.cost.view`)                                                                             | 200                                               |
+| GET    | `/b/:businessSlug/purchases/:id`                                                                                                      | হ্যাঁ                 | `purchase.view`                                                                                                         | 200                                               |
+| PATCH  | `/b/:businessSlug/purchases/:id`                                                                                                      | হ্যাঁ                 | নোট/রেফারেন্সে `purchase.create`; তারিখ/বস্তা/দাম/`paidAmount`/`paymentMethod`-এ `purchase.edit` + `reason`               | 200                                               |
+| POST   | `/b/:businessSlug/purchases/:id/void`                                                                                                 | হ্যাঁ                 | `purchase.void`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/supplier-payments`                                                                                                  | হ্যাঁ                 | `supplier.payment.create`                                                                                               | 201 (একই `Idempotency-Key` আবার: 200)             |
+| GET    | `/b/:businessSlug/supplier-payments?from=&to=&supplierId=&purchaseId=&method=&status=&page=`                                          | হ্যাঁ                 | `supplier.payment.view`                                                                                                 | 200                                               |
+| GET    | `/b/:businessSlug/supplier-payments/:id`                                                                                              | হ্যাঁ                 | `supplier.payment.view`                                                                                                 | 200                                               |
+| PATCH  | `/b/:businessSlug/supplier-payments/:id`                                                                                              | হ্যাঁ                 | `supplier.payment.edit` + `reason`                                                                                      | 200                                               |
+| POST   | `/b/:businessSlug/supplier-payments/:id/void`                                                                                         | হ্যাঁ                 | `supplier.payment.void`                                                                                                 | 200                                               |
+| GET    | `/b/:businessSlug/supplier-payment-methods`                                                                                           | হ্যাঁ                 | `supplier.payment.create`                                                                                               | 200                                               |
+| GET    | `/b/:businessSlug/stock?search=&categoryId=&active=&page=`                                                                            | হ্যাঁ                 | `stock.view`                                                                                                            | 200                                               |
+| GET    | `/b/:businessSlug/stock/:productId/movements?from=&to=&kind=&page=`                                                                   | হ্যাঁ                 | `stock.view`                                                                                                            | 200                                               |
+| POST   | `/b/:businessSlug/stock/adjustments`                                                                                                  | হ্যাঁ                 | `stock.adjust` (দৈনিক সীমার বেশি হলে `stock.adjust.large`)                                                              | 201                                               |
+| GET    | `/b/:businessSlug/purchase-counters?year=`                                                                                            | হ্যাঁ                 | `commission.view` (owner-only)                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/commission-entries?page=`                                                                                           | হ্যাঁ                 | `commission.view` (owner-only)                                                                                          | 200                                               |
+| POST   | `/b/:businessSlug/commission-entries`                                                                                                 | হ্যাঁ                 | `commission.manage` (owner-only)                                                                                        | 201                                               |
+| GET    | `/b/:businessSlug/commission-entries/:id`                                                                                             | হ্যাঁ                 | `commission.view` (owner-only)                                                                                          | 200                                               |
+| PATCH  | `/b/:businessSlug/commission-entries/:id`                                                                                             | হ্যাঁ                 | `commission.manage` (owner-only)                                                                                        | 200                                               |
+| GET    | `/b/:businessSlug/commission-summary?year=` বা `?fiscalYear=`                                                                         | হ্যাঁ                 | `commission.view` (owner-only)                                                                                          | 200                                               |
+| POST   | `/b/:businessSlug/orders`                                                                                                             | হ্যাঁ                 | `sale.create`                                                                                                           | 201 (একই `Idempotency-Key`: 200)                  |
+| GET    | `/b/:businessSlug/orders?status=&customerId=&from=&to=&page=`                                                                         | হ্যাঁ                 | `sale.view.all` বা নিজের অর্ডারে `sale.view.own`                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/orders/summary`                                                                                                     | হ্যাঁ                 | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` (`deliveries`-এ `delivery.view`, `sales`-এ `report.view`)               | 200                                               |
+| GET    | `/b/:businessSlug/orders/:id`                                                                                                         | হ্যাঁ                 | `sale.view.all` বা নিজের অর্ডারে `sale.view.own`                                                                         | 200                                               |
+| PATCH  | `/b/:businessSlug/orders/:id`                                                                                                         | হ্যাঁ                 | `sale.edit` + `reason`                                                                                                  | 200                                               |
+| POST   | `/b/:businessSlug/orders/:id/void`                                                                                                    | হ্যাঁ                 | `sale.void`                                                                                                             | 200                                               |
+| POST   | `/b/:businessSlug/deliveries`                                                                                                         | হ্যাঁ                 | `delivery.create` (block মোডে সীমা পারে `delivery.credit.override`)                                                     | 201 (একই key: 200)                                |
+| GET    | `/b/:businessSlug/deliveries?orderId=&customerId=&status=&from=&to=&page=`                                                            | হ্যাঁ                 | `delivery.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/deliveries/:id`                                                                                                     | হ্যাঁ                 | `delivery.view`                                                                                                         | 200                                               |
+| PATCH  | `/b/:businessSlug/deliveries/:id`                                                                                                     | হ্যাঁ                 | `delivery.edit` + `reason`                                                                                              | 200                                               |
+| POST   | `/b/:businessSlug/deliveries/:id/void`                                                                                                | হ্যাঁ                 | `delivery.void`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/collections`                                                                                                        | হ্যাঁ                 | `collection.create`                                                                                                     | 201 (একই key: 200)                                |
+| GET    | `/b/:businessSlug/collections?customerId=&orderId=&method=&status=&from=&to=&page=`                                                   | হ্যাঁ                 | `collection.view`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/collections/summary`                                                                                                | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/collections/:id`                                                                                                    | হ্যাঁ                 | `collection.view`                                                                                                       | 200                                               |
+| PATCH  | `/b/:businessSlug/collections/:id`                                                                                                    | হ্যাঁ                 | `collection.edit` + `reason`                                                                                            | 200                                               |
+| POST   | `/b/:businessSlug/collections/:id/void`                                                                                               | হ্যাঁ                 | `collection.void`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/collection-methods`                                                                                                 | হ্যাঁ                 | `collection.create`                                                                                                     | 200                                               |
+| GET    | `/b/:businessSlug/customers/:id/ledger?from=&to=&page=`                                                                               | হ্যাঁ                 | `customer.due.view`                                                                                                     | 200                                               |
+| POST   | `/b/:businessSlug/change-requests/preview`                                                                                            | হ্যাঁ                 | `change.request` বা `change.approve`                                                                                    | 200                                               |
+| POST   | `/b/:businessSlug/change-requests`                                                                                                    | হ্যাঁ                 | `change.request` (+ রেকর্ড দেখার অনুমতি)                                                                                  | 201 (একই `Idempotency-Key` আবার: 200)             |
+| GET    | `/b/:businessSlug/change-requests/mine?status=&page=`                                                                                 | হ্যাঁ                 | `change.view.own`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/change-requests?status=&entityType=&entityId=&requestedBy=&from=&to=&page=`                                         | হ্যাঁ                 | `change.view.all`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/change-requests/pending-count`                                                                                      | হ্যাঁ                 | `change.view.all`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/change-requests/:id`                                                                                                | হ্যাঁ                 | নিজের হলে `change.view.own`, নইলে `change.view.all`                                                                     | 200                                               |
+| POST   | `/b/:businessSlug/change-requests/:id/approve`                                                                                        | হ্যাঁ                 | `change.approve` + সংশ্লিষ্ট সরাসরি-অনুমতি; নিজের নয়                                                                       | 200                                               |
+| POST   | `/b/:businessSlug/change-requests/:id/reject`                                                                                         | হ্যাঁ                 | `change.approve`; নিজের নয়                                                                                              | 200                                               |
+| POST   | `/b/:businessSlug/change-requests/:id/cancel`                                                                                         | হ্যাঁ                 | `change.view.own`; শুধু নিজের                                                                                             | 200                                               |
+| GET    | `/b/:businessSlug/expense-categories?active=`                                                                                         | হ্যাঁ                 | `expense.view`                                                                                                          | 200                                               |
+| POST   | `/b/:businessSlug/expense-categories`                                                                                                 | হ্যাঁ                 | `expense.category.manage`                                                                                               | 201                                               |
+| PATCH  | `/b/:businessSlug/expense-categories/:id`                                                                                             | হ্যাঁ                 | `expense.category.manage` (নিষ্ক্রিয়ে `reason`)                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/expense-methods`                                                                                                    | হ্যাঁ                 | `expense.create`                                                                                                        | 200                                               |
+| POST   | `/b/:businessSlug/expenses`                                                                                                           | হ্যাঁ                 | `expense.create`                                                                                                        | 201 (একই `Idempotency-Key`: 200)                  |
+| GET    | `/b/:businessSlug/expenses?from=&to=&categoryId=&method=&status=&page=`                                                               | হ্যাঁ                 | `expense.view`                                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/expenses/:id`                                                                                                       | হ্যাঁ                 | `expense.view`                                                                                                          | 200                                               |
+| PATCH  | `/b/:businessSlug/expenses/:id`                                                                                                       | হ্যাঁ                 | `expense.edit` + `reason`                                                                                               | 200                                               |
+| POST   | `/b/:businessSlug/expenses/:id/void`                                                                                                  | হ্যাঁ                 | `expense.void`                                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/cash-book?from=&to=&page=`                                                                                          | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/reports/sales?groupBy=&from=&to=&page=&all=`                                                                        | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/collections?groupBy=&from=&to=&page=&all=`                                                                  | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/dues?page=&all=`                                                                                            | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/purchases?groupBy=&from=&to=&page=&all=`                                                                    | হ্যাঁ                 | `report.view` + `purchase.view` (টাকা `product.cost.view`)                                                              | 200                                               |
+| GET    | `/b/:businessSlug/reports/commission?groupBy=&from=&to=&page=&all=`                                                                   | হ্যাঁ                 | `report.view` + `commission.view` (owner-only)                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/reports/combined?from=&to=`                                                                                         | হ্যাঁ                 | `report.view` (প্রতিটা অংশ নিজের অনুমতিতে, নিচে)                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/reports/fiscal-year?fiscalYear=`                                                                                    | হ্যাঁ                 | `report.view` (কেনার টাকা `product.cost.view`, বস্তা `purchase.view`, কমিশন `commission.view`, বাকি `customer.due.view`) | 200                                               |
+| GET    | `/b/:businessSlug/reports/stock?page=&all=`                                                                                           | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/stock-movements?from=&to=&page=&all=`                                                                       | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/expenses?groupBy=&from=&to=&page=&all=`                                                                     | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/reports/daily-summary?date=`                                                                                        | হ্যাঁ                 | `report.view` (নগদ অংশ `cashbook.view`)                                                                                 | 200                                               |
+| GET    | `/b/:businessSlug/accounts/summary?from=&to=`                                                                                         | হ্যাঁ                 | `ledger.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/accounts/ledger?from=&to=&type=&page=`                                                                              | হ্যাঁ                 | `ledger.view`                                                                                                           | 200                                               |
+| GET    | `/b/:businessSlug/accounts/ledger/:id`                                                                                                | হ্যাঁ                 | `ledger.view`                                                                                                           | 200                                               |
+| POST   | `/b/:businessSlug/accounts/entries`                                                                                                   | হ্যাঁ                 | `ledger.entry.create`                                                                                                   | 201 (একই `Idempotency-Key`: 200)                  |
+| POST   | `/b/:businessSlug/accounts/payments`                                                                                                  | হ্যাঁ                 | `payment.create`                                                                                                        | **বন্ধ:** সবসময় 403 `SUPPLIER_PAYMENT_NOT_ALLOWED` |
+| GET    | `/b/:businessSlug/payment-accounts`                                                                                                   | হ্যাঁ                 | ব্যবসার যে কেউ (পুরো নম্বর `payment.account.manage`)                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/payment-accounts/balances`                                                                                          | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/payment-accounts/:id/statement?from=&to=&page=`                                                                     | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/payment-accounts`                                                                                                   | হ্যাঁ                 | `payment.account.manage`                                                                                                | 201 (একই `Idempotency-Key`: 200)                  |
+| PATCH  | `/b/:businessSlug/payment-accounts/:id`                                                                                               | হ্যাঁ                 | `payment.account.manage`                                                                                                | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/cashbook?from=&to=`                                                                                       | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/overview?dayFrom=&dayTo=&monthFrom=&monthTo=&prevFrom=&prevTo=&fiscalFrom=&fiscalTo=&fiscalYear=&part=`   | হ্যাঁ                 | `report.view` (কমিশনের অংশ `commission.view`, ক্যাশ-বইয়ের অংশ `cashbook.view`; প্রতিটা ঘর নিজের endpoint-এর নিয়মে)        | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/finance-summary?from=&to=`                                                                                | হ্যাঁ                 | `report.view` (খরচ ও লাভের ঘর `profit.view`, কমিশন রসিদ `commission.view` owner-only)                                   | 200                                               |
+| GET    | `/b/:businessSlug/inventory/batches?productId=&supplierId=&purchaseFrom=&purchaseTo=&deliveryFrom=&deliveryTo=&result=&source=&page=` | হ্যাঁ                 | `profit.view` (owner-only)                                                                                              | 200                                               |
+| GET    | `/b/:businessSlug/inventory/batches/:id`                                                                                              | হ্যাঁ                 | `profit.view` (owner-only)                                                                                              | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/kpis?from=&to=&prevFrom=&prevTo=`                                                                         | হ্যাঁ                 | `report.view` (কেনার বস্তা `purchase.view`)                                                                              | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/monthly-series?year=` বা `?fiscalYear=`                                                                   | হ্যাঁ                 | `report.view` (কেনার টাকায় `product.cost.view`)                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/commission-series?year=` বা `?fiscalYear=`                                                                | হ্যাঁ                 | `commission.view` (owner-only)                                                                                          | 200                                               |
+| GET    | `/b/:businessSlug/dashboard/settings`                                                                                                 | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
+| PUT    | `/b/:businessSlug/dashboard/settings`                                                                                                 | হ্যাঁ                 | `dashboard.settings.manage` (owner-only)                                                                                | 200                                               |
+| GET    | `/b/:businessSlug/opening-balances?fiscalYear=&page=`                                                                                 | হ্যাঁ                 | `opening.balance.view` বা `opening.balance.manage`                                                                      | 200                                               |
+| POST   | `/b/:businessSlug/opening-balances`                                                                                                   | হ্যাঁ                 | `opening.balance.manage`                                                                                                | 201                                               |
+| PATCH  | `/b/:businessSlug/opening-balances/:id`                                                                                               | হ্যাঁ                 | `opening.balance.manage` + `reason`                                                                                     | 200                                               |
 
 `/b/:businessSlug/...` পথে আগে যাচাই হয় ইউজার ওই ব্যবসায় ঢুকতে পারেন কি না, তারপর অনুমতি। অজানা ব্যবসা আর ঢোকার অনুমতি নেই, দুটোই একই 403।
 
@@ -290,11 +290,11 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 
 ডাটাবেস পৌঁছানো যায় কি না।
 
-| অবস্থা | Status | Body |
-|---|---|---|
-| ডাটাবেস চালু | 200 | `{ "status": "ok", "database": "up" }` |
-| `DATABASE_URL` নেই | 200 | `{ "status": "ok", "database": "not_configured" }` |
-| ডাটাবেস পাওয়া যায় না | 503 | `{ "status": "error", "database": "down", "code": "SERVICE_UNAVAILABLE" }` |
+| অবস্থা                | Status | Body                                                                       |
+| -------------------- | ------ | -------------------------------------------------------------------------- |
+| ডাটাবেস চালু          | 200    | `{ "status": "ok", "database": "up" }`                                     |
+| `DATABASE_URL` নেই   | 200    | `{ "status": "ok", "database": "not_configured" }`                         |
+| ডাটাবেস পাওয়া যায় না | 503    | `{ "status": "error", "database": "down", "code": "SERVICE_UNAVAILABLE" }` |
 
 ---
 
@@ -379,7 +379,10 @@ Response: **204**, body নেই।
       "nameEn": "Jesan Enterprise",
       "nameBn": "জিসান এন্টারপ্রাইজ",
       "type": "dealership",
-      "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
+      "principalSupplier": {
+        "nameEn": "Akij Cement Company Ltd.",
+        "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড"
+      },
       "cardHeading": { "nameEn": "Jesan Enterprise", "nameBn": "জিসান এন্টারপ্রাইজ" },
       "role": {
         "id": "01a1e5eb-5ea6-7ded-b2b8-34910b19362a",
@@ -464,7 +467,10 @@ Response: **204**, body নেই।
       "nameEn": "Jesan Enterprise",
       "nameBn": "জিসান এন্টারপ্রাইজ",
       "type": "dealership",
-      "principalSupplier": { "nameEn": "Akij Cement Company Ltd.", "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড" },
+      "principalSupplier": {
+        "nameEn": "Akij Cement Company Ltd.",
+        "nameBn": "আকিজ সিমেন্ট কোম্পানি লিমিটেড"
+      },
       "cardHeading": { "nameEn": "Jesan Enterprise", "nameBn": "জিসান এন্টারপ্রাইজ" },
       "role": {
         "id": "01a1e5eb-5ea8-7ae4-aa8c-ede97af2b5e4",
@@ -568,14 +574,35 @@ Response 200 (`permissions` সংক্ষিপ্ত; আসলে ৫০ট�
       "nameEn": "Accountant",
       "nameBn": "হিসাবরক্ষক",
       "locked": false,
-      "permissions": ["change.request", "change.view.own", "collection.create", "collection.view", "customer.due.view", "customer.view", "expense.create", "ledger.entry.create", "ledger.view", "payment.create", "settings.view"]
+      "permissions": [
+        "change.request",
+        "change.view.own",
+        "collection.create",
+        "collection.view",
+        "customer.due.view",
+        "customer.view",
+        "expense.create",
+        "ledger.entry.create",
+        "ledger.view",
+        "payment.create",
+        "settings.view"
+      ]
     },
     {
       "key": "salesman",
       "nameEn": "Salesman",
       "nameBn": "বিক্রয়কর্মী",
       "locked": false,
-      "permissions": ["change.request", "change.view.own", "customer.manage", "customer.view", "product.view", "sale.create", "sale.view.own", "stock.view"]
+      "permissions": [
+        "change.request",
+        "change.view.own",
+        "customer.manage",
+        "customer.view",
+        "product.view",
+        "sale.create",
+        "sale.view.own",
+        "stock.view"
+      ]
     }
   ]
 }
@@ -637,16 +664,16 @@ Response 200 (কী যোগ হলো, কী বাদ গেল):
 
 প্রতিটা item-এ ঠিক এই ফিল্ডগুলো থাকে, এর বেশি কিছু নয়:
 
-| ফিল্ড | টাইপ | মানে |
-|---|---|---|
-| `id` | string (UUID) | ইউজারের id |
-| `name` | string | নাম |
-| `email` | string \| null | ইমেইল (না থাকলে `null`) |
-| `phone` | string \| null | ফোন, `+880...` রূপে (না থাকলে `null`) |
-| `isActive` | boolean | `false` = নিষ্ক্রিয়, লগইন করতে পারেন না (সব ব্যবসায়) |
-| `isPlatformOwner` | boolean | platform owner কি না (নিচে দেখুন; এই তালিকায় কার্যত সবসময় `false`) |
-| `lastLoginAt` | string (ISO সময়) \| null | শেষ সফল লগইন; কখনো লগইন না করলে `null` |
-| `role` | string | এই ব্যবসায় রোলের key: `owner`, `manager`, `accountant`, `salesman` |
+| ফিল্ড              | টাইপ                     | মানে                                                              |
+| ----------------- | ------------------------ | ----------------------------------------------------------------- |
+| `id`              | string (UUID)            | ইউজারের id                                                        |
+| `name`            | string                   | নাম                                                               |
+| `email`           | string \| null           | ইমেইল (না থাকলে `null`)                                           |
+| `phone`           | string \| null           | ফোন, `+880...` রূপে (না থাকলে `null`)                              |
+| `isActive`        | boolean                  | `false` = নিষ্ক্রিয়, লগইন করতে পারেন না (সব ব্যবসায়)                 |
+| `isPlatformOwner` | boolean                  | platform owner কি না (নিচে দেখুন; এই তালিকায় কার্যত সবসময় `false`)  |
+| `lastLoginAt`     | string (ISO সময়) \| null | শেষ সফল লগইন; কখনো লগইন না করলে `null`                            |
+| `role`            | string                   | এই ব্যবসায় রোলের key: `owner`, `manager`, `accountant`, `salesman` |
 
 পাসওয়ার্ড, hash বা লকের তথ্য কখনো আসে না। মোট পাতা = `Math.ceil(total / pageSize)`।
 
@@ -679,10 +706,10 @@ Response 200:
 }
 ```
 
-| ফিল্ড | মানে |
-|---|---|
+| ফিল্ড        | মানে                                                                  |
+| ----------- | --------------------------------------------------------------------- |
 | `hasAccess` | এই ব্যবসায় আগে থেকে ঢুকতে পারেন কি না (platform owner হলে সবসময় `true`) |
-| `role` | এই ব্যবসায় বর্তমান রোলের key; সদস্য না হলে বা platform owner হলে `null` |
+| `role`      | এই ব্যবসায় বর্তমান রোলের key; সদস্য না হলে বা platform owner হলে `null`  |
 
 উত্তরে ইমেইল, ফোন বা অন্য কোন কোন ব্যবসায় আছেন, তা থাকে না। পরের ধাপ: `hasAccess: false` হলে `POST users/:id/access` দিয়ে রোলসহ যোগ করুন; `isPlatformOwner: true` হলে কিছু করার নেই।
 
@@ -745,14 +772,14 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 মান ব্যবসার `config` JSONB-র `letterhead`-এ থাকে, তাই নতুন লাইন যোগ করতে migration লাগে না।
 
-| ঘর | ধরন | সর্বোচ্চ | পাডে যা |
-|---|---|---|---|
-| `tradeNameEn` / `tradeNameBn` | string \| null | ১৬০ | ব্যবসার ছাপার নাম (`M/S …`) |
-| `proprietorEn` / `proprietorBn` | string \| null | ১৬০ | `Proprietor: …` |
-| `taglineEn` / `taglineBn` | string \| null | ১৬০ | কী কারবার (`All Kind of Rod WholeSaler`) |
-| `distributorEn` / `distributorBn` | string \| null | ১৬০ | `Exclusive Distributor: …` |
-| `addressEn` / `addressBn` | string \| null | ২০০ | ঠিকানা এক লাইনে |
-| `phones` | string[] | সর্বোচ্চ ৫টা, প্রতিটা ৩২ অক্ষর | মোবাইল নম্বর, যে ক্রমে ছাপবে |
+| ঘর                                | ধরন            | সর্বোচ্চ                     | পাডে যা                                  |
+| --------------------------------- | -------------- | -------------------------- | ---------------------------------------- |
+| `tradeNameEn` / `tradeNameBn`     | string \| null | ১৬০                        | ব্যবসার ছাপার নাম (`M/S …`)               |
+| `proprietorEn` / `proprietorBn`   | string \| null | ১৬০                        | `Proprietor: …`                          |
+| `taglineEn` / `taglineBn`         | string \| null | ১৬০                        | কী কারবার (`All Kind of Rod WholeSaler`) |
+| `distributorEn` / `distributorBn` | string \| null | ১৬০                        | `Exclusive Distributor: …`               |
+| `addressEn` / `addressBn`         | string \| null | ২০০                        | ঠিকানা এক লাইনে                          |
+| `phones`                          | string[]       | সর্বোচ্চ ৫টা, প্রতিটা ৩২ অক্ষর | মোবাইল নম্বর, যে ক্রমে ছাপবে               |
 
 **`GET` উদাহরণ (বসানো আছে):**
 
@@ -849,7 +876,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
     {
       "id": "01a1e8a7-f6d8-774d-b0c9-bedc6b889618",
       "code": "P-0001",
-      "category": { "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb44", "nameEn": "OPC", "nameBn": "ওপিসি" },
+      "category": {
+        "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb44",
+        "nameEn": "OPC",
+        "nameBn": "ওপিসি"
+      },
       "nameEn": "Sample OPC 50kg",
       "nameBn": "নমুনা ওপিসি ৫০ কেজি",
       "unitKey": "bag",
@@ -989,7 +1020,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 `POST suppliers` (অনুমতি `supplier.manage`; নাম বাধ্যতামূলক):
 
 ```json
-{ "nameEn": "BSRM Steel", "nameBn": "বিএসআরএম স্টিল", "phone": "01700000000", "creditLimit": "500000" }
+{
+  "nameEn": "BSRM Steel",
+  "nameBn": "বিএসআরএম স্টিল",
+  "phone": "01700000000",
+  "creditLimit": "500000"
+}
 ```
 
 → 201 (`"code": "S-002"`)। `openingBalance`, `creditLimit` দিতে `supplier.due.view` লাগে।
@@ -1030,16 +1066,16 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-| ঘর | নিয়ম |
-|---|---|
-| `items` | ১–৫০টা লাইন; একটা পণ্য একবারই; পণ্য সক্রিয় ও এই ব্যবসার |
-| `items[].quantity` | শূন্যের বেশি, এককের দশমিক নিয়মে |
-| `items[].unitPrice` | টাকা, `0` বা বেশি |
-| `purchaseDate` | ঐচ্ছিক, না দিলে আজ। ভবিষ্যৎ নয়। `purchase.edit` না থাকলে শুধু শেষ ৭ দিন (ব্যবসার Settings: `backdateLimitDays`) |
-| `supplierId` | ঐচ্ছিক, না দিলে প্রিন্সিপাল সরবরাহকারী (Akij); সক্রিয় হতে হবে |
-| `note` (৫০০), `supplierReference` (৬৪) | ঐচ্ছিক |
-| `paidAmount` | ঐচ্ছিক, না দিলে পুরো `totalAmount` (নগদ কেনা, আগের মতোই)। `"0"` = পুরো বাকি; মাঝের যেকোনো মান = আংশিক নগদ + আংশিক বাকি। মোটের বেশি হলে 400 `PAID_AMOUNT_TOO_LARGE` |
-| `paymentMethod` | ঐচ্ছিক, না দিলে `"cash"`। `paidAmount` শূন্যের বেশি হলে ব্যবসার `GET supplier-payment-methods`-এর একটা হতে হবে, নইলে 400 `PAYMENT_METHOD_UNKNOWN` |
+| ঘর                                     | নিয়ম                                                                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`                                | ১–৫০টা লাইন; একটা পণ্য একবারই; পণ্য সক্রিয় ও এই ব্যবসার                                                                                                             |
+| `items[].quantity`                     | শূন্যের বেশি, এককের দশমিক নিয়মে                                                                                                                                   |
+| `items[].unitPrice`                    | টাকা, `0` বা বেশি                                                                                                                                               |
+| `purchaseDate`                         | ঐচ্ছিক, না দিলে আজ। ভবিষ্যৎ নয়। `purchase.edit` না থাকলে শুধু শেষ ৭ দিন (ব্যবসার Settings: `backdateLimitDays`)                                                      |
+| `supplierId`                           | ঐচ্ছিক, না দিলে প্রিন্সিপাল সরবরাহকারী (Akij); সক্রিয় হতে হবে                                                                                                       |
+| `note` (৫০০), `supplierReference` (৬৪) | ঐচ্ছিক                                                                                                                                                           |
+| `paidAmount`                           | ঐচ্ছিক, না দিলে পুরো `totalAmount` (নগদ কেনা, আগের মতোই)। `"0"` = পুরো বাকি; মাঝের যেকোনো মান = আংশিক নগদ + আংশিক বাকি। মোটের বেশি হলে 400 `PAID_AMOUNT_TOO_LARGE` |
+| `paymentMethod`                        | ঐচ্ছিক, না দিলে `"cash"`। `paidAmount` শূন্যের বেশি হলে ব্যবসার `GET supplier-payment-methods`-এর একটা হতে হবে, নইলে 400 `PAYMENT_METHOD_UNKNOWN`                   |
 
 উত্তর 201 (`GET purchases/:id`-এর রূপ):
 
@@ -1048,7 +1084,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9",
   "code": "PUR-0001",
   "purchaseDate": "2026-11-18",
-  "supplier": { "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452", "code": "S-001", "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+  "supplier": {
+    "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452",
+    "code": "S-001",
+    "nameEn": "Akij Cement",
+    "nameBn": "আকিজ সিমেন্ট"
+  },
   "paymentMethod": "bkash",
   "paidAmount": "200000.00",
   "itemCount": 2,
@@ -1063,14 +1104,26 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "items": [
     {
       "id": "01a1efa4-1f93-701a-a8a7-68d4788e6b16",
-      "product": { "id": "01a1efa4-085a-7532-a66e-540998a1c2b1", "code": "P-0001", "nameEn": "Sample OPC 50kg", "nameBn": "নমুনা ওপিসি ৫০ কেজি", "unitKey": "bag" },
+      "product": {
+        "id": "01a1efa4-085a-7532-a66e-540998a1c2b1",
+        "code": "P-0001",
+        "nameEn": "Sample OPC 50kg",
+        "nameBn": "নমুনা ওপিসি ৫০ কেজি",
+        "unitKey": "bag"
+      },
       "quantity": "500",
       "unitPrice": "570.00",
       "lineTotal": "285000.00"
     },
     {
       "id": "01a1efa4-1f93-701a-a8a7-6e5dc92aaa59",
-      "product": { "id": "01a1efa4-0861-7465-81f3-11c47699ba70", "code": "P-0003", "nameEn": "Sample PCC 50kg", "nameBn": "নমুনা পিসিসি ৫০ কেজি", "unitKey": "bag" },
+      "product": {
+        "id": "01a1efa4-0861-7465-81f3-11c47699ba70",
+        "code": "P-0003",
+        "nameEn": "Sample PCC 50kg",
+        "nameBn": "নমুনা পিসিসি ৫০ কেজি",
+        "unitKey": "bag"
+      },
       "quantity": "200",
       "unitPrice": "545.00",
       "lineTotal": "109000.00"
@@ -1084,6 +1137,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```
 
 সেভ হয় এক transaction-এ। তার মধ্যে:
+
 - নম্বর (`PUR-0001`, ব্যবসা ধরে) নেওয়া হয়।
 - কেনা আর তার লাইন লেখা হয়।
 - প্রতিটা পণ্যের স্টক বাড়ে, খাতায় movement যোগ হয়।
@@ -1095,6 +1149,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ### `GET purchases?from=&to=&supplierId=&productId=&status=&page=`
 
 অনুমতি: `purchase.view`। ১০টা করে, কেনার তারিখ অনুযায়ী নতুন আগে।
+
 - `from`/`to` কেনার তারিখ, দুটোই অন্তর্ভুক্ত।
 - `productId` দিলে শুধু সেই পণ্যের লাইন আছে এমন কেনা আসে।
 - `status` হয় `active` বা `void`।
@@ -1108,7 +1163,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9",
       "code": "PUR-0001",
       "purchaseDate": "2026-11-18",
-      "supplier": { "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452", "code": "S-001", "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+      "supplier": {
+        "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452",
+        "code": "S-001",
+        "nameEn": "Akij Cement",
+        "nameBn": "আকিজ সিমেন্ট"
+      },
       "paymentMethod": "cash",
       "itemCount": 2,
       "totalQuantity": "700",
@@ -1164,6 +1224,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 **ম্যানেজার** সংশোধন বা বাতিলের অনুরোধ পাঠান (অংশ ১২, `entityType: "purchase"`)। মালিক-স্তর সেটা অনুমোদন করেন, অথবা নিজে সরাসরি করেন। দুই পথেই একই নিয়ম, এক transaction-এ।
 
 **বাতিল:**
+
 - সরাসরি করার পথ: `POST purchases/:id/void`, body `{ "reason": "Entered twice" }` (৩–৫০০ অক্ষর)। অনুমতি `purchase.void`। উত্তর 200, কেনা `"status": "void"` অবস্থায়।
 - স্টক উল্টো এন্ট্রিতে কমে, তারিখ **বাতিলের দিন** (মূল এন্ট্রি অপরিবর্তিত)।
 - কাউন্টার থেকে বস্তা বাদ যায় **কেনার মাসে**।
@@ -1175,15 +1236,17 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```json
 {
   "purchaseDate": "2026-11-17",
-  "items": [{ "id": "01a1efa4-1f93-701a-a8a7-68d4788e6b16", "quantity": "490", "unitPrice": "565" }],
+  "items": [
+    { "id": "01a1efa4-1f93-701a-a8a7-68d4788e6b16", "quantity": "490", "unitPrice": "565" }
+  ],
   "note": "Truck 12",
   "reason": "Akij challan says 490 bags"
 }
 ```
 
-| বদল | অনুমতি | কারণ |
-|---|---|---|
-| `note`, `supplierReference` | `purchase.create` | লাগে না |
+| বদল                                            | অনুমতি                                        | কারণ      |
+| ---------------------------------------------- | -------------------------------------------- | --------- |
+| `note`, `supplierReference`                    | `purchase.create`                            | লাগে না   |
 | `purchaseDate`, লাইনের `quantity`, `unitPrice` | `purchase.edit` (দামে + `product.cost.view`) | বাধ্যতামূলক |
 
 - লাইন যোগ, বাদ বা পণ্য বদল হয় না। তার জন্য বাতিল করে নতুন কেনা।
@@ -1207,13 +1270,27 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ```json
 [
-  { "key": "stock.01a1efa4-085a-7532-a66e-540998a1c2b1", "label": "Stock P-0001", "before": "497", "after": "487", "delta": "-10", "unit": "bag" },
-  { "key": "purchase.totalAmount", "label": "Purchase total", "before": "394000.00", "after": "388300.00", "delta": "-5700.00" },
+  {
+    "key": "stock.01a1efa4-085a-7532-a66e-540998a1c2b1",
+    "label": "Stock P-0001",
+    "before": "497",
+    "after": "487",
+    "delta": "-10",
+    "unit": "bag"
+  },
+  {
+    "key": "purchase.totalAmount",
+    "label": "Purchase total",
+    "before": "394000.00",
+    "after": "388300.00",
+    "delta": "-5700.00"
+  },
   { "key": "purchaseCounter.2026-11", "label": "Bags bought in 2026-11", "delta": "-10" }
 ]
 ```
 
 লাইনের `key`:
+
 - `stock.<productId>`
 - `purchase.totalAmount` (`product.cost.view`)
 - `supplier.currentBalance` (`supplier.due.view`): মোট বা `paidAmount` বদলালে সরবরাহকারীর বাকির উপর প্রভাব
@@ -1238,14 +1315,14 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-| ঘর | নিয়ম |
-|---|---|
-| `supplierId` | বাধ্যতামূলক, সক্রিয় সরবরাহকারী |
-| `purchaseId` | ঐচ্ছিক; দিলে সেই `supplierId`-র নিজের কেনা হতে হবে, নইলে 404 `PURCHASE_NOT_FOUND` |
-| `paymentDate` | ঐচ্ছিক, না দিলে আজ |
-| `method` | বাধ্যতামূলক, `GET supplier-payment-methods`-এর একটা, নইলে 400 `PAYMENT_METHOD_UNKNOWN` |
-| `amount` | শূন্যের বেশি টাকা, নইলে 400 `AMOUNT_TOO_SMALL` |
-| `reference` (৬৪), `note` (৫০০) | ঐচ্ছিক |
+| ঘর                             | নিয়ম                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `supplierId`                   | বাধ্যতামূলক, সক্রিয় সরবরাহকারী                                                          |
+| `purchaseId`                   | ঐচ্ছিক; দিলে সেই `supplierId`-র নিজের কেনা হতে হবে, নইলে 404 `PURCHASE_NOT_FOUND`     |
+| `paymentDate`                  | ঐচ্ছিক, না দিলে আজ                                                                    |
+| `method`                       | বাধ্যতামূলক, `GET supplier-payment-methods`-এর একটা, নইলে 400 `PAYMENT_METHOD_UNKNOWN` |
+| `amount`                       | শূন্যের বেশি টাকা, নইলে 400 `AMOUNT_TOO_SMALL`                                         |
+| `reference` (৬৪), `note` (৫০০) | ঐচ্ছিক                                                                                |
 
 → 201:
 
@@ -1253,7 +1330,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 {
   "id": "01a27b00-0000-7000-8000-000000000001",
   "code": "SPAY-0001",
-  "supplier": { "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452", "code": "S-001", "nameEn": "Akij Cement", "nameBn": "আকিজ সিমেন্ট" },
+  "supplier": {
+    "id": "01a1efa4-078e-7f2f-93ce-db6c0c7f3452",
+    "code": "S-001",
+    "nameEn": "Akij Cement",
+    "nameBn": "আকিজ সিমেন্ট"
+  },
   "purchase": { "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9", "code": "PUR-0001" },
   "paymentDate": "2026-12-15",
   "method": "bkash",
@@ -1274,6 +1356,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 `GET supplier-payments?from=&to=&supplierId=&purchaseId=&method=&status=&page=` ও `GET supplier-payments/:id` (অনুমতি `supplier.payment.view`)।
 
 **বাতিল ও সংশোধন** (purchase-এর মতোই, change-request বা সরাসরি, মালিক-স্তরে):
+
 - `POST supplier-payments/:id/void` (অনুমতি `supplier.payment.void`, body `{ "reason": "..." }`): বাকি আবার বেড়ে যায় (এই টাকা দেওয়াই হয়নি ধরে)।
 - `PATCH supplier-payments/:id` (অনুমতি `supplier.payment.edit` + `reason`): `paymentDate`, `method`, `amount`, `reference`, `note`। `amount` বদলালে বাকি পার্থক্যটুকু সরে।
 - `entityType: "supplier_payment"` দিয়ে অংশ ১২-এর change-request পথও চলে।
@@ -1300,7 +1383,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "kind": "payment",
       "amount": "-100000.00",
       "entryDate": "2026-12-15",
-      "source": { "type": "supplier_payment", "id": "01a27b00-0000-7000-8000-000000000001", "code": "SPAY-0001" },
+      "source": {
+        "type": "supplier_payment",
+        "id": "01a27b00-0000-7000-8000-000000000001",
+        "code": "SPAY-0001"
+      },
       "reason": null,
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
       "createdAt": "2026-12-15T10:00:00.000Z"
@@ -1327,7 +1414,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "nameEn": "Sample OPC 50kg",
       "nameBn": "নমুনা ওপিসি ৫০ কেজি",
       "unitKey": "bag",
-      "category": { "id": "01a1efa4-0853-714b-b709-2a3817325e1b", "nameEn": "OPC", "nameBn": "ওপিসি" },
+      "category": {
+        "id": "01a1efa4-0853-714b-b709-2a3817325e1b",
+        "nameEn": "OPC",
+        "nameBn": "ওপিসি"
+      },
       "currentStock": "500",
       "isActive": true,
       "lastPurchasePrice": "570.00",
@@ -1345,12 +1436,26 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ### `GET stock/:productId/movements?from=&to=&kind=&page=`
 
 অনুমতি: `stock.view`। একটা পণ্যের স্টক-ইতিহাস, নতুন আগে, ১০টা করে। সাথে পণ্যের বর্তমান অবস্থা (`product`)।
+
 - `kind` হয় `purchase`, `purchase_edit`, `purchase_void` বা `adjustment`। Step 5b-তে যোগ হবে `delivery`, `delivery_void`।
 - `from`/`to` হলো `movementDate`।
 
 ```json
 {
-  "product": { "id": "01a1efa4-085a-7532-a66e-540998a1c2b1", "code": "P-0001", "nameEn": "Sample OPC 50kg", "nameBn": "নমুনা ওপিসি ৫০ কেজি", "unitKey": "bag", "category": { "id": "01a1efa4-0853-714b-b709-2a3817325e1b", "nameEn": "OPC", "nameBn": "ওপিসি" }, "currentStock": "497", "isActive": true },
+  "product": {
+    "id": "01a1efa4-085a-7532-a66e-540998a1c2b1",
+    "code": "P-0001",
+    "nameEn": "Sample OPC 50kg",
+    "nameBn": "নমুনা ওপিসি ৫০ কেজি",
+    "unitKey": "bag",
+    "category": {
+      "id": "01a1efa4-0853-714b-b709-2a3817325e1b",
+      "nameEn": "OPC",
+      "nameBn": "ওপিসি"
+    },
+    "currentStock": "497",
+    "isActive": true
+  },
   "items": [
     {
       "id": "01a1efa4-2092-72b2-858e-72fd735a49a6",
@@ -1369,7 +1474,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "quantity": "500",
       "balanceAfter": "500",
       "movementDate": "2026-11-18",
-      "source": { "type": "purchase", "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9", "code": "PUR-0001" },
+      "source": {
+        "type": "purchase",
+        "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9",
+        "code": "PUR-0001"
+      },
       "reason": null,
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
       "createdAt": "2026-11-18T17:11:13.050Z"
@@ -1390,7 +1499,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 অনুমতি: `stock.adjust`। ছেঁড়া বা পাওয়া বস্তার জন্য।
 
 ```json
-{ "productId": "01a1efa4-085a-7532-a66e-540998a1c2b1", "quantity": "-3", "reason": "Three bags torn while unloading" }
+{
+  "productId": "01a1efa4-085a-7532-a66e-540998a1c2b1",
+  "quantity": "-3",
+  "reason": "Three bags torn while unloading"
+}
 ```
 
 - `quantity` চিহ্নসহ, শূন্য নয়।
@@ -1399,6 +1512,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - audit-এ আগে আর পরের সংখ্যা লেখা হয়।
 
 **সীমা:**
+
 - `stock.adjust.large` নেই এমন ইউজার **একটা পণ্যে একদিনে** (Dhaka) মোট সর্বোচ্চ ১০ বস্তা সমন্বয় করতে পারেন (ব্যবসার Settings: `stockAdjustmentLimit`)। হিসাব হয় সব সমন্বয়ের পরম মান যোগ করে, তাই ভাগ ভাগ করে সীমা এড়ানো যায় না।
 - সীমা পার হলে 403 `ADJUSTMENT_APPROVAL_REQUIRED`:
 
@@ -1409,7 +1523,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "message": "This adjustment is above your daily limit; send a change request instead",
   "code": "ADJUSTMENT_APPROVAL_REQUIRED",
   "field": "quantity",
-  "errors": [{ "field": "quantity", "code": "ADJUSTMENT_APPROVAL_REQUIRED", "message": "This adjustment is above your daily limit; send a change request instead" }],
+  "errors": [
+    {
+      "field": "quantity",
+      "code": "ADJUSTMENT_APPROVAL_REQUIRED",
+      "message": "This adjustment is above your daily limit; send a change request instead"
+    }
+  ],
   "details": { "limit": "10", "usedToday": "3" }
 }
 ```
@@ -1448,26 +1568,26 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `VALIDATION_FAILED` (`errors[]`, যেমন `items.0.quantity`) | body-র কাঠামো ভুল |
-| 400 | `PRODUCT_DUPLICATE` (`items.<n>.productId`) | এক কেনায় একই পণ্য দুবার |
-| 400 | `PRODUCT_NOT_FOUND_OR_INACTIVE` (`items.<n>.productId`) | পণ্য নেই, নিষ্ক্রিয় বা অন্য ব্যবসার |
-| 400 | `QUANTITY_INVALID` (`items.<n>.quantity` / `quantity`) | শূন্য বা এককের দশমিক নিয়ম ভাঙে |
-| 400 | `SUPPLIER_NOT_FOUND_OR_INACTIVE` (`supplierId`) | সরবরাহকারী নেই বা নিষ্ক্রিয় |
-| 400 | `PURCHASE_DATE_INVALID` / `PURCHASE_DATE_IN_FUTURE` / `PURCHASE_DATE_TOO_OLD` (`purchaseDate`) | আসল তারিখ নয় / ভবিষ্যৎ / অনুমতির বাইরে পুরনো |
-| 400 | `REASON_REQUIRED` (`reason`) | বস্তা, দাম বা তারিখ সংশোধনে কারণ নেই |
-| 400 | `PAID_AMOUNT_TOO_LARGE` (`paidAmount`) | `paidAmount` কেনার মোটের বেশি |
-| 400 | `PAID_AMOUNT_INVALID` (`paidAmount`) | `paidAmount` পূর্ণ টাকার স্ট্রিং নয় |
-| 400 | `PAYMENT_METHOD_UNKNOWN` (`paymentMethod` / `method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
-| 400 | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`) | supplier payment-এর টাকা শূন্য বা তার নিচে |
-| 403 | `ACCESS_DENIED` | অনুমতি নেই |
-| 403 | `ADJUSTMENT_APPROVAL_REQUIRED` (`quantity`) | দৈনিক সমন্বয়-সীমা পার |
-| 404 | `PURCHASE_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `SUPPLIER_NOT_FOUND` | নেই বা অন্য ব্যবসার |
-| 404 | `SUPPLIER_PAYMENT_NOT_FOUND` | নেই বা অন্য ব্যবসার |
-| 409 | `STOCK_INSUFFICIENT` | স্টক শূন্যের নিচে নামত (`details`-এ উপলব্ধ) |
-| 409 | `PURCHASE_ALREADY_VOID` | বাতিল কেনায় বাতিল বা সংশোধন |
-| 409 | `SUPPLIER_PAYMENT_ALREADY_VOID` | বাতিল পেমেন্টে বাতিল বা সংশোধন |
+| Status | `code` (`field`)                                                                               | কখন                                       |
+| ------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 400    | `VALIDATION_FAILED` (`errors[]`, যেমন `items.0.quantity`)                                      | body-র কাঠামো ভুল                          |
+| 400    | `PRODUCT_DUPLICATE` (`items.<n>.productId`)                                                    | এক কেনায় একই পণ্য দুবার                     |
+| 400    | `PRODUCT_NOT_FOUND_OR_INACTIVE` (`items.<n>.productId`)                                        | পণ্য নেই, নিষ্ক্রিয় বা অন্য ব্যবসার            |
+| 400    | `QUANTITY_INVALID` (`items.<n>.quantity` / `quantity`)                                         | শূন্য বা এককের দশমিক নিয়ম ভাঙে              |
+| 400    | `SUPPLIER_NOT_FOUND_OR_INACTIVE` (`supplierId`)                                                | সরবরাহকারী নেই বা নিষ্ক্রিয়                 |
+| 400    | `PURCHASE_DATE_INVALID` / `PURCHASE_DATE_IN_FUTURE` / `PURCHASE_DATE_TOO_OLD` (`purchaseDate`) | আসল তারিখ নয় / ভবিষ্যৎ / অনুমতির বাইরে পুরনো |
+| 400    | `REASON_REQUIRED` (`reason`)                                                                   | বস্তা, দাম বা তারিখ সংশোধনে কারণ নেই       |
+| 400    | `PAID_AMOUNT_TOO_LARGE` (`paidAmount`)                                                         | `paidAmount` কেনার মোটের বেশি             |
+| 400    | `PAID_AMOUNT_INVALID` (`paidAmount`)                                                           | `paidAmount` পূর্ণ টাকার স্ট্রিং নয়           |
+| 400    | `PAYMENT_METHOD_UNKNOWN` (`paymentMethod` / `method`)                                          | পদ্ধতি ব্যবসার তালিকায় নেই                  |
+| 400    | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`)                                               | supplier payment-এর টাকা শূন্য বা তার নিচে  |
+| 403    | `ACCESS_DENIED`                                                                                | অনুমতি নেই                                 |
+| 403    | `ADJUSTMENT_APPROVAL_REQUIRED` (`quantity`)                                                    | দৈনিক সমন্বয়-সীমা পার                      |
+| 404    | `PURCHASE_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `SUPPLIER_NOT_FOUND`                                | নেই বা অন্য ব্যবসার                         |
+| 404    | `SUPPLIER_PAYMENT_NOT_FOUND`                                                                   | নেই বা অন্য ব্যবসার                         |
+| 409    | `STOCK_INSUFFICIENT`                                                                           | স্টক শূন্যের নিচে নামত (`details`-এ উপলব্ধ)   |
+| 409    | `PURCHASE_ALREADY_VOID`                                                                        | বাতিল কেনায় বাতিল বা সংশোধন               |
+| 409    | `SUPPLIER_PAYMENT_ALREADY_VOID`                                                                | বাতিল পেমেন্টে বাতিল বা সংশোধন             |
 
 ### কমিশন: পাওয়া টাকা ও কারণ (Akij)
 
@@ -1476,20 +1596,32 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 কমিশনের কোনো scheme, target বা হিসাব নেই। মালিক শুধু লেখেন **কত টাকা পেলেন**, **কবে**, আর **কী কারণে** (মুক্ত লেখা)। প্রতিটা entry একই transaction-এ খাতায় (`ledger`) একটা `in` / `commission_receipt` সারি (method ছাড়া) বসায়; নিট মুনাফা (`finance-summary`) এই পাওয়া টাকাই যোগ করে। Delete নেই।
 
 **`GET commission-entries?page=`** — `commission.view`। `receivedDate` নতুন আগে, পাতায় ১০টা:
+
 ```json
 {
   "items": [
-    { "id": "...", "amount": "25000.00", "receivedDate": "2026-11-25", "note": "নভেম্বরের টার্গেট বোনাস", "createdAt": "2026-11-25T10:00:00Z" }
+    {
+      "id": "...",
+      "amount": "25000.00",
+      "receivedDate": "2026-11-25",
+      "note": "নভেম্বরের টার্গেট বোনাস",
+      "createdAt": "2026-11-25T10:00:00Z"
+    }
   ],
-  "page": 1, "pageSize": 10, "total": 5
+  "page": 1,
+  "pageSize": 10,
+  "total": 5
 }
 ```
+
 `note` পুরনো রেকর্ডে `null` হতে পারে; নতুনে সবসময় থাকে।
 
 **`POST commission-entries`** — `commission.manage`:
+
 ```json
 { "amount": "25000.00", "receivedDate": "2026-11-25", "note": "নভেম্বরের টার্গেট বোনাস" }
 ```
+
 `amount` > ০ (স্ট্রিং), `receivedDate` ভবিষ্যতে নয়, `note` বাধ্যতামূলক (ফাঁকা নয়, সর্বোচ্চ ৫০০ অক্ষর)। সাড়া 201: তৈরি entry (তালিকার একটা item-এর মতো)।
 
 **`GET commission-entries/:id`** — `commission.view`। একটা entry।
@@ -1499,27 +1631,30 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 **`PATCH commission-entries/:id`** — `commission.manage`। আংশিক: `amount`, `receivedDate`, `note` যেকোনো। খাতার সারিও একই সঙ্গে ঠিক হয়, তাই নিট মুনাফা মেলে। সাড়া: হালনাগাদ entry।
 
 **`GET commission-summary?year=`** বা **`?fiscalYear=`** — `commission.view`:
+
 ```json
 { "year": 2026, "totalReceived": "210000.00", "entryCount": 8 }
 ```
+
 ```json
 { "fiscalYear": 2026, "totalReceived": "140000.00", "entryCount": 5 }
 ```
+
 - `year` = ক্যালেন্ডার বছর (জানুয়ারি–ডিসেম্বর), `fiscalYear` = অর্থবছর (জুলাই–জুন; `2026` মানে ১ জুলাই ২০২৬ – ৩০ জুন ২০২৭)। যেকোনো একটা বাধ্যতামূলক; উত্তরে শুধু যেটা চাওয়া হয়েছে সেই ঘর (`year` অথবা `fiscalYear`) থাকে।
 - কোনোটাই না দিলে আগের মতোই 400 `VALIDATION_FAILED` (`errors[]`-এ `year` / `YEAR_INVALID`)। দুটোই দিলে 400 `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`)।
 - `receivedDate` ওই সীমার ভেতরে পড়া entry-গুলো ধরে। সীমার ভেতরের opening-balances মাসগুলোর `commissionAmount` `totalReceived`-এ যুক্ত হয় (`entryCount`-এ নয়, কারণ ওই মাসের কোনো আলাদা entry নেই)।
 
 ### ত্রুটি (কমিশন)
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `VALIDATION_FAILED` (`errors[]`) | body-র কাঠামো ভুল, `note` ফাঁকা বা ৫০০ অক্ষরের বেশি |
-| 400 | `AMOUNT_TOO_SMALL` (`amount`) | `amount` শূন্য বা তার নিচে |
-| 400 | `COMMISSION_DATE_INVALID` (`receivedDate`) | আসল তারিখ নয় |
-| 400 | `COMMISSION_DATE_IN_FUTURE` (`receivedDate`) | ভবিষ্যতের তারিখ |
-| 400 | `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`) | `commission-summary`-তে `year` আর `fiscalYear` একসাথে পাঠানো |
-| 403 | `ACCESS_DENIED` | owner-only অনুমতি নেই |
-| 404 | `COMMISSION_ENTRY_NOT_FOUND` | নেই বা অন্য ব্যবসার |
+| Status | `code` (`field`)                             | কখন                                                          |
+| ------ | -------------------------------------------- | ------------------------------------------------------------ |
+| 400    | `VALIDATION_FAILED` (`errors[]`)             | body-র কাঠামো ভুল, `note` ফাঁকা বা ৫০০ অক্ষরের বেশি             |
+| 400    | `AMOUNT_TOO_SMALL` (`amount`)                | `amount` শূন্য বা তার নিচে                                     |
+| 400    | `COMMISSION_DATE_INVALID` (`receivedDate`)   | আসল তারিখ নয়                                                 |
+| 400    | `COMMISSION_DATE_IN_FUTURE` (`receivedDate`) | ভবিষ্যতের তারিখ                                               |
+| 400    | `FISCAL_YEAR_NOT_ALLOWED` (`fiscalYear`)     | `commission-summary`-তে `year` আর `fiscalYear` একসাথে পাঠানো |
+| 403    | `ACCESS_DENIED`                              | owner-only অনুমতি নেই                                         |
+| 404    | `COMMISSION_ENTRY_NOT_FOUND`                 | নেই বা অন্য ব্যবসার                                            |
 
 > বাতিল (২০২৬-১১-২৭): `commission-scheme`, `commission-entries/suggestion`, entry-র নিচের `receipts` endpoint, এবং `calculatedAmount`/`pendingAmount`/`quantity`/`fromDate`/`toDate`। ত্রুটি-code `COMMISSION_SCHEME_NOT_SET`, `RATE_BASE_TOO_SMALL`, `TARGET_QTY_TOO_SMALL`, `COMMISSION_DATE_RANGE_INVALID`, `COMMISSION_RECEIPT_NOT_FOUND` আর আসে না।
 
@@ -1543,17 +1678,18 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 **গ্রাহকের সারাংশ** (অংশ ৯-এর গ্রাহকের উত্তরে নতুন ঘর):
 
-| ঘর | মানে | দেখতে লাগে |
-|---|---|---|
+| ঘর                        | মানে                                 | দেখতে লাগে             |
+| ------------------------- | ------------------------------------ | ---------------------- |
 | `pendingDeliveryQuantity` | সক্রিয় অর্ডারে এখনো ডেলিভারি বাকি বস্তা | সবাই (`customer.view`) |
-| `deliveredAmount` | সক্রিয় ডেলিভারির মোট মূল্য | `customer.due.view` |
-| `collectedAmount` | সক্রিয় আদায়ের মোট | `customer.due.view` |
+| `deliveredAmount`         | সক্রিয় ডেলিভারির মোট মূল্য              | `customer.due.view`    |
+| `collectedAmount`         | সক্রিয় আদায়ের মোট                     | `customer.due.view`    |
 
 সবসময় `currentBalance = openingBalance + deliveredAmount − collectedAmount`। ঋণাত্মক মানে অগ্রিম।
 
 **বাতিল ও সংশোধন:** অর্ডার, ডেলিভারি আর আদায় তিনটাই বাতিল বা সংশোধন হয় মালিক-স্তরে, সরাসরি (`PATCH` / `.../void`) অথবা ম্যানেজারের অনুরোধে (অংশ ১২)। উল্টো এন্ট্রি (স্টক ও খাতা) বসে বাতিল বা সংশোধনের **দিনের তারিখে**; মূল এন্ট্রি অপরিবর্তিত থাকে। সরাসরি `PATCH` আর বাতিলে `reason` (৩–৫০০ অক্ষর) বাধ্যতামূলক।
 
 **তারিখ** (`orderDate`, `deliveryDate`, `collectionDate`):
+
 - না দিলে আজ (ব্যবসার সময়-অঞ্চলে)।
 - ভবিষ্যৎ নয়।
 - সংশোধনের অনুমতি (`sale.edit` / `delivery.edit` / `collection.edit`) না থাকলে শুধু শেষ ৭ দিন।
@@ -1571,16 +1707,18 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "deliveryWindow": "two_days",
   "deliverBy": "2026-11-21",
   "note": "Deliver to the back gate",
-  "items": [{ "productId": "01a1f347-c333-775c-b5f9-0803c3d1f1d8", "quantity": "100", "unitPrice": "565" }]
+  "items": [
+    { "productId": "01a1f347-c333-775c-b5f9-0803c3d1f1d8", "quantity": "100", "unitPrice": "565" }
+  ]
 }
 ```
 
-| ঘর | নিয়ম |
-|---|---|
-| `customerId` | সক্রিয় গ্রাহক |
-| `deliveryWindow` | `today`, `two_days` বা `one_week` |
-| `deliverBy` | ঐচ্ছিক নির্দিষ্ট তারিখ, অর্ডারের তারিখের দিন বা পরে |
-| `items` | ১–৫০ লাইন; একটা পণ্য একবারই; বস্তা এককের নিয়মে; দাম টাকা |
+| ঘর               | নিয়ম                                                   |
+| ---------------- | ------------------------------------------------------ |
+| `customerId`     | সক্রিয় গ্রাহক                                            |
+| `deliveryWindow` | `today`, `two_days` বা `one_week`                      |
+| `deliverBy`      | ঐচ্ছিক নির্দিষ্ট তারিখ, অর্ডারের তারিখের দিন বা পরে        |
+| `items`          | ১–৫০ লাইন; একটা পণ্য একবারই; বস্তা এককের নিয়মে; দাম টাকা |
 
 উত্তর 201 (`GET orders/:id`-এর রূপ):
 
@@ -1588,7 +1726,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 {
   "id": "01a1f347-cb0f-70c4-8cca-67ced2e7839b",
   "code": "ORD-0001",
-  "customer": { "id": "01a1f347-c33b-7546-b92d-f977780d6726", "code": "C-00002", "nameEn": "Sample Store Two", "nameBn": "নমুনা স্টোর দুই" },
+  "customer": {
+    "id": "01a1f347-c33b-7546-b92d-f977780d6726",
+    "code": "C-00002",
+    "nameEn": "Sample Store Two",
+    "nameBn": "নমুনা স্টোর দুই"
+  },
   "orderDate": "2026-11-19",
   "deliveryWindow": "two_days",
   "deliverBy": "2026-11-21",
@@ -1605,7 +1748,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "items": [
     {
       "id": "01a1f347-cb12-73d3-a3c4-2404751d778d",
-      "product": { "id": "01a1f347-c333-775c-b5f9-0803c3d1f1d8", "code": "P-0001", "nameEn": "Sample OPC 50kg", "nameBn": "নমুনা ওপিসি ৫০ কেজি", "unitKey": "bag" },
+      "product": {
+        "id": "01a1f347-c333-775c-b5f9-0803c3d1f1d8",
+        "code": "P-0001",
+        "nameEn": "Sample OPC 50kg",
+        "nameBn": "নমুনা ওপিসি ৫০ কেজি",
+        "unitKey": "bag"
+      },
       "quantity": "100",
       "deliveredQuantity": "0",
       "remainingQuantity": "100",
@@ -1677,7 +1826,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "id": "01a1f347-cb7f-764a-9ddb-43f5102e159f",
   "code": "DEL-0001",
   "order": { "id": "01a1f347-cb0f-70c4-8cca-67ced2e7839b", "code": "ORD-0001" },
-  "customer": { "id": "01a1f347-c33b-7546-b92d-f977780d6726", "code": "C-00002", "nameEn": "Sample Store Two", "nameBn": "নমুনা স্টোর দুই" },
+  "customer": {
+    "id": "01a1f347-c33b-7546-b92d-f977780d6726",
+    "code": "C-00002",
+    "nameEn": "Sample Store Two",
+    "nameBn": "নমুনা স্টোর দুই"
+  },
   "deliveryDate": "2026-11-19",
   "transportReference": "Truck DHA-11-2233",
   "totalQuantity": "40",
@@ -1692,7 +1846,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
     {
       "id": "01a1f347-cb82-77fa-bfff-15695043c505",
       "orderItemId": "01a1f347-cb12-73d3-a3c4-2404751d778d",
-      "product": { "id": "01a1f347-c333-775c-b5f9-0803c3d1f1d8", "code": "P-0001", "nameEn": "Sample OPC 50kg", "nameBn": "নমুনা ওপিসি ৫০ কেজি", "unitKey": "bag" },
+      "product": {
+        "id": "01a1f347-c333-775c-b5f9-0803c3d1f1d8",
+        "code": "P-0001",
+        "nameEn": "Sample OPC 50kg",
+        "nameBn": "নমুনা ওপিসি ৫০ কেজি",
+        "unitKey": "bag"
+      },
       "quantity": "40",
       "unitPrice": "565.00",
       "lineTotal": "22600.00"
@@ -1706,11 +1866,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```
 
 **ক্রেডিট সীমা:** ডেলিভারির পরের ব্যালেন্স গ্রাহকের `creditLimit` ছাড়ালে কী হয়, তা ব্যবসার Settings-এর `creditLimitMode` ঠিক করে।
+
 - `warn` (ডিফল্ট): ডেলিভারি হয়, উত্তরে `creditLimitExceeded: true` থাকে। frontend সতর্কবার্তা দেখাবে। উপরের নমুনায় শুরুর বাকি ১২,৫০০ + ২২,৬০০ = ৩৫,১০০ > সীমা ৩০,০০০।
 - `block`: 409 `CREDIT_LIMIT_EXCEEDED` (`field: "items"`, `details: { creditLimit, balanceAfter }`)। `delivery.credit.override` (মালিক-স্তর) থাকলে তবুও ডেলিভারি হয়, পতাকাসহ।
 - `creditLimitExceeded` শুধু `customer.due.view` থাকলে উত্তরে আসে।
 
 **আটকায়:**
+
 - অর্ডার-লাইনের বাকির বেশি হলে 400 `DELIVERY_QUANTITY_TOO_LARGE` (`details.remaining`):
 
 ```json
@@ -1720,7 +1882,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "message": "More than is left to deliver on this order line",
   "code": "DELIVERY_QUANTITY_TOO_LARGE",
   "field": "items.0.quantity",
-  "errors": [{ "field": "items.0.quantity", "code": "DELIVERY_QUANTITY_TOO_LARGE", "message": "More than is left to deliver on this order line" }],
+  "errors": [
+    {
+      "field": "items.0.quantity",
+      "code": "DELIVERY_QUANTITY_TOO_LARGE",
+      "message": "More than is left to deliver on this order line"
+    }
+  ],
   "details": { "remaining": "60" }
 }
 ```
@@ -1747,13 +1915,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-| ঘর | নিয়ম |
-|---|---|
-| `method` | ব্যবসার তালিকার একটা (`GET collection-methods`) |
-| `amount` | শূন্যের বেশি |
-| `reference` | ঐচ্ছিক (৬৪): লেনদেনের id, চেকের নম্বর |
-| `orderId` | ঐচ্ছিক; একই গ্রাহকের অর্ডার হতে হবে |
-| `note` | ঐচ্ছিক (৫০০) |
+| ঘর          | নিয়ম                                           |
+| ----------- | ---------------------------------------------- |
+| `method`    | ব্যবসার তালিকার একটা (`GET collection-methods`) |
+| `amount`    | শূন্যের বেশি                                     |
+| `reference` | ঐচ্ছিক (৬৪): লেনদেনের id, চেকের নম্বর            |
+| `orderId`   | ঐচ্ছিক; একই গ্রাহকের অর্ডার হতে হবে               |
+| `note`      | ঐচ্ছিক (৫০০)                                    |
 
 উত্তর 201:
 
@@ -1761,7 +1929,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 {
   "id": "01a1f347-cbdc-74dd-a302-9386b165fc3c",
   "code": "COL-0001",
-  "customer": { "id": "01a1f347-c33b-7546-b92d-f977780d6726", "code": "C-00002", "nameEn": "Sample Store Two", "nameBn": "নমুনা স্টোর দুই" },
+  "customer": {
+    "id": "01a1f347-c33b-7546-b92d-f977780d6726",
+    "code": "C-00002",
+    "nameEn": "Sample Store Two",
+    "nameBn": "নমুনা স্টোর দুই"
+  },
   "order": { "id": "01a1f347-cb0f-70c4-8cca-67ced2e7839b", "code": "ORD-0001" },
   "collectionDate": "2026-11-19",
   "method": "bkash",
@@ -1828,7 +2001,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "kind": "collection",
       "amount": "-20000.00",
       "entryDate": "2026-11-19",
-      "source": { "type": "collection", "id": "01a1f347-cbdc-74dd-a302-9386b165fc3c", "code": "COL-0001" },
+      "source": {
+        "type": "collection",
+        "id": "01a1f347-cbdc-74dd-a302-9386b165fc3c",
+        "code": "COL-0001"
+      },
       "reason": null,
       "createdBy": { "id": "01a1f347-ca28-757a-bb72-87856e1d9e0b", "name": "Salma Akter" },
       "createdAt": "2026-11-19T10:08:51.171Z"
@@ -1838,7 +2015,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "kind": "delivery",
       "amount": "22600.00",
       "entryDate": "2026-11-19",
-      "source": { "type": "delivery", "id": "01a1f347-cb7f-764a-9ddb-43f5102e159f", "code": "DEL-0001" },
+      "source": {
+        "type": "delivery",
+        "id": "01a1f347-cb7f-764a-9ddb-43f5102e159f",
+        "code": "DEL-0001"
+      },
       "reason": null,
       "createdBy": { "id": "01a1f347-c91e-77e4-8e99-9c0de5cc42b0", "name": "Rahim Uddin" },
       "createdAt": "2026-11-19T10:08:51.088Z"
@@ -1857,11 +2038,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### বাতিল ও সংশোধন
 
-| দলিল | সরাসরি (মালিক-স্তর) | অনুরোধে `entityType` ও ঘর | নিয়ম |
-|---|---|---|---|
-| অর্ডার | `PATCH orders/:id` (`sale.edit`), `POST orders/:id/void` (`sale.void`) | `sales_order`: `orderDate`, `deliveryWindow`, `deliverBy`, `note`, `items.<itemId>.quantity`, `items.<itemId>.unitPrice` | সক্রিয় ডেলিভারি থাকলে বাতিল 409 `DELIVERY_EXISTS`; বস্তা ডেলিভারি-হওয়ার নিচে নয় (`ORDER_QUANTITY_TOO_SMALL`); দাম বদলালে আগে ডেলিভারি-হওয়া অংশের মূল্য, ব্যালেন্স ও খাতাও বদলায় |
-| ডেলিভারি | `PATCH deliveries/:id` (`delivery.edit`), `POST deliveries/:id/void` (`delivery.void`) | `delivery`: `deliveryDate`, `transportReference`, `note`, `items.<itemId>.quantity` | বস্তা বাড়ানো বা কমানো (অর্ডারের বাকি পর্যন্ত); স্টক, অর্ডার, ব্যালেন্স, খাতা পার্থক্যে বদলায় |
-| আদায় | `PATCH collections/:id` (`collection.edit`), `POST collections/:id/void` (`collection.void`) | `collection`: `collectionDate`, `method`, `amount`, `reference`, `note` | টাকা বদলালে ব্যালেন্স ও খাতা পার্থক্যে |
+| দলিল     | সরাসরি (মালিক-স্তর)                                                                           | অনুরোধে `entityType` ও ঘর                                                                                                 | নিয়ম                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| অর্ডার    | `PATCH orders/:id` (`sale.edit`), `POST orders/:id/void` (`sale.void`)                       | `sales_order`: `orderDate`, `deliveryWindow`, `deliverBy`, `note`, `items.<itemId>.quantity`, `items.<itemId>.unitPrice` | সক্রিয় ডেলিভারি থাকলে বাতিল 409 `DELIVERY_EXISTS`; বস্তা ডেলিভারি-হওয়ার নিচে নয় (`ORDER_QUANTITY_TOO_SMALL`); দাম বদলালে আগে ডেলিভারি-হওয়া অংশের মূল্য, ব্যালেন্স ও খাতাও বদলায় |
+| ডেলিভারি | `PATCH deliveries/:id` (`delivery.edit`), `POST deliveries/:id/void` (`delivery.void`)       | `delivery`: `deliveryDate`, `transportReference`, `note`, `items.<itemId>.quantity`                                      | বস্তা বাড়ানো বা কমানো (অর্ডারের বাকি পর্যন্ত); স্টক, অর্ডার, ব্যালেন্স, খাতা পার্থক্যে বদলায়                                                                                        |
+| আদায়     | `PATCH collections/:id` (`collection.edit`), `POST collections/:id/void` (`collection.void`) | `collection`: `collectionDate`, `method`, `amount`, `reference`, `note`                                                  | টাকা বদলালে ব্যালেন্স ও খাতা পার্থক্যে                                                                                                                                        |
 
 `PATCH`-এর body-তে লাইন থাকে `items: [{ "id": "<itemId>", "quantity": "...", "unitPrice": "..." }]` রূপে, সাথে `reason`।
 
@@ -1869,12 +2050,25 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ```json
 [
-  { "key": "order.totalAmount", "label": "Order total", "before": "56500.00", "after": "56000.00", "delta": "-500.00" },
-  { "key": "customer.currentBalance", "label": "Customer balance (delivered part re-priced)", "before": "49000.00", "after": "48500.00", "delta": "-500.00" }
+  {
+    "key": "order.totalAmount",
+    "label": "Order total",
+    "before": "56500.00",
+    "after": "56000.00",
+    "delta": "-500.00"
+  },
+  {
+    "key": "customer.currentBalance",
+    "label": "Customer balance (delivered part re-priced)",
+    "before": "49000.00",
+    "after": "48500.00",
+    "delta": "-500.00"
+  }
 ]
 ```
 
 পূর্বরূপের লাইনের `key`:
+
 - `order.totalAmount`
 - `order.remainingQuantity`
 - `customer.pendingDeliveryQuantity`
@@ -1883,20 +2077,20 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `CUSTOMER_NOT_FOUND_OR_INACTIVE` (`customerId`) | অর্ডারে গ্রাহক নেই বা নিষ্ক্রিয় |
-| 400 | `DELIVER_BY_INVALID` (`deliverBy`), `DELIVERY_WINDOW_INVALID` (`deliveryWindow`) | প্রতিশ্রুত তারিখ অর্ডারের আগে / অজানা সময়সীমা |
-| 400 | `ORDER_DATE_*`, `DELIVERY_DATE_*`, `COLLECTION_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের (ডেলিভারি অর্ডারের আগে হলে `_INVALID`) |
-| 400 | `ORDER_ITEM_NOT_FOUND` / `ORDER_ITEM_DUPLICATE` (`items.<n>.orderItemId`) | লাইন এই অর্ডারের নয় / একই লাইন দুবার |
-| 400 | `DELIVERY_QUANTITY_TOO_LARGE` (`items.<n>.quantity`) | অর্ডার-লাইনের বাকির বেশি (`details.remaining`) |
-| 400 | `ORDER_QUANTITY_TOO_SMALL` (`items.<id>.quantity`) | অর্ডারের বস্তা ডেলিভারি-হওয়ার নিচে নামানো |
-| 400 | `COLLECTION_METHOD_UNKNOWN` (`method`), `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`) | পদ্ধতি তালিকায় নেই / টাকা শূন্য |
-| 404 | `ORDER_NOT_FOUND` (`orderId` যখন body-তে), `DELIVERY_NOT_FOUND`, `COLLECTION_NOT_FOUND`, `CUSTOMER_NOT_FOUND` (`customerId`) | নেই, অন্য ব্যবসার, বা (বিক্রয়কর্মীর) অন্যের অর্ডার |
-| 409 | `CREDIT_LIMIT_EXCEEDED` (`items`) | block মোডে ক্রেডিট সীমা পার (`details`) |
-| 409 | `STOCK_INSUFFICIENT` | স্টক কম |
-| 409 | `ORDER_ALREADY_VOID`, `DELIVERY_ALREADY_VOID`, `COLLECTION_ALREADY_VOID` | বাতিল দলিলে কাজ |
-| 409 | `DELIVERY_EXISTS` | সক্রিয় ডেলিভারি থাকা অর্ডার বাতিল |
+| Status | `code` (`field`)                                                                                                             | কখন                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 400    | `CUSTOMER_NOT_FOUND_OR_INACTIVE` (`customerId`)                                                                              | অর্ডারে গ্রাহক নেই বা নিষ্ক্রিয়                                                |
+| 400    | `DELIVER_BY_INVALID` (`deliverBy`), `DELIVERY_WINDOW_INVALID` (`deliveryWindow`)                                             | প্রতিশ্রুত তারিখ অর্ডারের আগে / অজানা সময়সীমা                                  |
+| 400    | `ORDER_DATE_*`, `DELIVERY_DATE_*`, `COLLECTION_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`)                              | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের (ডেলিভারি অর্ডারের আগে হলে `_INVALID`) |
+| 400    | `ORDER_ITEM_NOT_FOUND` / `ORDER_ITEM_DUPLICATE` (`items.<n>.orderItemId`)                                                    | লাইন এই অর্ডারের নয় / একই লাইন দুবার                                         |
+| 400    | `DELIVERY_QUANTITY_TOO_LARGE` (`items.<n>.quantity`)                                                                         | অর্ডার-লাইনের বাকির বেশি (`details.remaining`)                              |
+| 400    | `ORDER_QUANTITY_TOO_SMALL` (`items.<id>.quantity`)                                                                           | অর্ডারের বস্তা ডেলিভারি-হওয়ার নিচে নামানো                                    |
+| 400    | `COLLECTION_METHOD_UNKNOWN` (`method`), `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`)                                     | পদ্ধতি তালিকায় নেই / টাকা শূন্য                                               |
+| 404    | `ORDER_NOT_FOUND` (`orderId` যখন body-তে), `DELIVERY_NOT_FOUND`, `COLLECTION_NOT_FOUND`, `CUSTOMER_NOT_FOUND` (`customerId`) | নেই, অন্য ব্যবসার, বা (বিক্রয়কর্মীর) অন্যের অর্ডার                               |
+| 409    | `CREDIT_LIMIT_EXCEEDED` (`items`)                                                                                            | block মোডে ক্রেডিট সীমা পার (`details`)                                     |
+| 409    | `STOCK_INSUFFICIENT`                                                                                                         | স্টক কম                                                                     |
+| 409    | `ORDER_ALREADY_VOID`, `DELIVERY_ALREADY_VOID`, `COLLECTION_ALREADY_VOID`                                                     | বাতিল দলিলে কাজ                                                            |
+| 409    | `DELIVERY_EXISTS`                                                                                                            | সক্রিয় ডেলিভারি থাকা অর্ডার বাতিল                                            |
 
 ---
 
@@ -1919,24 +2113,24 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### কোন ফিল্ড অনুরোধে বদলানো যায়
 
-| `entityType` | ফিল্ড | দেখতে লাগে | অনুমোদনে (সরাসরি) লাগে |
-|---|---|---|---|
-| `product` | `isActive` | - | `product.deactivate` |
-| `customer` | `openingBalance`, `creditLimit` | `customer.due.view` | `customer.balance.edit` |
-| `customer` | `isActive` | - | `customer.deactivate` |
-| `product_category` | `isActive` | - | `product.deactivate` |
-| `purchase` | `purchaseDate`, `items.<itemId>.quantity` | - | `purchase.edit` |
-| `purchase` | `items.<itemId>.unitPrice` | `product.cost.view` | `purchase.edit` |
-| `purchase` | `note`, `supplierReference` | - | `purchase.create` |
-| `purchase` | `paidAmount` | `product.cost.view` | `purchase.edit` |
-| `purchase` | `paymentMethod` | - | `purchase.edit` |
-| `purchase` | বাতিল (`kind: "void"`) | - | `purchase.void` |
-| `supplier_payment` | `paymentDate`, `reference`, `note`; বাতিল | - | `supplier.payment.edit`; বাতিলে `supplier.payment.void` |
-| `supplier_payment` | `method`, `amount` | `amount`: `supplier.payment.view` | `supplier.payment.edit` |
-| `product_stock` | `adjustBy` (চিহ্নসহ পরিমাণ) | - | `stock.adjust.large` |
-| `sales_order` | `orderDate`, `deliveryWindow`, `deliverBy`, `note`, `items.<itemId>.quantity`, `items.<itemId>.unitPrice`; বাতিল | - | `sale.edit`; বাতিলে `sale.void` |
-| `delivery` | `deliveryDate`, `transportReference`, `note`, `items.<itemId>.quantity`; বাতিল | - | `delivery.edit`; বাতিলে `delivery.void` |
-| `collection` | `collectionDate`, `method`, `amount`, `reference`, `note`; বাতিল | `amount`: `collection.view` | `collection.edit`; বাতিলে `collection.void` |
+| `entityType`       | ফিল্ড                                                                                                             | দেখতে লাগে                        | অনুমোদনে (সরাসরি) লাগে                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------- |
+| `product`          | `isActive`                                                                                                       | -                                 | `product.deactivate`                                    |
+| `customer`         | `openingBalance`, `creditLimit`                                                                                  | `customer.due.view`               | `customer.balance.edit`                                 |
+| `customer`         | `isActive`                                                                                                       | -                                 | `customer.deactivate`                                   |
+| `product_category` | `isActive`                                                                                                       | -                                 | `product.deactivate`                                    |
+| `purchase`         | `purchaseDate`, `items.<itemId>.quantity`                                                                        | -                                 | `purchase.edit`                                         |
+| `purchase`         | `items.<itemId>.unitPrice`                                                                                       | `product.cost.view`               | `purchase.edit`                                         |
+| `purchase`         | `note`, `supplierReference`                                                                                      | -                                 | `purchase.create`                                       |
+| `purchase`         | `paidAmount`                                                                                                     | `product.cost.view`               | `purchase.edit`                                         |
+| `purchase`         | `paymentMethod`                                                                                                  | -                                 | `purchase.edit`                                         |
+| `purchase`         | বাতিল (`kind: "void"`)                                                                                           | -                                 | `purchase.void`                                         |
+| `supplier_payment` | `paymentDate`, `reference`, `note`; বাতিল                                                                        | -                                 | `supplier.payment.edit`; বাতিলে `supplier.payment.void` |
+| `supplier_payment` | `method`, `amount`                                                                                               | `amount`: `supplier.payment.view` | `supplier.payment.edit`                                 |
+| `product_stock`    | `adjustBy` (চিহ্নসহ পরিমাণ)                                                                                       | -                                 | `stock.adjust.large`                                    |
+| `sales_order`      | `orderDate`, `deliveryWindow`, `deliverBy`, `note`, `items.<itemId>.quantity`, `items.<itemId>.unitPrice`; বাতিল | -                                 | `sale.edit`; বাতিলে `sale.void`                         |
+| `delivery`         | `deliveryDate`, `transportReference`, `note`, `items.<itemId>.quantity`; বাতিল                                   | -                                 | `delivery.edit`; বাতিলে `delivery.void`                 |
+| `collection`       | `collectionDate`, `method`, `amount`, `reference`, `note`; বাতিল                                                 | `amount`: `collection.view`       | `collection.edit`; বাতিলে `collection.void`             |
 
 - টাকা স্ট্রিং বা সংখ্যা হিসেবে পাঠানো যায় (`"565"`), উত্তরে সবসময় দুই দশমিকের স্ট্রিং (`"565.00"`)। `creditLimit: null` মানে সীমা নেই।
 - নাম, ঠিকানা, ফোনের মতো সাধারণ বদল অনুরোধ ছাড়াই সরাসরি `PATCH`-এ (অংশ ৯)।
@@ -2016,8 +2210,19 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "snapshot": { "isActive": true, "creditLimit": "50000.00" },
   "proposedChange": { "isActive": false, "creditLimit": "60000.00" },
   "impact": [
-    { "key": "customer.isActive", "label": "Active", "before": true, "after": false, "note": "While inactive it cannot be chosen for new entries; existing records stay." },
-    { "key": "customer.creditLimit", "label": "Credit limit", "before": "50000.00", "after": "60000.00" }
+    {
+      "key": "customer.isActive",
+      "label": "Active",
+      "before": true,
+      "after": false,
+      "note": "While inactive it cannot be chosen for new entries; existing records stay."
+    },
+    {
+      "key": "customer.creditLimit",
+      "label": "Credit limit",
+      "before": "50000.00",
+      "after": "60000.00"
+    }
   ],
   "isStale": false,
   "decisionNote": null,
@@ -2096,17 +2301,17 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `VALIDATION_FAILED` (`errors[]`-এ প্রতিটা ঘর) | body-র কাঠামো ভুল |
-| 400 | `ENTITY_TYPE_UNKNOWN` (`entityType`), `VOID_NOT_SUPPORTED` (`kind`), `PROPOSED_CHANGE_EMPTY` / `PROPOSED_CHANGE_NOT_ALLOWED` (`proposedChange`), `FIELD_NOT_CHANGEABLE` (`proposedChange.<ঘর>`), `<ঘর>_INVALID` (`proposedChange.<ঘর>`, যেমন `CREDIT_LIMIT_INVALID`), `NOTHING_TO_CHANGE`, `IDEMPOTENCY_KEY_INVALID` (`Idempotency-Key`) | ভুল অনুরোধ |
-| 403 | `ACCESS_DENIED` | অনুমতি নেই, বা লুকানো ফিল্ডের অনুরোধ, বা অনুমোদনকারীর সরাসরি-অনুমতি নেই |
-| 403 | `SELF_DECISION_FORBIDDEN` | নিজের অনুরোধ অনুমোদন/প্রত্যাখ্যান |
-| 404 | `CHANGE_REQUEST_NOT_FOUND`, `RECORD_NOT_FOUND` (`entityId`) | নেই, অন্য ব্যবসার, বা দেখার অনুমতি নেই |
-| 409 | `CHANGE_REQUEST_PENDING_EXISTS` | একই রেকর্ডে আরেকটা pending; দেখার অনুমতি থাকলে সাথে `changeRequestId` |
-| 409 | `CHANGE_REQUEST_ALREADY_DECIDED` | আগেই সিদ্ধান্ত হয়েছে (`message`-এ অবস্থা) |
-| 409 | `ENTITY_TYPE_UNSUPPORTED`, `CHANGE_FIELD_UNSUPPORTED` | রেকর্ডের ধরন বা ঘর আর সমর্থিত নয় |
-| 409 | `STALE_REQUEST` | stale |
+| Status | `code` (`field`)                                                                                                                                                                                                                                                                                                                         | কখন                                                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 400    | `VALIDATION_FAILED` (`errors[]`-এ প্রতিটা ঘর)                                                                                                                                                                                                                                                                                             | body-র কাঠামো ভুল                                                    |
+| 400    | `ENTITY_TYPE_UNKNOWN` (`entityType`), `VOID_NOT_SUPPORTED` (`kind`), `PROPOSED_CHANGE_EMPTY` / `PROPOSED_CHANGE_NOT_ALLOWED` (`proposedChange`), `FIELD_NOT_CHANGEABLE` (`proposedChange.<ঘর>`), `<ঘর>_INVALID` (`proposedChange.<ঘর>`, যেমন `CREDIT_LIMIT_INVALID`), `NOTHING_TO_CHANGE`, `IDEMPOTENCY_KEY_INVALID` (`Idempotency-Key`) | ভুল অনুরোধ                                                            |
+| 403    | `ACCESS_DENIED`                                                                                                                                                                                                                                                                                                                          | অনুমতি নেই, বা লুকানো ফিল্ডের অনুরোধ, বা অনুমোদনকারীর সরাসরি-অনুমতি নেই   |
+| 403    | `SELF_DECISION_FORBIDDEN`                                                                                                                                                                                                                                                                                                                | নিজের অনুরোধ অনুমোদন/প্রত্যাখ্যান                                        |
+| 404    | `CHANGE_REQUEST_NOT_FOUND`, `RECORD_NOT_FOUND` (`entityId`)                                                                                                                                                                                                                                                                              | নেই, অন্য ব্যবসার, বা দেখার অনুমতি নেই                                 |
+| 409    | `CHANGE_REQUEST_PENDING_EXISTS`                                                                                                                                                                                                                                                                                                          | একই রেকর্ডে আরেকটা pending; দেখার অনুমতি থাকলে সাথে `changeRequestId` |
+| 409    | `CHANGE_REQUEST_ALREADY_DECIDED`                                                                                                                                                                                                                                                                                                         | আগেই সিদ্ধান্ত হয়েছে (`message`-এ অবস্থা)                              |
+| 409    | `ENTITY_TYPE_UNSUPPORTED`, `CHANGE_FIELD_UNSUPPORTED`                                                                                                                                                                                                                                                                                    | রেকর্ডের ধরন বা ঘর আর সমর্থিত নয়                                      |
+| 409    | `STALE_REQUEST`                                                                                                                                                                                                                                                                                                                          | stale                                                               |
 
 ---
 
@@ -2168,22 +2373,48 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "openingBalance": "12000.00",
   "closingBalance": "18500.00",
   "totals": {
-    "collections": "9500.00", "commission": "0.00", "expenses": "2000.00", "purchases": "1000.00",
-    "supplierPayments": "0.00", "manualIn": "0.00", "manualOut": "0.00",
-    "capitalIn": "0.00", "capitalOut": "0.00", "transferIn": "0.00", "transferOut": "0.00",
+    "collections": "9500.00",
+    "commission": "0.00",
+    "expenses": "2000.00",
+    "purchases": "1000.00",
+    "supplierPayments": "0.00",
+    "manualIn": "0.00",
+    "manualOut": "0.00",
+    "capitalIn": "0.00",
+    "capitalOut": "0.00",
+    "transferIn": "0.00",
+    "transferOut": "0.00",
     "methodTransferred": "0.00",
-    "in": "9500.00", "out": "3000.00", "net": "6500.00",
-    "cashIn": "6000.00", "cashOut": "2500.00", "cashNet": "3500.00"
+    "in": "9500.00",
+    "out": "3000.00",
+    "net": "6500.00",
+    "cashIn": "6000.00",
+    "cashOut": "2500.00",
+    "cashNet": "3500.00"
   },
   "byMethod": [
     { "method": "bank", "isCash": false, "in": "3500.00", "out": "500.00", "net": "3000.00" },
     { "method": "cash", "isCash": true, "in": "6000.00", "out": "2500.00", "net": "3500.00" }
   ],
   "days": [
-    { "date": "2026-11-19", "opening": "17800.00", "collections": "700.00", "commission": "0.00", "expenses": "0.00", "purchases": "0.00", "otherIn": "0.00", "otherOut": "0.00", "in": "700.00", "out": "0.00", "closing": "18500.00" }
+    {
+      "date": "2026-11-19",
+      "opening": "17800.00",
+      "collections": "700.00",
+      "commission": "0.00",
+      "expenses": "0.00",
+      "purchases": "0.00",
+      "otherIn": "0.00",
+      "otherOut": "0.00",
+      "in": "700.00",
+      "out": "0.00",
+      "closing": "18500.00"
+    }
   ],
   "openingFlows": null,
-  "page": 1, "pageSize": 10, "total": 12
+  "page": 1,
+  "pageSize": 10,
+  "total": 12
 }
 ```
 
@@ -2207,31 +2438,31 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 **শুরুর হিসাবের সারি (`opening`, নতুন ২০২৬-১২-০৯):** যেখানে টাইপ করা মাস মোটে যোগ হয় কিন্তু কোনো `items` সারিতে বসতে পারে না, সেখানে উত্তরে `opening` ঘর আসে: `{ "amount": "2000.00", "quantity": "20" }` (`quantity` শুধু `sales` ও `purchases`-এ), টাইপ করা মাস না থাকলে `null`। নিয়ম: **সব পাতার `items` + `opening` = মোট** (`totalAmount`, `totalQuantity`)। সংখ্যা (`totalCount`) শুধু সফটওয়্যারের রেকর্ড, তাই `opening`-এ count নেই। প্রতিটা পাতায় একই `opening` আসে; frontend শুধু প্রথম পাতায় একটা "Opening Balance" সারি দেখায়।
 
-| Route | `opening` কোথায় |
-|---|---|
-| `reports/sales` | সব `groupBy` |
-| `reports/collections` | সব `groupBy` |
-| `reports/expenses` | `transaction`, `category`; `month`-এ `null` (টাইপ করা মাস নিজের মাসের সারিতেই) |
-| `reports/purchases` | `month` ছাড়া সব; `amount` শুধু `product.cost.view`-এ |
-| `reports/commission` | `transaction`, `date`; `month`-এ `null` |
-| `reports/combined` | `openingRow` (`rows[]`-এর একই রূপ, `key: "opening"`) `day`/`transaction`-এ; `month`-এ `null` |
-| `cash-book` | `openingFlows: { in, out, net }` |
-| `accounts/summary` | `byType`-এর `opening_balance` লাইন |
+| Route                 | `opening` কোথায়                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `reports/sales`       | সব `groupBy`                                                                                |
+| `reports/collections` | সব `groupBy`                                                                                |
+| `reports/expenses`    | `transaction`, `category`; `month`-এ `null` (টাইপ করা মাস নিজের মাসের সারিতেই)              |
+| `reports/purchases`   | `month` ছাড়া সব; `amount` শুধু `product.cost.view`-এ                                          |
+| `reports/commission`  | `transaction`, `date`; `month`-এ `null`                                                     |
+| `reports/combined`    | `openingRow` (`rows[]`-এর একই রূপ, `key: "opening"`) `day`/`transaction`-এ; `month`-এ `null` |
+| `cash-book`           | `openingFlows: { in, out, net }`                                                            |
+| `accounts/summary`    | `byType`-এর `opening_balance` লাইন                                                          |
 
 **ব্যতিক্রম:** `reports/fiscal-year`, `reports/purchases`, `reports/commission` ও `reports/combined` (নিচে) এই অংশের "কোনো রিপোর্টে কেনা-দাম বা কমিশন নেই" নিয়মের বাইরে — কিন্তু প্রতিটা ঘর তার নিজের অনুমতিতে সার্ভারে লুকানো, আর `purchases`/`commission` route নিজেই সেই অনুমতি চায়।
 
-| Route | `groupBy` | উত্তরের মূল ঘর |
-|---|---|---|
-| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer,product,unitPrice`), `totalQuantity`, `totalAmount`, `totalCount` (ডেলিভারি), `comparison` |
-| `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount`, `totalCount`, `comparison` |
-| `GET reports/dues?page=&all=` | — | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance` |
-| `GET reports/stock?page=&all=` | — | `items[].{code,currentStock,unitKey}` |
-| `GET reports/stock-movements?from=&to=&page=&all=` | — | `items[].{code,net,byKind[].{kind,quantity}}` |
-| `GET reports/expenses?groupBy=&from=&to=&page=&all=` | `category` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`, `totalCount`, `comparison`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ |
-| `GET reports/purchases?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction` | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier,product,unitPrice?`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?`, `comparison` |
-| `GET reports/commission?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `month` \| `transaction` | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount`, `totalCount`, `comparison` |
-| `GET reports/combined?from=&to=` | — | `detail`, `totals`, `previous`, `change`, `rows[]`, `transactions?` (নিচে) |
-| `GET reports/daily-summary?date=` | — | `orders`, `deliveries`, `collections`, `expenses` (সবই `{count,amount}`), `cash` |
+| Route                                                   | `groupBy`                                                                | উত্তরের মূল ঘর                                                                                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET reports/sales?groupBy=&from=&to=&page=&sort=&all=` | `date` (ডিফল্ট) \| `customer` \| `product` \| `category` \| `transaction` | `items[].{key,label,quantity,amount}` (+ `transaction`-এ `code,date,customer,product,unitPrice`), `totalQuantity`, `totalAmount`, `totalCount` (ডেলিভারি), `comparison`                        |
+| `GET reports/collections?groupBy=&from=&to=&page=&all=` | `date` (ডিফল্ট) \| `method` \| `transaction`                              | `items[].{key,count,amount}` (+ `transaction`-এ `code,date,customer,method`), `totalAmount`, `totalCount`, `comparison`                                                                        |
+| `GET reports/dues?page=&all=`                           | —                                                                        | `items[].{code,currentBalance,dueAmount,advanceAmount,aging}`, `totalDue`, `totalAdvance`                                                                                                      |
+| `GET reports/stock?page=&all=`                          | —                                                                        | `items[].{code,currentStock,unitKey}`                                                                                                                                                          |
+| `GET reports/stock-movements?from=&to=&page=&all=`      | —                                                                        | `items[].{code,net,byKind[].{kind,quantity}}`                                                                                                                                                  |
+| `GET reports/expenses?groupBy=&from=&to=&page=&all=`    | `category` (ডিফল্ট) \| `month` \| `transaction`                           | `items[].{key,label,count,amount}` (+ `transaction`-এ `code,date,method,note`), `totalAmount`, `totalCount`, `comparison`; পাতাভাগ (`page`,`pageSize`,`total`) শুধু `transaction`-এ              |
+| `GET reports/purchases?groupBy=&from=&to=&page=&all=`   | `date` (ডিফল্ট) \| `month` \| `supplier` \| `product` \| `transaction`    | `items[].{key,label,count,quantity,amount?}` (+ `transaction`-এ `code,date,supplier,product,unitPrice?`; `supplier`-এ `supplier`), `totalCount`, `totalQuantity`, `totalAmount?`, `comparison` |
+| `GET reports/commission?groupBy=&from=&to=&page=&all=`  | `date` (ডিফল্ট) \| `month` \| `transaction`                               | `items[].{key,count,amount}` (+ `transaction`-এ `date,note`), `totalAmount`, `totalCount`, `comparison`                                                                                        |
+| `GET reports/combined?from=&to=`                        | —                                                                        | `detail`, `totals`, `previous`, `change`, `rows[]`, `transactions?` (নিচে)                                                                                                                     |
+| `GET reports/daily-summary?date=`                       | —                                                                        | `orders`, `deliveries`, `collections`, `expenses` (সবই `{count,amount}`), `cash`                                                                                                               |
 
 **আগের সময়ের সঙ্গে তুলনা (`comparison`, "vs last period")**: তারিখের প্রতিটা রিপোর্টে (`sales`, `collections`, `expenses`, `purchases`, `commission`; `combined` ও `fiscal-year`-এ নিচে আলাদা রূপে) মালিকের সিদ্ধান্তে (২০২৬-১২-০৮)। আগের সময় (`previousWindow`):
 
@@ -2266,47 +2497,119 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 **সম্মিলিত রিপোর্ট** (`combined`): এক সময়ের বিক্রি, কেনা, আদায়, খরচ ও কমিশন একসাথে — দিন, মাস বা অর্থবছরের শিট। পাতাভাগ নেই; কতটা বিস্তারিত, তা সময়ের দৈর্ঘ্যে:
 
-| দিন (`from`–`to`, দুদিকই ধরে) | `detail` | কী আসে |
-|---|---|---|
-| ১–৭ | `transaction` | `transactions` (প্রতিটা রেকর্ড এক লাইনে), আর ট্রেন্ড-লাইনের জন্য `rows[]`: প্রতিটা দিন একটা |
-| ৮–৯২ | `day` | `rows[]`: প্রতিটা দিন একটা (`key` = `YYYY-MM-DD`), খালি দিনসহ, পুরনো আগে |
-| ৯৩+ | `month` | `rows[]`: প্রতিটা মাস একটা (`key` = `YYYY-MM`), খালি মাসসহ; অর্থবছরে ১২টা |
+| দিন (`from`–`to`, দুদিকই ধরে) | `detail`      | কী আসে                                                                                |
+| ---------------------------- | ------------- | ------------------------------------------------------------------------------------- |
+| ১–৭                          | `transaction` | `transactions` (প্রতিটা রেকর্ড এক লাইনে), আর ট্রেন্ড-লাইনের জন্য `rows[]`: প্রতিটা দিন একটা |
+| ৮–৯২                         | `day`         | `rows[]`: প্রতিটা দিন একটা (`key` = `YYYY-MM-DD`), খালি দিনসহ, পুরনো আগে                |
+| ৯৩+                          | `month`       | `rows[]`: প্রতিটা মাস একটা (`key` = `YYYY-MM`), খালি মাসসহ; অর্থবছরে ১২টা               |
 
 ```json
 {
-  "from": "2026-12-08", "to": "2026-12-08", "detail": "transaction",
+  "from": "2026-12-08",
+  "to": "2026-12-08",
+  "detail": "transaction",
   "totals": {
-    "salesAmount": "12000.00", "salesQuantity": "20", "deliveryCount": 1,
-    "collectionAmount": "5000.00", "collectionCount": 1,
+    "salesAmount": "12000.00",
+    "salesQuantity": "20",
+    "deliveryCount": 1,
+    "collectionAmount": "5000.00",
+    "collectionCount": 1,
     "collectionByMethod": [{ "key": "cash", "count": 1, "amount": "5000.00" }],
-    "expenseAmount": "800.00", "expenseCount": 1,
-    "expenseByCategory": [{ "key": "<categoryId>", "label": "Salary", "count": 1, "amount": "800.00" }],
-    "purchaseCount": 2, "purchaseQuantity": "300", "purchaseAmount": "151000.00",
-    "commissionAmount": "1000.00", "commissionCount": 1,
+    "expenseAmount": "800.00",
+    "expenseCount": 1,
+    "expenseByCategory": [
+      { "key": "<categoryId>", "label": "Salary", "count": 1, "amount": "800.00" }
+    ],
+    "purchaseCount": 2,
+    "purchaseQuantity": "300",
+    "purchaseAmount": "151000.00",
+    "commissionAmount": "1000.00",
+    "commissionCount": 1,
     "dueAtEnd": "7000.00",
-    "profit": { "cogs": "10000.00", "grossProfit": "2000.00", "netProfit": "2200.00", "costComplete": true },
+    "profit": {
+      "cogs": "10000.00",
+      "grossProfit": "2000.00",
+      "netProfit": "2200.00",
+      "costComplete": true
+    },
     "cash": { "opening": "0.00", "in": "6000.00", "out": "151800.00", "closing": "-145800.00" }
   },
   "previous": {
-    "from": "2026-12-07", "to": "2026-12-07",
-    "salesAmount": "6000.00", "salesQuantity": "10", "deliveryCount": 1,
-    "collectionAmount": "4000.00", "collectionCount": 1, "expenseAmount": "1000.00", "expenseCount": 1,
-    "purchaseCount": 1, "purchaseQuantity": "100", "purchaseAmount": "50000.00",
-    "commissionAmount": "500.00", "commissionCount": 1
+    "from": "2026-12-07",
+    "to": "2026-12-07",
+    "salesAmount": "6000.00",
+    "salesQuantity": "10",
+    "deliveryCount": 1,
+    "collectionAmount": "4000.00",
+    "collectionCount": 1,
+    "expenseAmount": "1000.00",
+    "expenseCount": 1,
+    "purchaseCount": 1,
+    "purchaseQuantity": "100",
+    "purchaseAmount": "50000.00",
+    "commissionAmount": "500.00",
+    "commissionCount": 1
   },
   "change": {
-    "salesAmount": "100.0", "salesQuantity": "100.0", "deliveryCount": "0.0",
-    "collectionAmount": "25.0", "collectionCount": "0.0", "expenseAmount": "-20.0", "expenseCount": "0.0",
-    "purchaseCount": "100.0", "purchaseQuantity": "200.0", "purchaseAmount": "202.0",
-    "commissionAmount": "100.0", "commissionCount": "0.0"
+    "salesAmount": "100.0",
+    "salesQuantity": "100.0",
+    "deliveryCount": "0.0",
+    "collectionAmount": "25.0",
+    "collectionCount": "0.0",
+    "expenseAmount": "-20.0",
+    "expenseCount": "0.0",
+    "purchaseCount": "100.0",
+    "purchaseQuantity": "200.0",
+    "purchaseAmount": "202.0",
+    "commissionAmount": "100.0",
+    "commissionCount": "0.0"
   },
   "rows": [{ "key": "2026-12-08", "salesAmount": "12000.00", "...": "..." }],
   "transactions": {
-    "deliveries": [{ "id": "...", "code": "DEL-0001", "date": "2026-12-08", "customer": { "id": "...", "code": "C-00001", "nameEn": "Print Shop", "nameBn": null }, "quantity": "20", "amount": "12000.00" }],
-    "collections": [{ "id": "...", "code": "COL-0001", "date": "2026-12-08", "customer": { "...": "..." }, "method": "cash", "amount": "5000.00" }],
-    "expenses": [{ "id": "...", "code": "EXP-0001", "date": "2026-12-08", "category": "Salary", "method": "cash", "amount": "800.00", "note": null }],
-    "purchases": [{ "id": "...", "code": "PUR-0001", "date": "2026-12-08", "supplier": { "...": "..." }, "quantity": "200", "amount": "100000.00" }],
-    "commissions": [{ "id": "...", "date": "2026-12-08", "amount": "1000.00", "note": "Target bonus" }]
+    "deliveries": [
+      {
+        "id": "...",
+        "code": "DEL-0001",
+        "date": "2026-12-08",
+        "customer": { "id": "...", "code": "C-00001", "nameEn": "Print Shop", "nameBn": null },
+        "quantity": "20",
+        "amount": "12000.00"
+      }
+    ],
+    "collections": [
+      {
+        "id": "...",
+        "code": "COL-0001",
+        "date": "2026-12-08",
+        "customer": { "...": "..." },
+        "method": "cash",
+        "amount": "5000.00"
+      }
+    ],
+    "expenses": [
+      {
+        "id": "...",
+        "code": "EXP-0001",
+        "date": "2026-12-08",
+        "category": "Salary",
+        "method": "cash",
+        "amount": "800.00",
+        "note": null
+      }
+    ],
+    "purchases": [
+      {
+        "id": "...",
+        "code": "PUR-0001",
+        "date": "2026-12-08",
+        "supplier": { "...": "..." },
+        "quantity": "200",
+        "amount": "100000.00"
+      }
+    ],
+    "commissions": [
+      { "id": "...", "date": "2026-12-08", "amount": "1000.00", "note": "Target bonus" }
+    ]
   }
 }
 ```
@@ -2315,14 +2618,14 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 অনুমতি (না থাকলে ঘর বা তালিকাটাই সার্ভারে বাদ, আর সেই অংশ পড়াই হয় না):
 
-| ঘর | অনুমতি |
-|---|---|
-| `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` (আর `previous`/`change`-এর একই নামের ঘর) | `purchase.view` |
-| `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর) | `product.cost.view` |
-| `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর) | `commission.view` |
-| `dueAtEnd`, `advanceAtEnd` | `customer.due.view` |
-| `profit` (`sales`, `cogs`, `grossProfit`, `expenses`, `commission`, `netProfit`, `cashFlowNet`, `bridge`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব; পুরো সূত্রটা পর্দায় লিখে দেখানোর জন্য প্রতিটা ঘর আসে, নতুন ২০২৬-১২-০৯) | `profit.view` |
-| `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব) | `cashbook.view` |
+| ঘর                                                                                                                                                                                                                                   | অনুমতি               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| `purchaseCount`, `purchaseQuantity`, `rows[].purchaseQuantity`, `transactions.purchases` (আর `previous`/`change`-এর একই নামের ঘর)                                                                                                    | `purchase.view`     |
+| `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর)                                                                                                                | `product.cost.view` |
+| `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর)                                                                                                | `commission.view`   |
+| `dueAtEnd`, `advanceAtEnd`                                                                                                                                                                                                           | `customer.due.view` |
+| `profit` (`sales`, `cogs`, `grossProfit`, `expenses`, `commission`, `netProfit`, `cashFlowNet`, `bridge`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব; পুরো সূত্রটা পর্দায় লিখে দেখানোর জন্য প্রতিটা ঘর আসে, নতুন ২০২৬-১২-০৯) | `profit.view`       |
+| `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব)                                                                                                                        | `cashbook.view`     |
 
 - `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
 - `dueAtEnd` / `advanceAtEnd` (**বদলেছে ২০২৬-১২-০৯**): `to`-এর দিন শেষে প্রতিটা গ্রাহকের নিজের ব্যালেন্স (এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে), তারপর ধনাত্মকগুলোর যোগফল `dueAtEnd` আর ঋণাত্মকগুলোর (পরম মান) যোগফল `advanceAtEnd`। একজনের অগ্রিম আরেকজনের বাকি কাটে না। আগে সব গ্রাহকের ব্যালেন্স একসাথে নেট হতো, ফলে বাকি কম দেখাত আর অগ্রিম থাকলে ঋণাত্মকও হতে পারত।
@@ -2339,11 +2642,21 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```json
 {
   "items": [
-    { "id": "...", "code": "C-00007", "nameEn": "City Hardware", "currentBalance": "9000.00",
-      "dueAmount": "9000.00", "advanceAmount": "0.00",
-      "aging": { "d0To7": "4000.00", "d8To30": "3000.00", "d30Plus": "2000.00" } }
+    {
+      "id": "...",
+      "code": "C-00007",
+      "nameEn": "City Hardware",
+      "currentBalance": "9000.00",
+      "dueAmount": "9000.00",
+      "advanceAmount": "0.00",
+      "aging": { "d0To7": "4000.00", "d8To30": "3000.00", "d30Plus": "2000.00" }
+    }
   ],
-  "totalDue": "145000.00", "totalAdvance": "8000.00", "page": 1, "pageSize": 10, "total": 214
+  "totalDue": "145000.00",
+  "totalAdvance": "8000.00",
+  "page": 1,
+  "pageSize": 10,
+  "total": 214
 }
 ```
 
@@ -2351,17 +2664,17 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `EXPENSE_METHOD_UNKNOWN` (`method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
-| 400 | `EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE` (`categoryId`) | ধরন নেই, অন্য ব্যবসার, বা নিষ্ক্রিয় |
-| 400 | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`) | টাকা শূন্য বা তার কম, বা রূপ ভুল |
-| 400 | `EXPENSE_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `expenseDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| 400 | `FROM_INVALID` / `TO_INVALID` (`from` / `to`) | তারিখ আসল নয়, বা `to` < `from` |
-| 400 | `REPORT_TOO_LARGE` (—, `details: {limit, total}`) | প্রিন্টের (`all=true`) বা সম্মিলিত রিপোর্টের লাইনের তালিকায় ২০০০-এর বেশি সারি |
-| 404 | `EXPENSE_NOT_FOUND`, `EXPENSE_CATEGORY_NOT_FOUND` | নেই বা অন্য ব্যবসার |
-| 409 | `EXPENSE_ALREADY_VOID` | বাতিল খরচে আবার বদল বা বাতিল |
-| 409 | `NAME_EN_DUPLICATE` / `NAME_BN_DUPLICATE` (`nameEn` / `nameBn`) | এই নামের ধরন আগেই আছে |
+| Status | `code` (`field`)                                                         | কখন                                                                       |
+| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 400    | `EXPENSE_METHOD_UNKNOWN` (`method`)                                      | পদ্ধতি ব্যবসার তালিকায় নেই                                                  |
+| 400    | `EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE` (`categoryId`)                  | ধরন নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                           |
+| 400    | `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` (`amount`)                         | টাকা শূন্য বা তার কম, বা রূপ ভুল                                              |
+| 400    | `EXPENSE_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `expenseDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের                                      |
+| 400    | `FROM_INVALID` / `TO_INVALID` (`from` / `to`)                            | তারিখ আসল নয়, বা `to` < `from`                                            |
+| 400    | `REPORT_TOO_LARGE` (—, `details: {limit, total}`)                        | প্রিন্টের (`all=true`) বা সম্মিলিত রিপোর্টের লাইনের তালিকায় ২০০০-এর বেশি সারি |
+| 404    | `EXPENSE_NOT_FOUND`, `EXPENSE_CATEGORY_NOT_FOUND`                        | নেই বা অন্য ব্যবসার                                                         |
+| 409    | `EXPENSE_ALREADY_VOID`                                                   | বাতিল খরচে আবার বদল বা বাতিল                                              |
+| 409    | `NAME_EN_DUPLICATE` / `NAME_BN_DUPLICATE` (`nameEn` / `nameBn`)          | এই নামের ধরন আগেই আছে                                                     |
 
 ---
 
@@ -2379,9 +2692,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ```json
 {
-  "from": "2026-11-01", "to": "2026-11-20",
-  "totalIn": "9500.00", "totalOut": "3000.00", "net": "6500.00",
-  "totalDue": "145000.00", "totalAdvance": "8000.00",
+  "from": "2026-11-01",
+  "to": "2026-11-20",
+  "totalIn": "9500.00",
+  "totalOut": "3000.00",
+  "net": "6500.00",
+  "totalDue": "145000.00",
+  "totalAdvance": "8000.00",
   "byType": [
     { "type": "collection", "in": "9500.00", "out": "0.00" },
     { "type": "expense", "in": "0.00", "out": "2000.00" },
@@ -2404,12 +2721,25 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```json
 {
   "items": [
-    { "id": "...", "code": null, "type": "collection", "direction": "in", "amount": "3000.00",
-      "method": "bkash", "referenceType": "collection", "referenceId": "...",
-      "entryDate": "2026-11-20", "note": null, "status": "active",
-      "createdBy": { "id": "...", "name": "..." }, "createdAt": "2026-11-20T10:00:00.000Z" }
+    {
+      "id": "...",
+      "code": null,
+      "type": "collection",
+      "direction": "in",
+      "amount": "3000.00",
+      "method": "bkash",
+      "referenceType": "collection",
+      "referenceId": "...",
+      "entryDate": "2026-11-20",
+      "note": null,
+      "status": "active",
+      "createdBy": { "id": "...", "name": "..." },
+      "createdAt": "2026-11-20T10:00:00.000Z"
+    }
   ],
-  "page": 1, "pageSize": 10, "total": 37
+  "page": 1,
+  "pageSize": 10,
+  "total": 37
 }
 ```
 
@@ -2423,7 +2753,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 **`POST accounts/entries`** (`ledger.entry.create`; হিসাবরক্ষক)। **`Idempotency-Key` header বাধ্যতামূলক** (না দিলে 400 `IDEMPOTENCY_KEY_REQUIRED`)।
 
 ```json
-{ "direction": "in", "amount": "500.00", "method": "cash", "entryDate": "2026-11-20", "note": "মালিকের নগদ জমা" }
+{
+  "direction": "in",
+  "amount": "500.00",
+  "method": "cash",
+  "entryDate": "2026-11-20",
+  "note": "মালিকের নগদ জমা"
+}
 ```
 
 - `direction`: `"in"` বা `"out"`। `type` সবসময় `"manual"` বসে।
@@ -2441,12 +2777,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 নিচের প্রতিটা নিজের module-এর create/void-এর একই transaction-এ, কোনো আলাদা call নয়:
 
-| উৎস | `type` | `direction` |
-|---|---|---|
-| আদায় (`collection`) তৈরি | `collection` | `in` |
-| খরচ (`expense`) তৈরি | `expense` | `out` |
-| কেনা (`purchase`) তৈরি | `purchase` | `out` |
-| কমিশন রসিদ (`commission_receipt`) তৈরি | `commission_receipt` | `in` |
+| উৎস                                    | `type`               | `direction` |
+| -------------------------------------- | -------------------- | ----------- |
+| আদায় (`collection`) তৈরি               | `collection`         | `in`        |
+| খরচ (`expense`) তৈরি                   | `expense`            | `out`       |
+| কেনা (`purchase`) তৈরি                 | `purchase`           | `out`       |
+| কমিশন রসিদ (`commission_receipt`) তৈরি | `commission_receipt` | `in`        |
 
 আদায়/খরচ/কেনা বাতিল হলে সংশ্লিষ্ট এন্ট্রি `status: "void"` হয়ে যায় (নতুন উল্টো এন্ট্রি নয়)।
 
@@ -2456,15 +2792,15 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `IDEMPOTENCY_KEY_REQUIRED` (`Idempotency-Key`) | `entries`/`payments`-এ header নেই |
-| 400 | `AMOUNT_TOO_SMALL` (`amount`) | টাকা শূন্য বা তার কম |
-| 400 | `LEDGER_ENTRY_METHOD_UNKNOWN` (`method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
-| 400 | `ENTRY_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| 400 | `PAYMENT_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `paymentDate`) | পেমেন্ট বন্ধ থাকায় এখন আর আসে না |
-| 403 | `SUPPLIER_PAYMENT_NOT_ALLOWED` | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ |
-| 400 | `FROM_INVALID` / `TO_INVALID` (`from` / `to`) | তারিখ আসল নয়, বা `to` < `from` |
+| Status | `code` (`field`)                                                         | কখন                                              |
+| ------ | ------------------------------------------------------------------------ | ------------------------------------------------ |
+| 400    | `IDEMPOTENCY_KEY_REQUIRED` (`Idempotency-Key`)                           | `entries`/`payments`-এ header নেই                |
+| 400    | `AMOUNT_TOO_SMALL` (`amount`)                                            | টাকা শূন্য বা তার কম                               |
+| 400    | `LEDGER_ENTRY_METHOD_UNKNOWN` (`method`)                                 | পদ্ধতি ব্যবসার তালিকায় নেই                         |
+| 400    | `ENTRY_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`)     | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের             |
+| 400    | `PAYMENT_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `paymentDate`) | পেমেন্ট বন্ধ থাকায় এখন আর আসে না                   |
+| 403    | `SUPPLIER_PAYMENT_NOT_ALLOWED`                                           | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ |
+| 400    | `FROM_INVALID` / `TO_INVALID` (`from` / `to`)                            | তারিখ আসল নয়, বা `to` < `from`                   |
 
 ---
 
@@ -2484,10 +2820,29 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ```json
 {
-  "from": "2026-11-01", "to": "2026-11-26",
-  "cash": { "opening": "12000.00", "collectionsIn": "3000.00", "in": "3000.00", "out": "1200.00", "closing": "13800.00" },
-  "bank": { "opening": "5000.00", "collectionsIn": "500.00", "in": "500.00", "out": "150.00", "closing": "5350.00" },
-  "unassigned": { "opening": "300.00", "collectionsIn": "0.00", "in": "250.00", "out": "0.00", "closing": "550.00" },
+  "from": "2026-11-01",
+  "to": "2026-11-26",
+  "cash": {
+    "opening": "12000.00",
+    "collectionsIn": "3000.00",
+    "in": "3000.00",
+    "out": "1200.00",
+    "closing": "13800.00"
+  },
+  "bank": {
+    "opening": "5000.00",
+    "collectionsIn": "500.00",
+    "in": "500.00",
+    "out": "150.00",
+    "closing": "5350.00"
+  },
+  "unassigned": {
+    "opening": "300.00",
+    "collectionsIn": "0.00",
+    "in": "250.00",
+    "out": "0.00",
+    "closing": "550.00"
+  },
   "availableCashAndBank": "19700.00"
 }
 ```
@@ -2524,7 +2879,14 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ```json
 {
-  "current": { "from": "2026-11-01", "to": "2026-11-27", "collection": "325750.00", "sales": "485200.00", "salesQuantity": "1250.000", "purchaseQuantity": "980.000" }
+  "current": {
+    "from": "2026-11-01",
+    "to": "2026-11-27",
+    "collection": "325750.00",
+    "sales": "485200.00",
+    "salesQuantity": "1250.000",
+    "purchaseQuantity": "980.000"
+  }
 }
 ```
 
@@ -2543,8 +2905,22 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 {
   "year": 2026,
   "months": [
-    { "month": "2026-01", "collection": "0.00", "sales": "0.00", "salesQuantity": "0.000", "purchaseQuantity": "0.000", "purchaseAmount": "0.00" },
-    { "month": "2026-11", "collection": "325750.00", "sales": "485200.00", "salesQuantity": "1250.000", "purchaseQuantity": "980.000", "purchaseAmount": "310000.00" }
+    {
+      "month": "2026-01",
+      "collection": "0.00",
+      "sales": "0.00",
+      "salesQuantity": "0.000",
+      "purchaseQuantity": "0.000",
+      "purchaseAmount": "0.00"
+    },
+    {
+      "month": "2026-11",
+      "collection": "325750.00",
+      "sales": "485200.00",
+      "salesQuantity": "1250.000",
+      "purchaseQuantity": "980.000",
+      "purchaseAmount": "310000.00"
+    }
   ]
 }
 ```
@@ -2555,8 +2931,22 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 {
   "fiscalYear": 2026,
   "months": [
-    { "month": "2026-07", "collection": "0.00", "sales": "0.00", "salesQuantity": "0.000", "purchaseQuantity": "0.000", "purchaseAmount": "0.00" },
-    { "month": "2027-06", "collection": "0.00", "sales": "0.00", "salesQuantity": "0.000", "purchaseQuantity": "0.000", "purchaseAmount": "0.00" }
+    {
+      "month": "2026-07",
+      "collection": "0.00",
+      "sales": "0.00",
+      "salesQuantity": "0.000",
+      "purchaseQuantity": "0.000",
+      "purchaseAmount": "0.00"
+    },
+    {
+      "month": "2027-06",
+      "collection": "0.00",
+      "sales": "0.00",
+      "salesQuantity": "0.000",
+      "purchaseQuantity": "0.000",
+      "purchaseAmount": "0.00"
+    }
   ]
 }
 ```
@@ -2568,8 +2958,9 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```json
 {
   "year": 2026,
-  "months": [ { "month": "2026-11", "received": "350000.00" } ],
-  "yearReceived": "2100000.00", "lifetimeReceived": "2100000.00"
+  "months": [{ "month": "2026-11", "received": "350000.00" }],
+  "yearReceived": "2100000.00",
+  "lifetimeReceived": "2100000.00"
 }
 ```
 
@@ -2591,11 +2982,11 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + bridge.financingNet = cashFlowNet   (হুবহু, পয়সাসহ)
 ```
 
-| ঘর | মানে | হিসাব |
-|---|---|---|
-| `bridge.creditSales` | বাকিতে বিক্রি — ডেলিভারি হয়েছে, টাকা আসেনি | `sales − collection` |
-| `bridge.stockBuildUp` | গুদামে জমা মাল — টাকা বেরিয়েছে, এখনো খরচ নয় | খাতার `purchase` + `supplier_payment` − `cogs` |
-| `bridge.manualNet` | Accounts পেজে হাতে বসানো এন্ট্রি, যা লাভের হিসাবে নেই | `manual` out − `manual` in |
+| ঘর                    | মানে                                                                            | হিসাব                                                             |
+| --------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `bridge.creditSales`  | বাকিতে বিক্রি — ডেলিভারি হয়েছে, টাকা আসেনি                                       | `sales − collection`                                              |
+| `bridge.stockBuildUp` | গুদামে জমা মাল — টাকা বেরিয়েছে, এখনো খরচ নয়                                      | খাতার `purchase` + `supplier_payment` − `cogs`                    |
+| `bridge.manualNet`    | Accounts পেজে হাতে বসানো এন্ট্রি, যা লাভের হিসাবে নেই                             | `manual` out − `manual` in                                        |
 | `bridge.financingNet` | পুঁজি ঢোকা/বেরোনো ও অন্য ব্যবসার সাথে টাকা সরানো (নতুন ২০২৬-১২-১৬): লাভও নয়, মালও নয় | (`capital_in` + `transfer_in`) − (`capital_out` + `transfer_out`) |
 
 টাইপ করা মাসের কেনা দুই দিকেই (ওই মাসের cost হিসেবে আর নগদ out হিসেবে) থাকে, তাই এই অভেদে কাটাকাটি হয়ে যায়। `bridge`-এর কেনা ও সরবরাহকারী পেমেন্ট **খাতা** থেকে (Accounts পেজের মতো), উপরের `totalPurchase` কার্ডের মতো `purchases` টেবিল থেকে নয়। অভেদটা টেস্টে বাঁধা (`test/profit-and-cash-agree.e2e-spec.ts`)।
@@ -2610,23 +3001,41 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ```json
 {
-  "from": "2026-11-01", "to": "2026-11-27",
-  "sales": "485200.00", "collection": "325750.00", "customerDue": "275000.00",
+  "from": "2026-11-01",
+  "to": "2026-11-27",
+  "sales": "485200.00",
+  "collection": "325750.00",
+  "customerDue": "275000.00",
   "customerCreditLimit": "400000.00",
-  "expenses": "95000.00", "commissionReceived": "125000.00",
-  "totalPurchase": "310000.00", "purchaseQuantity": "540.000",
-  "currentStockQuantity": "980.000", "currentStockValue": "588000.00",
-  "openingStockQuantity": "620.000", "closingStockQuantity": "980.000",
-  "openingStockValue": "356000.00", "closingStockValue": "588000.00",
-  "cogs": "454750.00", "grossProfit": "30450.00", "netProfit": "60450.00",
+  "expenses": "95000.00",
+  "commissionReceived": "125000.00",
+  "totalPurchase": "310000.00",
+  "purchaseQuantity": "540.000",
+  "currentStockQuantity": "980.000",
+  "currentStockValue": "588000.00",
+  "openingStockQuantity": "620.000",
+  "closingStockQuantity": "980.000",
+  "openingStockValue": "356000.00",
+  "closingStockValue": "588000.00",
+  "cogs": "454750.00",
+  "grossProfit": "30450.00",
+  "netProfit": "60450.00",
   "cashFlowNet": "45750.00",
-  "bridge": { "creditSales": "159450.00", "stockBuildUp": "-144750.00", "manualNet": "0.00", "financingNet": "0.00" },
-  "uncostedQuantityDelivered": "0.000", "uncostedQuantityOnHand": "0.000",
-  "uncostedDeliveryLines": 0, "productsWithUnknownCostStock": 0, "costComplete": true
+  "bridge": {
+    "creditSales": "159450.00",
+    "stockBuildUp": "-144750.00",
+    "manualNet": "0.00",
+    "financingNet": "0.00"
+  },
+  "uncostedQuantityDelivered": "0.000",
+  "uncostedQuantityOnHand": "0.000",
+  "uncostedDeliveryLines": 0,
+  "productsWithUnknownCostStock": 0,
+  "costComplete": true
 }
 ```
 
-- **`customerCreditLimit`** = সব *active* গ্রাহকের `creditLimit`-এর যোগফল, `customerDue`-র একই ভিত্তি; `creditLimit: null` (সীমা নেই) যোগে ০। `customerDue` এখনকার ব্যালেন্স, তাই এটাও সময়-সীমার নয়। dashboard এ দুটো তুলনা করে: `customerDue > customerCreditLimit` হলে লাল সংকেত। সীমাহীন গ্রাহকের বাকি `customerDue`-তে থাকে কিন্তু এই যোগে নয়।
+- **`customerCreditLimit`** = সব _active_ গ্রাহকের `creditLimit`-এর যোগফল, `customerDue`-র একই ভিত্তি; `creditLimit: null` (সীমা নেই) যোগে ০। `customerDue` এখনকার ব্যালেন্স, তাই এটাও সময়-সীমার নয়। dashboard এ দুটো তুলনা করে: `customerDue > customerCreditLimit` হলে লাল সংকেত। সীমাহীন গ্রাহকের বাকি `customerDue`-তে থাকে কিন্তু এই যোগে নয়।
 - **মজুদের হিসাব মেলে**: `শুরুর মূল্য + এই সময়ে কেনা − cogs ± সমন্বয় = শেষ মূল্য`। এক মাসের শেষ পরের মাসের শুরু; মাস বদলালে খরচ শূন্য হয় না। `openingStock*` মানে `from`-এর আগের দিনের শেষ, `closingStock*` মানে `to`-এর শেষ। `*StockQuantity` সব স্টকের (stock movements থেকে); `*StockValue` শুধু জানা-দামের ব্যাচের (দাম অজানা বস্তার মূল্য বসে না)।
 - **`costComplete: false`** মানে এই সময়ে এমন বস্তা ডেলিভারি হয়েছে যার ক্রয়মূল্য জানা নেই (দাম ছাড়া স্টক সমন্বয়ে ঢোকা, বা ব্যাচ-ব্যবস্থার আগের স্টক)। তখন `cogs` অসম্পূর্ণ, `grossProfit`/`netProfit` বেশি দেখাচ্ছে — যাচাই-করা নয়। `uncostedQuantityDelivered` (বস্তা) ও `uncostedDeliveryLines` (লাইন) দেখায় কতটা। frontend তখন সতর্কতা দেখায়; শূন্য `cogs`-কে যাচাই-করা ফল বলে দেখায় না। কোনো দাম বানিয়ে বসানো হয় না।
 
@@ -2667,16 +3076,39 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 ক্রয়-ব্যাচ রিপোর্টের ডেটা। শুধু পড়া; ব্যাচ বদলায় কেবল কেনা, ডেলিভারি ও তাদের অনুমোদিত সংশোধনে। প্রতি পাতায় ১০ সারি (`page`)। ফিল্টার (সব ঐচ্ছিক, একসাথে চলে): `productId`, `supplierId`, `purchaseFrom`/`purchaseTo` (ব্যাচের কেনার তারিখ), `deliveryFrom`/`deliveryTo` (এই সীমার ডেলিভারিই শুধু ডেলিভারি/আয়/খরচে গোনা হয়), `result=profit|loss` (শুধু জানা-দামের ব্যাচ), `source=purchase|adjustment`। সাজানো: কেনার তারিখ, তারপর ব্যাচের ক্রমে (পুরনো আগে)।
 
 ```json
-{ "items": [{
-    "id": "…", "productId": "…", "productCode": "P-0001", "productNameEn": "Cement", "productNameBn": "সিমেন্ট",
-    "sourceType": "purchase", "purchaseId": "…", "purchaseCode": "PUR-0001", "supplierId": "…",
-    "purchaseDate": "2026-09-01", "originalPurchaseDate": "2026-09-01",
-    "unitCost": "570.00", "originalUnitCost": "570.00",
-    "purchasedQuantity": "100", "originalQuantity": "100", "purchaseValue": "57000.00",
-    "deliveredQuantity": "100", "remainingQuantity": "0", "remainingValue": "0.00",
-    "revenue": "90000.00", "cogs": "57000.00", "grossProfit": "33000.00", "profitPerBag": "330.00",
-    "costComplete": true
-  }], "page": 1, "pageSize": 10, "total": 2 }
+{
+  "items": [
+    {
+      "id": "…",
+      "productId": "…",
+      "productCode": "P-0001",
+      "productNameEn": "Cement",
+      "productNameBn": "সিমেন্ট",
+      "sourceType": "purchase",
+      "purchaseId": "…",
+      "purchaseCode": "PUR-0001",
+      "supplierId": "…",
+      "purchaseDate": "2026-09-01",
+      "originalPurchaseDate": "2026-09-01",
+      "unitCost": "570.00",
+      "originalUnitCost": "570.00",
+      "purchasedQuantity": "100",
+      "originalQuantity": "100",
+      "purchaseValue": "57000.00",
+      "deliveredQuantity": "100",
+      "remainingQuantity": "0",
+      "remainingValue": "0.00",
+      "revenue": "90000.00",
+      "cogs": "57000.00",
+      "grossProfit": "33000.00",
+      "profitPerBag": "330.00",
+      "costComplete": true
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 2
+}
 ```
 
 - `revenue` = এই ব্যাচের বস্তা যে ডেলিভারি লাইনে গেছে তার বিক্রয়মূল্যের ভাগ (বস্তার অনুপাতে); `cogs` = সেই বস্তাগুলোর খরচ; `grossProfit = revenue − cogs`; `profitPerBag = grossProfit ÷ deliveredQuantity` (ডেলিভারি না হলে `null`)। সব ডেলিভারি-allocation থেকে হিসাব, চলতি দামকে মোট বিক্রয়ের সঙ্গে তুলনা করে নয়।
@@ -2718,18 +3150,27 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ```json
 {
-  "items": [{
-    "id": "01a1f347-c33b-7546-b92d-f977780d6726",
-    "fiscalYear": 2024, "month": 7,
-    "purchaseAmount": "125000.00", "purchaseQuantity": "500",
-    "salesAmount": "140000.00", "salesQuantity": "480",
-    "commissionAmount": "3500.00", "expenseAmount": "9000.00",
-    "dueAmount": "22000.00",
-    "collectionAmount": "118000.00",
-    "version": 1,
-    "createdAt": "2026-11-30T10:00:00.000Z", "updatedAt": "2026-11-30T10:00:00.000Z"
-  }],
-  "page": 1, "pageSize": 10, "total": 1
+  "items": [
+    {
+      "id": "01a1f347-c33b-7546-b92d-f977780d6726",
+      "fiscalYear": 2024,
+      "month": 7,
+      "purchaseAmount": "125000.00",
+      "purchaseQuantity": "500",
+      "salesAmount": "140000.00",
+      "salesQuantity": "480",
+      "commissionAmount": "3500.00",
+      "expenseAmount": "9000.00",
+      "dueAmount": "22000.00",
+      "collectionAmount": "118000.00",
+      "version": 1,
+      "createdAt": "2026-11-30T10:00:00.000Z",
+      "updatedAt": "2026-11-30T10:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 1
 }
 ```
 
@@ -2753,32 +3194,67 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ```json
 {
-  "fiscalYear": 2026, "from": "2026-07-01", "to": "2027-06-30",
-  "months": [{
-    "period": 202607, "fiscalYear": 2026, "month": 7, "source": "opening",
-    "purchaseAmount": "125000.00", "purchaseQuantity": "500",
-    "salesAmount": "140000.00", "salesQuantity": "480",
-    "collectionAmount": "118000.00", "expenseAmount": "9000.00",
-    "commissionAmount": "3500.00",
-    "dueAtEnd": "22000.00", "advanceAtEnd": null, "dueCheck": null
-  }],
+  "fiscalYear": 2026,
+  "from": "2026-07-01",
+  "to": "2027-06-30",
+  "months": [
+    {
+      "period": 202607,
+      "fiscalYear": 2026,
+      "month": 7,
+      "source": "opening",
+      "purchaseAmount": "125000.00",
+      "purchaseQuantity": "500",
+      "salesAmount": "140000.00",
+      "salesQuantity": "480",
+      "collectionAmount": "118000.00",
+      "expenseAmount": "9000.00",
+      "commissionAmount": "3500.00",
+      "dueAtEnd": "22000.00",
+      "advanceAtEnd": null,
+      "dueCheck": null
+    }
+  ],
   "totals": {
-    "purchaseAmount": "125000.00", "purchaseQuantity": "500",
-    "salesAmount": "140000.00", "salesQuantity": "480",
-    "collectionAmount": "118000.00", "expenseAmount": "9000.00",
-    "commissionAmount": "3500.00", "dueAtEnd": "22000.00", "advanceAtEnd": null
+    "purchaseAmount": "125000.00",
+    "purchaseQuantity": "500",
+    "salesAmount": "140000.00",
+    "salesQuantity": "480",
+    "collectionAmount": "118000.00",
+    "expenseAmount": "9000.00",
+    "commissionAmount": "3500.00",
+    "dueAtEnd": "22000.00",
+    "advanceAtEnd": null
   },
   "previousTotals": {
-    "fiscalYear": 2025, "from": "2025-07-01", "to": "2026-06-30",
-    "purchaseAmount": "1500000.00", "purchaseQuantity": "6000",
-    "salesAmount": "1700000.00", "salesQuantity": "5800",
-    "collectionAmount": "1600000.00", "expenseAmount": "100000.00", "commissionAmount": "40000.00"
+    "fiscalYear": 2025,
+    "from": "2025-07-01",
+    "to": "2026-06-30",
+    "purchaseAmount": "1500000.00",
+    "purchaseQuantity": "6000",
+    "salesAmount": "1700000.00",
+    "salesQuantity": "5800",
+    "collectionAmount": "1600000.00",
+    "expenseAmount": "100000.00",
+    "commissionAmount": "40000.00"
   },
   "change": {
-    "purchaseAmount": "-91.7", "purchaseQuantity": "-91.7", "salesAmount": "-91.8", "salesQuantity": "-91.7",
-    "collectionAmount": "-92.6", "expenseAmount": "-91.0", "commissionAmount": "-91.3"
+    "purchaseAmount": "-91.7",
+    "purchaseQuantity": "-91.7",
+    "salesAmount": "-91.8",
+    "salesQuantity": "-91.7",
+    "collectionAmount": "-92.6",
+    "expenseAmount": "-91.0",
+    "commissionAmount": "-91.3"
   },
-  "goLiveCheck": { "fiscalYear": 2026, "month": 11, "typedDue": "30000.00", "softwareDue": "28500.00", "softwareAdvance": "4000.00", "difference": "1500.00" }
+  "goLiveCheck": {
+    "fiscalYear": 2026,
+    "month": 11,
+    "typedDue": "30000.00",
+    "softwareDue": "28500.00",
+    "softwareAdvance": "4000.00",
+    "difference": "1500.00"
+  }
 }
 ```
 
@@ -2791,12 +3267,12 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `VALIDATION_FAILED` | `fiscalYear`/`month` সীমার বাইরে, টাকা বা পরিমাণের রূপ ভুল, `reason` নেই বা ছোট, অজানা ঘর |
-| 400 | `NOTHING_TO_CHANGE` | সংশোধনে কোনো ঘরই বদলায়নি |
-| 404 | `OPENING_BALANCE_NOT_FOUND` | সারি নেই বা অন্য ব্যবসার |
-| 409 | `OPENING_BALANCE_DUPLICATE` | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
+| Status | `code` (`field`)            | কখন                                                                                     |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_FAILED`         | `fiscalYear`/`month` সীমার বাইরে, টাকা বা পরিমাণের রূপ ভুল, `reason` নেই বা ছোট, অজানা ঘর |
+| 400    | `NOTHING_TO_CHANGE`         | সংশোধনে কোনো ঘরই বদলায়নি                                                                |
+| 404    | `OPENING_BALANCE_NOT_FOUND` | সারি নেই বা অন্য ব্যবসার                                                                  |
+| 409    | `OPENING_BALANCE_DUPLICATE` | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে                                                  |
 
 ---
 
@@ -2846,25 +3322,65 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ```json
 {
-  "asOf": "2026-12-16", "fundControl": "off",
-  "fund": { "total": "1200000.00", "ledgerNet": "1200000.00", "openingMonthsNet": "0.00",
-            "byMethod": [{ "method": "cash", "in": "2400000.00", "out": "1200000.00", "net": "1200000.00", "available": "1200000.00" }] },
-  "capital": { "invested": "2000000.00", "withdrawn": "0.00", "transferredIn": "0.00", "transferredOut": "0.00", "net": "2000000.00" },
+  "asOf": "2026-12-16",
+  "fundControl": "off",
+  "fund": {
+    "total": "1200000.00",
+    "ledgerNet": "1200000.00",
+    "openingMonthsNet": "0.00",
+    "byMethod": [
+      {
+        "method": "cash",
+        "in": "2400000.00",
+        "out": "1200000.00",
+        "net": "1200000.00",
+        "available": "1200000.00"
+      }
+    ]
+  },
+  "capital": {
+    "invested": "2000000.00",
+    "withdrawn": "0.00",
+    "transferredIn": "0.00",
+    "transferredOut": "0.00",
+    "net": "2000000.00"
+  },
   "stock": { "value": "900000.00", "uncostedQuantity": "0.000", "costComplete": true },
-  "assets": { "fund": "1200000.00", "stock": "900000.00", "customerReceivable": "300000.00",
-              "supplierAdvance": "0.00", "interBusinessReceivable": "0.00", "total": "2400000.00" },
-  "liabilities": { "supplierPayable": "300000.00", "customerAdvance": "0.00", "interBusinessPayable": "0.00", "total": "300000.00" },
-  "netWorth": "2100000.00", "retained": "100000.00", "safeToMove": "900000.00",
-  "profitCheck": { "netProfit": "100000.00", "manualNet": "0.00", "customerOpeningBalances": "0.00",
-                   "supplierOpeningBalances": "0.00", "openingMonthsCreditSales": "0.00",
-                   "expectedRetained": "100000.00", "retained": "100000.00", "difference": "0.00", "balanced": true }
+  "assets": {
+    "fund": "1200000.00",
+    "stock": "900000.00",
+    "customerReceivable": "300000.00",
+    "supplierAdvance": "0.00",
+    "interBusinessReceivable": "0.00",
+    "total": "2400000.00"
+  },
+  "liabilities": {
+    "supplierPayable": "300000.00",
+    "customerAdvance": "0.00",
+    "interBusinessPayable": "0.00",
+    "total": "300000.00"
+  },
+  "netWorth": "2100000.00",
+  "retained": "100000.00",
+  "safeToMove": "900000.00",
+  "profitCheck": {
+    "netProfit": "100000.00",
+    "manualNet": "0.00",
+    "customerOpeningBalances": "0.00",
+    "supplierOpeningBalances": "0.00",
+    "openingMonthsCreditSales": "0.00",
+    "expectedRetained": "100000.00",
+    "retained": "100000.00",
+    "difference": "0.00",
+    "balanced": true
+  }
 }
 ```
 
-  - `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
-  - **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
-  - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
-  - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
+- `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
+- **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
+- `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
+- `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
 - **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
 - **`GET fund/settings`** (`capital.view`) → `{ fundControl: "off" | "block", fundBalance }`। **`PATCH fund/settings`** (`capital.manage`) `{ "fundControl": "block" }` → একই আকারের সাড়া। বদল audit-এ (আগের/পরের মান)।
 
@@ -2881,44 +3397,61 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 ব্যবসার নিজের এক থলি থেকে অন্য থলিতে টাকা সরানো: ব্যাংক থেকে নগদে তোলা, নগদ ব্যাংকে জমা, ব্যাংক থেকে bKash। কিছু ঢোকে বা বেরোয় না, তাই লাভ, মোট ফান্ড আর পুঁজি বদলায় না; শুধু কোন থলিতে কত আছে বদলায়। খাতায় দুটো লাইন (`method_transfer_out` প্রেরক পদ্ধতিতে, `method_transfer_in` প্রাপক পদ্ধতিতে), একই transaction-এ; কোনোটাই Accounts-এর `totalIn`/`totalOut`/`byType`-এ আসে না (`accounts/summary` থেকে বাদ), ক্যাশ বইয়ের `in`/`out`/`days` থেকেও বাদ (উপরের `totals.methodTransferred` দেখুন)। শুধু মালিক (`capital.view`, `capital.manage`)।
 
 - **`POST method-transfers`** (`capital.manage`; ঐচ্ছিক `Idempotency-Key`: একই key আবার = একই সরানো, 200): `{ "fromMethod": "bank", "toMethod": "cash", "amount": "200000.00", "entryDate"?, "reference"?, "note"? }` → 201:
+
 ```json
-{ "id": "…", "code": "MTR-0001", "entryDate": "2026-12-21", "fromMethod": "bank", "toMethod": "cash",
-  "amount": "200000.00", "reference": null, "note": null, "status": "active", "version": 1,
-  "createdBy": { "id": "…", "name": "…" }, "createdAt": "…", "voidedAt": null, "voidReason": null, "voidedBy": null }
+{
+  "id": "…",
+  "code": "MTR-0001",
+  "entryDate": "2026-12-21",
+  "fromMethod": "bank",
+  "toMethod": "cash",
+  "amount": "200000.00",
+  "reference": null,
+  "note": null,
+  "status": "active",
+  "version": 1,
+  "createdBy": { "id": "…", "name": "…" },
+  "createdAt": "…",
+  "voidedAt": null,
+  "voidReason": null,
+  "voidedBy": null
+}
 ```
-  প্রেরক থলিতে যথেষ্ট না থাকলে (নিয়ন্ত্রণ চালু) 409 `FUND_INSUFFICIENT` (`details.method` = প্রেরক)। তারিখের নিয়ম পুঁজি-এন্ট্রির মতো (ভবিষ্যৎ নয়, মালিক পেছনে যেতে পারেন)।
+
+প্রেরক থলিতে যথেষ্ট না থাকলে (নিয়ন্ত্রণ চালু) 409 `FUND_INSUFFICIENT` (`details.method` = প্রেরক)। তারিখের নিয়ম পুঁজি-এন্ট্রির মতো (ভবিষ্যৎ নয়, মালিক পেছনে যেতে পারেন)।
+
 - **`GET method-transfers?status=&from=&to=&page=`** (`capital.view`): `{ items, page, pageSize, total }`, নতুন আগে, ১০টা করে। **`GET method-transfers/:id`**।
 - **`POST method-transfers/:id/void`** (`capital.manage`, `{ "reason" }` ৩–৫০০ অক্ষর): দুটো লাইনসহ বাতিল। টাকা ফেরত দিতে হয়, তাই প্রাপক থলিতে সেই টাকা না থাকলে 409 `FUND_INSUFFICIENT` (`details.method` = প্রাপক)। কখনো সংশোধন নয়: ভুল হলে বাতিল করে আবার।
 
 ### ত্রুটি
 
-| Status | `code` (`field`) | কখন |
-|---|---|---|
-| 400 | `AMOUNT_TOO_SMALL` (`amount`) | টাকা শূন্য |
-| 400 | `CAPITAL_METHOD_UNKNOWN` (`method`) | পদ্ধতি ব্যবসার তালিকায় নেই |
-| 400 | `CAPITAL_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের |
-| 400 | `TRANSFER_METHOD_UNKNOWN` (`method`) | পদ্ধতি দুই ব্যবসার কোনো একটার তালিকায় নেই |
-| 400 | `TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | একই |
-| 400 | `COUNTERPART_BUSINESS_INVALID` (`toBusinessSlug`) | নিজের ব্যবসাতেই পাঠানো |
-| 404 | `COUNTERPART_BUSINESS_NOT_FOUND` (`toBusinessSlug`) | ব্যবসা নেই, বা মালিক সেখানে ঢুকতে পারেন না (দুটোর উত্তর হুবহু এক) |
-| 400 | `INVESTOR_REQUIRED` (`investorId`) | পুঁজি-এন্ট্রিতে investor দেওয়া হয়নি |
-| 400 | `INVESTOR_NOT_FOUND_OR_INACTIVE` (`investorId`) | investor এই ব্যবসার সক্রিয় কেউ নয় (অন্য ব্যবসার বা না-থাকা id-তেও একই) |
-| 400 | `PHONE_INVALID` (`phone`) | investor-এর ফোন আসল নয় |
-| 409 | `PHONE_DUPLICATE` (`phone`) | ফোন এই ব্যবসার অন্য investor-এর |
-| 404 | `INVESTOR_NOT_FOUND` | এই ব্যবসায় এমন investor নেই (অন্য ব্যবসারটাও একই), বা `from-business`-এ সেই ব্যবসা কখনো টাকা পাঠায়নি |
-| 404 | `CAPITAL_ENTRY_NOT_FOUND` | এই ব্যবসায় এমন entry নেই (অন্য ব্যবসারটাও একই) |
-| 404 | `FUND_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন সরানো নেই (অন্য ব্যবসারটাও একই) |
-| 409 | `FUND_INSUFFICIENT` | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না। কোনো নির্দিষ্ট পদ্ধতির থলি খালি হলে সাথে **`details: { "method": "cash" }`** (নতুন ২০২৬-১২-২১); মোট ফান্ডই কম হলে `details` নেই |
-| 400 | `FROM_METHOD_UNKNOWN` (`fromMethod`) / `TO_METHOD_UNKNOWN` (`toMethod`) | পদ্ধতি ব্যবসার তালিকায় নেই (পদ্ধতি-বদল) |
-| 400 | `TO_METHOD_INVALID` (`toMethod`) | প্রেরক ও প্রাপক একই পদ্ধতি |
-| 400 | `METHOD_TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের |
-| 404 | `METHOD_TRANSFER_NOT_FOUND` | এই ব্যবসায় এমন পদ্ধতি-বদল নেই (অন্য ব্যবসারটাও একই) |
-| 409 | `METHOD_TRANSFER_ALREADY_VOID` | আগেই বাতিল |
-| 409 | `REPAYMENT_TOO_LARGE` (`amount`) | যত ধার নিয়েছে/ফেরত দেয়নি তার বেশি শোধ |
-| 409 | `CAPITAL_ENTRY_ALREADY_VOID` | আগেই বাতিল |
-| 409 | `FUND_TRANSFER_ALREADY_VOID` | আগেই বাতিল |
-| 409 | `FUND_TRANSFER_HAS_REPAYMENTS` | যে ঋণের উপর শোধ আছে তা বাতিল |
-| 403 | — | `capital.*` অনুমতি নেই (মালিক ছাড়া সবাই) |
+| Status | `code` (`field`)                                                               | কখন                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `AMOUNT_TOO_SMALL` (`amount`)                                                  | টাকা শূন্য                                                                                                                                                                                               |
+| 400    | `CAPITAL_METHOD_UNKNOWN` (`method`)                                            | পদ্ধতি ব্যবসার তালিকায় নেই                                                                                                                                                                               |
+| 400    | `CAPITAL_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`)         | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের                                                                                                                                                                     |
+| 400    | `TRANSFER_METHOD_UNKNOWN` (`method`)                                           | পদ্ধতি দুই ব্যবসার কোনো একটার তালিকায় নেই                                                                                                                                                                 |
+| 400    | `TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`)        | একই                                                                                                                                                                                                    |
+| 400    | `COUNTERPART_BUSINESS_INVALID` (`toBusinessSlug`)                              | নিজের ব্যবসাতেই পাঠানো                                                                                                                                                                                  |
+| 404    | `COUNTERPART_BUSINESS_NOT_FOUND` (`toBusinessSlug`)                            | ব্যবসা নেই, বা মালিক সেখানে ঢুকতে পারেন না (দুটোর উত্তর হুবহু এক)                                                                                                                                            |
+| 400    | `INVESTOR_REQUIRED` (`investorId`)                                             | পুঁজি-এন্ট্রিতে investor দেওয়া হয়নি                                                                                                                                                                        |
+| 400    | `INVESTOR_NOT_FOUND_OR_INACTIVE` (`investorId`)                                | investor এই ব্যবসার সক্রিয় কেউ নয় (অন্য ব্যবসার বা না-থাকা id-তেও একই)                                                                                                                                     |
+| 400    | `PHONE_INVALID` (`phone`)                                                      | investor-এর ফোন আসল নয়                                                                                                                                                                                 |
+| 409    | `PHONE_DUPLICATE` (`phone`)                                                    | ফোন এই ব্যবসার অন্য investor-এর                                                                                                                                                                          |
+| 404    | `INVESTOR_NOT_FOUND`                                                           | এই ব্যবসায় এমন investor নেই (অন্য ব্যবসারটাও একই), বা `from-business`-এ সেই ব্যবসা কখনো টাকা পাঠায়নি                                                                                                       |
+| 404    | `CAPITAL_ENTRY_NOT_FOUND`                                                      | এই ব্যবসায় এমন entry নেই (অন্য ব্যবসারটাও একই)                                                                                                                                                            |
+| 404    | `FUND_TRANSFER_NOT_FOUND`                                                      | এই ব্যবসায় এমন সরানো নেই (অন্য ব্যবসারটাও একই)                                                                                                                                                            |
+| 409    | `FUND_INSUFFICIENT`                                                            | ব্যবসার হাতে যথেষ্ট টাকা নেই (`fundControl: "block"`); কোনো অঙ্ক সাড়ায় আসে না। কোনো নির্দিষ্ট পদ্ধতির থলি খালি হলে সাথে **`details: { "method": "cash" }`** (নতুন ২০২৬-১২-২১); মোট ফান্ডই কম হলে `details` নেই |
+| 400    | `FROM_METHOD_UNKNOWN` (`fromMethod`) / `TO_METHOD_UNKNOWN` (`toMethod`)        | পদ্ধতি ব্যবসার তালিকায় নেই (পদ্ধতি-বদল)                                                                                                                                                                   |
+| 400    | `TO_METHOD_INVALID` (`toMethod`)                                               | প্রেরক ও প্রাপক একই পদ্ধতি                                                                                                                                                                                |
+| 400    | `METHOD_TRANSFER_DATE_*` (`_INVALID` / `_IN_FUTURE` / `_TOO_OLD`, `entryDate`) | তারিখ আসল নয় / ভবিষ্যৎ / সীমার আগের                                                                                                                                                                     |
+| 404    | `METHOD_TRANSFER_NOT_FOUND`                                                    | এই ব্যবসায় এমন পদ্ধতি-বদল নেই (অন্য ব্যবসারটাও একই)                                                                                                                                                        |
+| 409    | `METHOD_TRANSFER_ALREADY_VOID`                                                 | আগেই বাতিল                                                                                                                                                                                             |
+| 409    | `REPAYMENT_TOO_LARGE` (`amount`)                                               | যত ধার নিয়েছে/ফেরত দেয়নি তার বেশি শোধ                                                                                                                                                                  |
+| 409    | `CAPITAL_ENTRY_ALREADY_VOID`                                                   | আগেই বাতিল                                                                                                                                                                                             |
+| 409    | `FUND_TRANSFER_ALREADY_VOID`                                                   | আগেই বাতিল                                                                                                                                                                                             |
+| 409    | `FUND_TRANSFER_HAS_REPAYMENTS`                                                 | যে ঋণের উপর শোধ আছে তা বাতিল                                                                                                                                                                           |
+| 403    | —                                                                              | `capital.*` অনুমতি নেই (মালিক ছাড়া সবাই)                                                                                                                                                                |
 
 ---
 
@@ -2942,7 +3475,15 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 {
   "truncatedCount": 33,
   "truncatedTables": ["audit_logs", "capital_entries", "…"],
-  "preservedTables": ["businesses", "permissions", "role_permissions", "roles", "sessions", "user_business_access", "users"]
+  "preservedTables": [
+    "businesses",
+    "permissions",
+    "role_permissions",
+    "roles",
+    "sessions",
+    "user_business_access",
+    "users"
+  ]
 }
 ```
 
@@ -2976,17 +3517,17 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 ### লেনদেনে নতুন ঘর
 
-| Endpoint | request | response |
-|---|---|---|
-| `collections` (POST, PATCH, সংশোধনের অনুরোধ) | `accountId` | `account` |
-| `deliveries` (গাড়ি ভাড়া) | `freightAccountId` | — |
-| `purchases` (POST, PATCH, অনুরোধ) | `paymentAccountId` (`paidAmount` > 0 হলে) | `paymentAccount` |
-| `expenses` (POST, PATCH, অনুরোধ) | `accountId` | `account` |
-| `capital` | `accountId` | `account` |
-| `method-transfers` | `fromAccountId` (ঐচ্ছিক), `toAccountId` | `fromAccount`, `toAccount` |
-| `fund-transfers` | `accountId` (প্রেরক), `toAccountId` (প্রাপক ব্যবসার) | `account` (নিজের পাশের) |
-| `commission-entries` (POST, PATCH) | `method?`, `accountId` | `method`, `account` |
-| `accounts/entries` | `accountId` | `account` (`accounts/ledger`-এও) |
+| Endpoint                                    | request                                           | response                         |
+| ------------------------------------------- | ------------------------------------------------- | -------------------------------- |
+| `collections` (POST, PATCH, সংশোধনের অনুরোধ) | `accountId`                                       | `account`                        |
+| `deliveries` (গাড়ি ভাড়া)                    | `freightAccountId`                                | —                                |
+| `purchases` (POST, PATCH, অনুরোধ)            | `paymentAccountId` (`paidAmount` > 0 হলে)         | `paymentAccount`                 |
+| `expenses` (POST, PATCH, অনুরোধ)             | `accountId`                                       | `account`                        |
+| `capital`                                   | `accountId`                                       | `account`                        |
+| `method-transfers`                          | `fromAccountId` (ঐচ্ছিক), `toAccountId`            | `fromAccount`, `toAccount`       |
+| `fund-transfers`                            | `accountId` (প্রেরক), `toAccountId` (প্রাপক ব্যবসার) | `account` (নিজের পাশের)          |
+| `commission-entries` (POST, PATCH)          | `method?`, `accountId`                            | `method`, `account`              |
+| `accounts/entries`                          | `accountId`                                       | `account` (`accounts/ledger`-এও) |
 
 `account` = `null` বা `{ id, channel, bankName, accountName, numberLast4 }`। সংশোধনে পদ্ধতি অন্য `channel`-এ গেলে অ্যাকাউন্ট নিজে থেকে খালি হয় (নতুন পদ্ধতির অ্যাকাউন্ট থাকলে দিতে হবে); কিছু না বদলালে পুরনো (অ্যাকাউন্টহীন বা নিষ্ক্রিয়) মান থাকে। সরবরাহকারী পেমেন্ট (বন্ধ) অ্যাকাউন্ট রাখে না।
 
@@ -2994,18 +3535,18 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 ### ত্রুটি (অ্যাকাউন্ট)
 
-| code | status | field | কখন |
-|---|---|---|---|
-| `PAYMENT_ACCOUNT_REQUIRED` | 400 | `accountId` / `paymentAccountId` / `freightAccountId` / `toAccountId` | ওই পদ্ধতির সক্রিয় অ্যাকাউন্ট আছে, দেওয়া হয়নি |
-| `PAYMENT_ACCOUNT_NOT_FOUND_OR_INACTIVE` | 400 | ঐ ঘর | নেই, অন্য ব্যবসার বা নিষ্ক্রিয় |
-| `PAYMENT_ACCOUNT_METHOD_INVALID` | 400 | ঐ ঘর | অ্যাকাউন্টটা ওই পদ্ধতির নয় |
-| `PAYMENT_ACCOUNT_NOT_FOUND` | 404 | — | `PATCH`, `statement` |
-| `PAYMENT_ACCOUNT_DUPLICATE` | 409 | `accountNumber` | একই `channel`-এ একই নম্বর |
-| `PAYMENT_ACCOUNT_TOO_LARGE` | 409 | — | ১০০-র বেশি অ্যাকাউন্ট |
-| `CHANNEL_UNKNOWN` | 400 | `channel` | ব্যবসা ওই ধরনের টাকা নেয় না |
-| `BANK_NAME_REQUIRED` / `BRANCH_NAME_REQUIRED` | 400 | `bankName` / `branchName` | ব্যাংক অ্যাকাউন্টে খালি |
-| `TO_ACCOUNT_INVALID` | 400 | `toAccountId` | একই অ্যাকাউন্টে সরানো |
-| `COMMISSION_METHOD_UNKNOWN` | 400 | `method` | ব্যবসার পদ্ধতি নয় |
+| code                                          | status | field                                                                 | কখন                                      |
+| --------------------------------------------- | ------ | --------------------------------------------------------------------- | ---------------------------------------- |
+| `PAYMENT_ACCOUNT_REQUIRED`                    | 400    | `accountId` / `paymentAccountId` / `freightAccountId` / `toAccountId` | ওই পদ্ধতির সক্রিয় অ্যাকাউন্ট আছে, দেওয়া হয়নি |
+| `PAYMENT_ACCOUNT_NOT_FOUND_OR_INACTIVE`       | 400    | ঐ ঘর                                                                  | নেই, অন্য ব্যবসার বা নিষ্ক্রিয়               |
+| `PAYMENT_ACCOUNT_METHOD_INVALID`              | 400    | ঐ ঘর                                                                  | অ্যাকাউন্টটা ওই পদ্ধতির নয়                  |
+| `PAYMENT_ACCOUNT_NOT_FOUND`                   | 404    | —                                                                     | `PATCH`, `statement`                     |
+| `PAYMENT_ACCOUNT_DUPLICATE`                   | 409    | `accountNumber`                                                       | একই `channel`-এ একই নম্বর                 |
+| `PAYMENT_ACCOUNT_TOO_LARGE`                   | 409    | —                                                                     | ১০০-র বেশি অ্যাকাউন্ট                      |
+| `CHANNEL_UNKNOWN`                             | 400    | `channel`                                                             | ব্যবসা ওই ধরনের টাকা নেয় না               |
+| `BANK_NAME_REQUIRED` / `BRANCH_NAME_REQUIRED` | 400    | `bankName` / `branchName`                                             | ব্যাংক অ্যাকাউন্টে খালি                     |
+| `TO_ACCOUNT_INVALID`                          | 400    | `toAccountId`                                                         | একই অ্যাকাউন্টে সরানো                      |
+| `COMMISSION_METHOD_UNKNOWN`                   | 400    | `method`                                                              | ব্যবসার পদ্ধতি নয়                          |
 
 ---
 
@@ -3032,10 +3573,22 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 ```json
 {
   "date": "2026-12-22",
-  "assets": { "cash": "850000.00", "bankMobile": "0.00", "stock": "300000.00", "customerReceivable": "90000.00",
-              "supplierAdvance": "0.00", "interBusinessReceivable": "0.00", "total": "1240000.00" },
-  "liabilities": { "supplierPayable": "200000.00", "customerAdvance": "0.00", "interBusinessPayable": "0.00",
-                   "bankLoan": "0.00", "total": "200000.00" },
+  "assets": {
+    "cash": "850000.00",
+    "bankMobile": "0.00",
+    "stock": "300000.00",
+    "customerReceivable": "90000.00",
+    "supplierAdvance": "0.00",
+    "interBusinessReceivable": "0.00",
+    "total": "1240000.00"
+  },
+  "liabilities": {
+    "supplierPayable": "200000.00",
+    "customerAdvance": "0.00",
+    "interBusinessPayable": "0.00",
+    "bankLoan": "0.00",
+    "total": "200000.00"
+  },
   "equity": { "capital": "1000000.00", "retained": "40000.00", "total": "1040000.00" },
   "liabilitiesAndEquity": "1240000.00",
   "check": { "expectedRetained": "40000.00", "difference": "0.00", "balanced": true },
@@ -3043,27 +3596,28 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 }
 ```
 
-  - `assets.total = liabilitiesAndEquity` সবসময়, কারণ `retained` = সম্পদ − দায় − পুঁজি। আসল যাচাই `check`: `retained` রিপোর্টের নিট লাভের সাথে মেলে কি না (ফান্ড পাতার `profitCheck`-এর একই নিয়ম)।
-  - টাকা, বাকি, দেনা, পুঁজি ও ঋণ এখন সক্রিয় রেকর্ড থেকে, প্রতিটা নিজের তারিখে; তাই বাতিল বা সংশোধন আগের দিনগুলোতেও প্রতিফলিত হয়। স্টক FIFO মূল্য, যেখানে পরের সংশোধন সেই দিনেই বসে; তাই পরে সংশোধিত পুরনো তারিখে `difference` আসতে পারে।
-  - `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`।
+- `assets.total = liabilitiesAndEquity` সবসময়, কারণ `retained` = সম্পদ − দায় − পুঁজি। আসল যাচাই `check`: `retained` রিপোর্টের নিট লাভের সাথে মেলে কি না (ফান্ড পাতার `profitCheck`-এর একই নিয়ম)।
+- টাকা, বাকি, দেনা, পুঁজি ও ঋণ এখন সক্রিয় রেকর্ড থেকে, প্রতিটা নিজের তারিখে; তাই বাতিল বা সংশোধন আগের দিনগুলোতেও প্রতিফলিত হয়। স্টক FIFO মূল্য, যেখানে পরের সংশোধন সেই দিনেই বসে; তাই পরে সংশোধিত পুরনো তারিখে `difference` আসতে পারে।
+- `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`।
 - **`GET balance-sheet/transactions?list=in|out|sales|purchases&group=&from=&to=&page=&all=`** → `{ from, to, items: [{ id, date, type, party, reference, amount }], page, pageSize, total, totalAmount }`। না দিলে চলতি মাস। `in`/`out` = খাতার টাকা (পদ্ধতি-বদল বাদে); `group` (`all` ডিফল্ট, `collections`, `expenses`, `commission`, `supplier_payments` (কেনার সময়ের নগদসহ), `loans`, `capital`) শুধু এ দুটোয় খাটে। `sales` = ডেলিভারি, `purchases` = কেনা (টাকা দেওয়া হোক বা না হোক)। টাইপ-করা আগের মাস তালিকায় আসে না। `totalAmount` সব পাতার যোগফল।
+- **`GET balance-sheet/totals?from=&to=`** (২০২৬-১২-২৪) → `{ from, to, salesAmount, purchasesAmount }`: ওই সময়ের সক্রিয় ডেলিভারি ও কেনার মোট, হুবহু `transactions?list=sales` ও `list=purchases`-এর `totalAmount`, সারি ছাড়া। না দিলে চলতি মাস। অনুমতি ও ত্রুটি `transactions`-এর মতোই (`capital.view`; `FROM_INVALID`, `TO_INVALID`)।
 
 ### ত্রুটি (ঋণ ও ব্যালেন্সশিট)
 
-| code | status | field | কখন আসে |
-|---|---|---|---|
-| `LOAN_NOT_FOUND` | 404 | | ঋণ নেই বা অন্য ব্যবসার |
-| `LOAN_REPAYMENT_NOT_FOUND` | 404 | | এই ঋণের এমন কিস্তি নেই |
-| `LOAN_ALREADY_VOID` | 409 | | বাতিল ঋণে কিস্তি বা আবার বাতিল |
-| `LOAN_REPAYMENT_ALREADY_VOID` | 409 | | কিস্তি আগেই বাতিল |
-| `LOAN_HAS_REPAYMENTS` | 409 | | সক্রিয় কিস্তিসহ ঋণ বাতিল |
-| `LOAN_PRINCIPAL_TOO_LARGE` | 409 | `principal` | আসল বাকির বেশি |
-| `LOAN_METHOD_UNKNOWN` | 400 | `method` | ব্যবসার পদ্ধতি নয়, বা এতে সুদ দেওয়া যায় না |
-| `LOAN_DATE_INVALID` / `LOAN_DATE_IN_FUTURE` | 400 | `entryDate` | ভুল, ঋণের আগের বা ভবিষ্যতের তারিখ |
-| `PRINCIPAL_TOO_SMALL` / `INTEREST_TOO_SMALL` | 400 | `principal` / `interest` | ঋণাত্মক অঙ্ক |
-| `EXPENSE_FROM_LOAN` | 409 | | কিস্তির সুদের খরচ আলাদা করে বাতিল বা সংশোধন |
-| `DATE_INVALID` / `DATE_IN_FUTURE` | 400 | `date` | ব্যালেন্সশিটের তারিখ |
-| `COMPARE_DATE_INVALID` / `COMPARE_DATE_IN_FUTURE` | 400 | `compareDate` | তুলনার তারিখ (`date`-এর আগের হতে হবে) |
+| code                                              | status | field                    | কখন আসে                                   |
+| ------------------------------------------------- | ------ | ------------------------ | ----------------------------------------- |
+| `LOAN_NOT_FOUND`                                  | 404    |                          | ঋণ নেই বা অন্য ব্যবসার                      |
+| `LOAN_REPAYMENT_NOT_FOUND`                        | 404    |                          | এই ঋণের এমন কিস্তি নেই                     |
+| `LOAN_ALREADY_VOID`                               | 409    |                          | বাতিল ঋণে কিস্তি বা আবার বাতিল             |
+| `LOAN_REPAYMENT_ALREADY_VOID`                     | 409    |                          | কিস্তি আগেই বাতিল                          |
+| `LOAN_HAS_REPAYMENTS`                             | 409    |                          | সক্রিয় কিস্তিসহ ঋণ বাতিল                    |
+| `LOAN_PRINCIPAL_TOO_LARGE`                        | 409    | `principal`              | আসল বাকির বেশি                            |
+| `LOAN_METHOD_UNKNOWN`                             | 400    | `method`                 | ব্যবসার পদ্ধতি নয়, বা এতে সুদ দেওয়া যায় না   |
+| `LOAN_DATE_INVALID` / `LOAN_DATE_IN_FUTURE`       | 400    | `entryDate`              | ভুল, ঋণের আগের বা ভবিষ্যতের তারিখ           |
+| `PRINCIPAL_TOO_SMALL` / `INTEREST_TOO_SMALL`      | 400    | `principal` / `interest` | ঋণাত্মক অঙ্ক                                |
+| `EXPENSE_FROM_LOAN`                               | 409    |                          | কিস্তির সুদের খরচ আলাদা করে বাতিল বা সংশোধন |
+| `DATE_INVALID` / `DATE_IN_FUTURE`                 | 400    | `date`                   | ব্যালেন্সশিটের তারিখ                        |
+| `COMPARE_DATE_INVALID` / `COMPARE_DATE_IN_FUTURE` | 400    | `compareDate`            | তুলনার তারিখ (`date`-এর আগের হতে হবে)      |
 
 ## ১৫. ত্রুটির রূপ ও কোড
 
@@ -3085,7 +3639,11 @@ business-এর হিসাব নতুন করে পরীক্ষার 
   "code": "PHONE_DUPLICATE",
   "field": "phone",
   "errors": [
-    { "field": "phone", "code": "PHONE_DUPLICATE", "message": "A customer with this phone number already exists" }
+    {
+      "field": "phone",
+      "code": "PHONE_DUPLICATE",
+      "message": "A customer with this phone number already exists"
+    }
   ]
 }
 ```
@@ -3104,7 +3662,11 @@ form-এর কাঠামোর ত্রুটি (`message` আগের ম
   ],
   "code": "VALIDATION_FAILED",
   "errors": [
-    { "field": "defaultDiscount", "code": "DEFAULT_DISCOUNT_NOT_ALLOWED", "message": "property defaultDiscount should not exist" },
+    {
+      "field": "defaultDiscount",
+      "code": "DEFAULT_DISCOUNT_NOT_ALLOWED",
+      "message": "property defaultDiscount should not exist"
+    },
     { "field": "nameEn", "code": "NAME_EN_REQUIRED", "message": "nameEn should not be empty" },
     { "field": "phone", "code": "PHONE_INVALID", "message": "phone must be a string" }
   ]
@@ -3124,148 +3686,148 @@ form-এর কাঠামোর ত্রুটি (`message` আগের ম
 
 রূপ `<ঘর>_<সমস্যা>`; ঘরের নাম `camelCase` থেকে `UPPER_SNAKE` (`nameEn` → `NAME_EN`, `proposedChange.creditLimit` → `CREDIT_LIMIT`)। প্রতি ঘরে একটাই code: আগে `REQUIRED`, তারপর `INVALID`, তারপর বাকিগুলো।
 
-| সমস্যা | কখন আসে | উদাহরণ |
-|---|---|---|
-| `REQUIRED` | ঘরটা বাধ্যতামূলক কিন্তু খালি বা নেই | `NAME_EN_REQUIRED`, `REASON_REQUIRED`, `NOTE_REQUIRED` |
-| `INVALID` | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID` |
-| `TOO_SHORT` | নির্দিষ্ট অক্ষরের চেয়ে ছোট | `REASON_TOO_SHORT` (৩), `NOTE_TOO_SHORT` (৩) |
-| `TOO_LONG` | নির্দিষ্ট অক্ষরের চেয়ে বড় | `NAME_EN_TOO_LONG` (১২০), `REASON_TOO_LONG` (৫০০) |
-| `TOO_SMALL` | সংখ্যা সর্বনিম্নের নিচে | `PAGE_TOO_SMALL` |
-| `TOO_LARGE` | সংখ্যা সর্বোচ্চের উপরে | `SORT_ORDER_TOO_LARGE` (১০০০০) |
-| `NOT_ALLOWED` | এই endpoint এই ঘর নেয় না | `DEFAULT_SALE_PRICE_NOT_ALLOWED` (পণ্যে বিক্রয়মূল্য নেই), `PURCHASE_PRICE_NOT_ALLOWED` / `LAST_PURCHASE_PRICE_NOT_ALLOWED` (কেনা-দাম শুধু কেনা থেকে) |
+| সমস্যা         | কখন আসে                                                                             | উদাহরণ                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REQUIRED`    | ঘরটা বাধ্যতামূলক কিন্তু খালি বা নেই                                                     | `NAME_EN_REQUIRED`, `REASON_REQUIRED`, `NOTE_REQUIRED`                                                                                         |
+| `INVALID`     | ধরন বা রূপ ভুল (সংখ্যার জায়গায় লেখা, টাকা `"570"` রূপে নয়, ভুল uuid, তালিকার বাইরের মান) | `PHONE_INVALID`, `CREDIT_LIMIT_INVALID`, `CATEGORY_ID_INVALID`, `KIND_INVALID`                                                                 |
+| `TOO_SHORT`   | নির্দিষ্ট অক্ষরের চেয়ে ছোট                                                             | `REASON_TOO_SHORT` (৩), `NOTE_TOO_SHORT` (৩)                                                                                                   |
+| `TOO_LONG`    | নির্দিষ্ট অক্ষরের চেয়ে বড়                                                              | `NAME_EN_TOO_LONG` (১২০), `REASON_TOO_LONG` (৫০০)                                                                                              |
+| `TOO_SMALL`   | সংখ্যা সর্বনিম্নের নিচে                                                                | `PAGE_TOO_SMALL`                                                                                                                               |
+| `TOO_LARGE`   | সংখ্যা সর্বোচ্চের উপরে                                                                 | `SORT_ORDER_TOO_LARGE` (১০০০০)                                                                                                                 |
+| `NOT_ALLOWED` | এই endpoint এই ঘর নেয় না                                                            | `DEFAULT_SALE_PRICE_NOT_ALLOWED` (পণ্যে বিক্রয়মূল্য নেই), `PURCHASE_PRICE_NOT_ALLOWED` / `LAST_PURCHASE_PRICE_NOT_ALLOWED` (কেনা-দাম শুধু কেনা থেকে) |
 
 query string-এর ভুলও (`?page=0`) একই রূপে আসে, `field` হলো query-র নাম।
 
 ### ব্যবসার নিয়মের code
 
-| code | status | `field` | কখন আসে |
-|---|---|---|---|
-| **সাধারণ** | | | |
-| `VALIDATION_FAILED` | 400 | - (`errors[]`-এ ঘরগুলো) | form-এর কাঠামো ভুল (উপরের টেবিল) |
-| `BAD_REQUEST` | 400 | - | অন্য কোনো ভুল অনুরোধ (যেমন ভাঙা JSON) |
-| `ID_INVALID` | 400 | - | পথের id (`/products/:id`) সঠিক uuid নয় |
-| `NOTHING_TO_CHANGE` | 400 | - | সংশোধনে পাঠানো সব মান আগের মতোই |
-| `REASON_REQUIRED` | 400 | `reason` | দাম, বাকি, সীমা বা সক্রিয়-অবস্থা বদলে কারণ লেখা হয়নি |
-| `UNAUTHENTICATED` | 401 | - | লগইন নেই বা সেশন শেষ (একবার refresh, অংশ ৩) |
-| `ACCESS_DENIED` | 403 | - | এই কাজ বা ব্যবসার অনুমতি নেই |
-| `ORIGIN_NOT_ALLOWED` | 403 | - | অবিশ্বস্ত ওয়েবসাইট থেকে বদলানোর অনুরোধ (কনফিগারেশনের ভুল) |
-| `NOT_FOUND` | 404 | - | জিনিসটা নেই (নির্দিষ্ট code না থাকলে) |
-| `ROUTE_NOT_FOUND` | 404 | - | এমন কোনো API পথ নেই |
-| `CONFLICT` | 409 | - | অন্য কোনো সংঘাত (নির্দিষ্ট code না থাকলে) |
-| `RATE_LIMITED` | 429 | - | অল্প সময়ে বেশি চেষ্টা; `Retry-After` সেকেন্ড পর্যন্ত অপেক্ষা |
-| `SERVICE_UNAVAILABLE` | 503 | - | ডাটাবেস পাওয়া যাচ্ছে না, সার্ভার সাময়িক বন্ধ |
-| `INTERNAL_ERROR` | 500 | - | অপ্রত্যাশিত ত্রুটি |
-| **লগইন ও পাসওয়ার্ড** | | | |
-| `INVALID_CREDENTIALS` | 401 | - | লগইন ব্যর্থ (ভুল পাসওয়ার্ড, অজানা ইউজার, নিষ্ক্রিয় বা লক, সবই একই) |
-| `CURRENT_PASSWORD_INCORRECT` | 400 | `currentPassword` | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল |
-| `PASSWORD_INVALID` | 400 | `password` | ডাটাবেস রিসেটে পাসওয়ার্ড ভুল |
-| `CONFIRM_TEXT_INVALID` | 400 | `confirmText` | ডাটাবেস রিসেটে লেখা `RESET` নয় |
-| `DATABASE_RESET_NOT_ALLOWED` | 403 | - | `ALLOW_DB_RESET=true` নেই |
-| `DATABASE_RESET_FORBIDDEN` | 403 | - | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না |
-| `DATABASE_RESET_UNSUPPORTED` | 409 | - | রিসেট নিরাপদ নয় (রাখা টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে); কিছু মোছা হয়নি |
-| `PASSWORD_TOO_SHORT` | 400 | `password` / `newPassword` | নতুন পাসওয়ার্ড ১০ অক্ষরের কম |
-| `PASSWORD_TOO_LONG` | 400 | `password` / `newPassword` | নতুন পাসওয়ার্ড ১২৮ অক্ষরের বেশি |
-| `PASSWORD_MATCHES_IDENTITY` | 400 | `password` / `newPassword` | পাসওয়ার্ড ইউজারের নিজের ইমেইল বা ফোন |
-| **Settings: ইউজার ও রোল** | | | |
-| `USER_NOT_FOUND` | 404 | - | ইউজার নেই বা এই ব্যবসার নয়; খোঁজে কেউ মেলেনি |
-| `USER_ALREADY_EXISTS` | 409 | - | এই ইমেইল বা ফোনের ইউজার আগে থেকে আছে (কে, তা বলা হয় না; `users/lookup` দিয়ে খুঁজুন) |
-| `EMAIL_OR_PHONE_REQUIRED` | 400 | - | নতুন ইউজারে ইমেইল ও ফোন দুটোই নেই |
-| `PHONE_INVALID` | 400 | `phone` | ফোন নম্বর বাংলাদেশের সঠিক মোবাইল নম্বর নয় |
-| `ROLE_NOT_FOUND` | 400 / 404 | `roleKey` (400-এ) | অজানা রোল |
-| `OWNER_ROLE_FIXED` | 400 | - | `owner` রোলের অনুমতি বদলানোর চেষ্টা |
-| `PERMISSION_UNKNOWN` | 400 | `permissions` | তালিকায় অজানা অনুমতি (বা এই ধরনের ব্যবসায় প্রযোজ্য নয়) |
-| `PERMISSION_OWNER_ONLY` | 400 | `permissions` | owner-only অনুমতি রোলে দেওয়ার চেষ্টা |
-| `OWN_STATUS_CHANGE_FORBIDDEN` | 400 | - | নিজেকে নিষ্ক্রিয় বা সক্রিয় করার চেষ্টা |
-| `PLATFORM_OWNER_PROTECTED` | 400 | - | platform owner অ্যাকাউন্ট এই API দিয়ে বদলানোর চেষ্টা |
-| **মাস্টার ডেটা** | | | |
-| `NAME_EN_DUPLICATE` | 409 | `nameEn` | এই ব্যবসায় একই ইংরেজি নামের পণ্য বা ক্যাটাগরি আছে (ছোট-বড় হাতের অক্ষর আলাদা ধরা হয় না) |
-| `PHONE_DUPLICATE` | 409 | `phone` | এই ব্যবসায় একই ফোনের গ্রাহক আছে |
-| `RECORD_DUPLICATE` | 409 | - | অন্য কোনো একই-রকম রেকর্ড আছে |
-| `CATEGORY_NOT_FOUND_OR_INACTIVE` | 400 | `categoryId` | পণ্যের ক্যাটাগরি নেই বা নিষ্ক্রিয় |
-| `UNIT_UNKNOWN` | 400 | `unitKey` | ব্যবসার Settings-এ এই একক নেই |
-| `PRODUCT_NOT_FOUND` | 404 | - | পণ্য নেই (বা অন্য ব্যবসার) |
-| `CATEGORY_NOT_FOUND` | 404 | - | ক্যাটাগরি নেই (বা অন্য ব্যবসার) |
-| `CUSTOMER_NOT_FOUND` | 404 | - | গ্রাহক নেই (বা অন্য ব্যবসার) |
-| `SUPPLIER_NOT_FOUND` | 404 | - | সরবরাহকারী নেই (বা অন্য ব্যবসার) |
-| **কেনা ও স্টক** (অংশ ১০) | | | |
-| `PURCHASE_NOT_FOUND` | 404 | - | কেনা নেই (বা অন্য ব্যবসার) |
-| `PRODUCT_DUPLICATE` | 400 | `items.<n>.productId` | এক কেনায় একই পণ্য দুবার |
-| `PRODUCT_NOT_FOUND_OR_INACTIVE` | 400 | `items.<n>.productId` | কেনার লাইনের পণ্য নেই, নিষ্ক্রিয় বা অন্য ব্যবসার |
-| `QUANTITY_INVALID` | 400 | `items.<n>.quantity` / `quantity` / `proposedChange.items.<id>.quantity` | পরিমাণ শূন্য, বা এককের দশমিক নিয়ম ভাঙে (বস্তা পূর্ণসংখ্যা) |
-| `UNIT_PRICE_INVALID` | 400 | `items.<id>.unitPrice` (অনুরোধে `proposedChange.` সামনে) | সংশোধনের দাম টাকার রূপে নয় |
-| `SUPPLIER_NOT_FOUND_OR_INACTIVE` | 400 | `supplierId` (প্রিন্সিপাল না থাকলে নেই) | সরবরাহকারী নেই বা নিষ্ক্রিয় |
-| `PURCHASE_DATE_INVALID` | 400 | `purchaseDate` | ক্যালেন্ডারে নেই এমন তারিখ (যেমন ৩০ ফেব্রুয়ারি) |
-| `PURCHASE_DATE_IN_FUTURE` | 400 | `purchaseDate` | আজকের (ব্যবসার সময়-অঞ্চলে) পরের তারিখ |
-| `PURCHASE_DATE_TOO_OLD` | 400 | `purchaseDate` | `purchase.edit` ছাড়া শেষ ৭ দিনের (Settings) আগের তারিখ |
-| `PURCHASE_ALREADY_VOID` | 409 | - | বাতিল কেনা আবার বাতিল বা সংশোধনের চেষ্টা |
-| `STOCK_INSUFFICIENT` | 409 | সংশোধনে `items.<id>.quantity`, সমন্বয়ে `quantity`, বাতিলে নেই | স্টক শূন্যের নিচে নামত; `details`: `productId`, `available`, `required` |
-| `BATCH_NOT_FOUND` | 404 | নেই | `GET inventory/batches/:id`: না-থাকা বা অন্য ব্যবসার ব্যাচ |
-| `ADJUSTMENT_APPROVAL_REQUIRED` | 403 | `quantity` | আজ এই পণ্যে নিজের সমন্বয়ের মোট দৈনিক সীমা পার; `details`: `limit`, `usedToday`; অনুরোধ পাঠাতে হবে |
-| `ADJUST_BY_INVALID` | 400 | `proposedChange.adjustBy` | বড় সমন্বয়ের অনুরোধে পরিমাণ শূন্য বা এককের নিয়ম ভাঙে |
-| `NOTE_INVALID` / `SUPPLIER_REFERENCE_INVALID` | 400 | `proposedChange.note` / `.supplierReference` | অনুরোধে লেখা খুব লম্বা বা লেখা নয় |
-| **অর্ডার, ডেলিভারি ও আদায়** (অংশ ১১) | | | |
-| `ORDER_NOT_FOUND` | 404 | `orderId` (body-তে থাকলে) | অর্ডার নেই, অন্য ব্যবসার, বা (বিক্রয়কর্মীর) অন্যের অর্ডার |
-| `DELIVERY_NOT_FOUND` | 404 | - | ডেলিভারি নেই বা অন্য ব্যবসার |
-| `COLLECTION_NOT_FOUND` | 404 | - | আদায় নেই বা অন্য ব্যবসার |
-| `CUSTOMER_NOT_FOUND` | 404 | `customerId` | আদায়ে বা খাতায় গ্রাহক নেই (বা অন্য ব্যবসার) |
-| `CUSTOMER_NOT_FOUND_OR_INACTIVE` | 400 | `customerId` | অর্ডারে গ্রাহক নেই বা নিষ্ক্রিয় |
-| `DELIVER_BY_INVALID` | 400 | `deliverBy` | প্রতিশ্রুত তারিখ আসল নয় বা অর্ডারের আগে |
-| `DELIVERY_WINDOW_INVALID` | 400 | `deliveryWindow` | সময়সীমা `today`, `two_days`, `one_week`-এর বাইরে |
-| `ORDER_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `orderDate` | অর্ডারের তারিখ আসল নয় (বা প্রথম ডেলিভারির পরে) / ভবিষ্যৎ / ৭ দিনের আগের |
-| `DELIVERY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `deliveryDate` | ডেলিভারির তারিখ আসল নয় বা অর্ডারের আগে / ভবিষ্যৎ / ৭ দিনের আগের |
-| `COLLECTION_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `collectionDate` | আদায়ের তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| `ORDER_ITEM_NOT_FOUND` | 400 | `items.<n>.orderItemId` | ডেলিভারির লাইন এই অর্ডারের নয় |
-| `ORDER_ITEM_DUPLICATE` | 400 | `items.<n>.orderItemId` | একই অর্ডার-লাইন এক ডেলিভারিতে দুবার |
-| `DELIVERY_QUANTITY_TOO_LARGE` | 400 | `items.<n>.quantity` / `items.<id>.quantity` | অর্ডার-লাইনের বাকির বেশি; `details.remaining` |
-| `ORDER_QUANTITY_TOO_SMALL` | 400 | `items.<id>.quantity` | অর্ডারের বস্তা ডেলিভারি-হওয়ার নিচে নামানো |
-| `COLLECTION_METHOD_UNKNOWN` | 400 | `method` / `freightMethod` | পদ্ধতি ব্যবসার তালিকায় নেই (ডেলিভারির ভাড়ায় `freightMethod`) |
-| `FREIGHT_AMOUNT_FORBIDDEN` | 403 | `freightAmount` | ডেলিভারিতে ভাড়া দেওয়া হয়েছে অথচ `collection.create` নেই |
-| `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID` | 400 | `amount` / `freightAmount` | আদায়ের টাকা শূন্য (ডেলিভারির ভাড়ায় `freightAmount`) / সংশোধনে টাকার রূপ ভুল |
-| `TRANSPORT_REFERENCE_INVALID` / `REFERENCE_INVALID` | 400 | অনুরোধের ঘর | লেখা খুব লম্বা |
-| `CREDIT_LIMIT_EXCEEDED` | 409 | `items` | block মোডে ক্রেডিট সীমা পার; `details`: `creditLimit`, `balanceAfter` |
-| `ORDER_ALREADY_VOID` | 409 | - | বাতিল অর্ডারে ডেলিভারি, সংশোধন বা বাতিল |
-| `DELIVERY_ALREADY_VOID` | 409 | - | বাতিল ডেলিভারিতে সংশোধন বা বাতিল |
-| `COLLECTION_ALREADY_VOID` | 409 | - | বাতিল আদায়ে সংশোধন বা বাতিল |
-| `DELIVERY_EXISTS` | 409 | - | সক্রিয় ডেলিভারি থাকা অর্ডার বাতিল; আগে ডেলিভারি বাতিল করুন |
-| **সংশোধনের অনুরোধ** (অংশ ১২) | | | |
-| `ENTITY_TYPE_UNKNOWN` | 400 | `entityType` | এই ধরনের রেকর্ডের অনুরোধ হয় না |
-| `VOID_NOT_SUPPORTED` | 400 | `kind` | এই রেকর্ড বাতিল হয় না; নিষ্ক্রিয় করুন |
-| `PROPOSED_CHANGE_EMPTY` | 400 | `proposedChange` | বদলের অনুরোধে কোনো ঘর নেই |
-| `PROPOSED_CHANGE_NOT_ALLOWED` | 400 | `proposedChange` | বাতিলের অনুরোধে প্রস্তাবিত মান পাঠানো হয়েছে |
-| `FIELD_NOT_CHANGEABLE` | 400 | `proposedChange.<ঘর>` | এই ঘর অনুরোধে বদলানো যায় না (সরাসরি সম্পাদনা করুন) |
-| `<ঘর>_INVALID` | 400 | `proposedChange.<ঘর>` | প্রস্তাবিত মানের রূপ ভুল: `OPENING_BALANCE_INVALID`, `CREDIT_LIMIT_INVALID`, `IS_ACTIVE_INVALID` |
-| `IDEMPOTENCY_KEY_INVALID` | 400 | `Idempotency-Key` | header ৮–৬৪ অক্ষরের অক্ষর, সংখ্যা, `-` বা `_` নয় |
-| `RECORD_NOT_FOUND` | 404 | `entityId` | যে রেকর্ডের অনুরোধ, তা নেই (বা অন্য ব্যবসার) |
-| `CHANGE_REQUEST_NOT_FOUND` | 404 | - | অনুরোধ নেই, অন্য ব্যবসার, বা দেখার অনুমতি নেই |
-| `CHANGE_REQUEST_PENDING_EXISTS` | 409 | - | এই রেকর্ডে আগেই একটা অপেক্ষমাণ অনুরোধ আছে; অনুরোধকারী সেটা খুলতে পারলে (নিজের, বা `change.view.all`) উত্তরে `changeRequestId` |
-| `CHANGE_REQUEST_ALREADY_DECIDED` | 409 | - | অনুরোধ আর অপেক্ষমাণ নয় (অনুমোদিত, প্রত্যাখ্যাত, তুলে নেওয়া বা stale) |
-| `SELF_DECISION_FORBIDDEN` | 403 | - | নিজের অনুরোধ নিজে অনুমোদন বা প্রত্যাখ্যান |
-| `STALE_REQUEST` | 409 | - | অনুরোধের পরে রেকর্ড বদলেছে; অনুরোধ এখন stale, নতুন করে করতে হবে |
-| `ENTITY_TYPE_UNSUPPORTED` | 409 | - | এই ধরনের রেকর্ড আর বদলানো যায় না (module সরানো হয়েছে) |
-| `CHANGE_FIELD_UNSUPPORTED` | 409 | - | অনুরোধের কোনো ঘর আর নেই (যেমন সরানো বিক্রয়মূল্য) |
-| **খরচ, ক্যাশ বই ও রিপোর্ট** (অংশ ১৩) | | | |
-| `EXPENSE_METHOD_UNKNOWN` | 400 | `method` | পদ্ধতি ব্যবসার তালিকায় নেই |
-| `EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE` | 400 | `categoryId` | ধরন নেই, অন্য ব্যবসার, বা নিষ্ক্রিয় |
-| `EXPENSE_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `expenseDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| `FROM_INVALID` / `TO_INVALID` | 400 | `from` / `to` | তারিখ আসল নয়, বা `to` < `from` |
-| `REPORT_TOO_LARGE` | 400 | - | প্রিন্টের (`all=true`) রিপোর্টে, বা সম্মিলিত রিপোর্টের কোনো লাইনের তালিকায়, ২০০০-এর বেশি সারি; `details: { limit: 2000, total }` — ছোট সময় বেছে নিতে হবে |
-| `PREV_FROM_REQUIRED` / `PREV_TO_REQUIRED` | 400 | `prevFrom` / `prevTo` | **আর আসে না** (তুলনার সময় তুলে দেওয়া হয়েছে); আগে: একটা দিক পাঠানো, অন্যটা নয় |
-| `PREV_FROM_INVALID` / `PREV_TO_INVALID` | 400 | `prevFrom` / `prevTo` | **আর আসে না**; আগে: তারিখ আসল নয়, বা `prevTo` < `prevFrom` |
-| `EXPENSE_NOT_FOUND` | 404 | - | খরচ নেই বা অন্য ব্যবসার |
-| `EXPENSE_CATEGORY_NOT_FOUND` | 404 | - | ধরন নেই বা অন্য ব্যবসার |
-| `EXPENSE_ALREADY_VOID` | 409 | - | বাতিল খরচে আবার বদল বা বাতিলের চেষ্টা |
-| **হিসাব** (অংশ ১৪) | | | |
-| `IDEMPOTENCY_KEY_REQUIRED` | 400 | `Idempotency-Key` | `accounts/entries`-এ header নেই (আগে `accounts/payments`-এও) |
-| `LEDGER_ENTRY_METHOD_UNKNOWN` | 400 | `method` | পদ্ধতি ব্যবসার তালিকায় নেই |
-| `LEDGER_ENTRY_NOT_FOUND` | 404 | — | `GET accounts/ledger/:id`: সারি নেই বা অন্য ব্যবসার |
-| `ENTRY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `entryDate` | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | **আর আসে না** (পেমেন্ট বন্ধ); আগে: তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের |
-| `SUPPLIER_PAYMENT_NOT_ALLOWED` | 403 | - | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ, কারণ কেনাতেই টাকা খাতায় বের হয় |
-| **শুরুর হিসাব** (অংশ ১৪-খ) | | | |
-| `OPENING_BALANCE_NOT_FOUND` | 404 | - | শুরুর হিসাবের সারি নেই বা অন্য ব্যবসার |
-| `OPENING_BALANCE_DUPLICATE` | 409 | - | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে |
-| **বছরের হিসাব** (`dashboard/monthly-series`, `dashboard/commission-series`, `commission-summary`) | | | |
-| `FISCAL_YEAR_NOT_ALLOWED` | 400 | `fiscalYear` | `year` আর `fiscalYear` একসাথে পাঠানো; একটাই চলে |
+| code                                                                                              | status    | `field`                                                                  | কখন আসে                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **সাধারণ**                                                                                        |           |                                                                          |                                                                                                                                                     |
+| `VALIDATION_FAILED`                                                                               | 400       | - (`errors[]`-এ ঘরগুলো)                                                   | form-এর কাঠামো ভুল (উপরের টেবিল)                                                                                                                     |
+| `BAD_REQUEST`                                                                                     | 400       | -                                                                        | অন্য কোনো ভুল অনুরোধ (যেমন ভাঙা JSON)                                                                                                                  |
+| `ID_INVALID`                                                                                      | 400       | -                                                                        | পথের id (`/products/:id`) সঠিক uuid নয়                                                                                                              |
+| `NOTHING_TO_CHANGE`                                                                               | 400       | -                                                                        | সংশোধনে পাঠানো সব মান আগের মতোই                                                                                                                     |
+| `REASON_REQUIRED`                                                                                 | 400       | `reason`                                                                 | দাম, বাকি, সীমা বা সক্রিয়-অবস্থা বদলে কারণ লেখা হয়নি                                                                                                  |
+| `UNAUTHENTICATED`                                                                                 | 401       | -                                                                        | লগইন নেই বা সেশন শেষ (একবার refresh, অংশ ৩)                                                                                                         |
+| `ACCESS_DENIED`                                                                                   | 403       | -                                                                        | এই কাজ বা ব্যবসার অনুমতি নেই                                                                                                                          |
+| `ORIGIN_NOT_ALLOWED`                                                                              | 403       | -                                                                        | অবিশ্বস্ত ওয়েবসাইট থেকে বদলানোর অনুরোধ (কনফিগারেশনের ভুল)                                                                                               |
+| `NOT_FOUND`                                                                                       | 404       | -                                                                        | জিনিসটা নেই (নির্দিষ্ট code না থাকলে)                                                                                                                 |
+| `ROUTE_NOT_FOUND`                                                                                 | 404       | -                                                                        | এমন কোনো API পথ নেই                                                                                                                                 |
+| `CONFLICT`                                                                                        | 409       | -                                                                        | অন্য কোনো সংঘাত (নির্দিষ্ট code না থাকলে)                                                                                                              |
+| `RATE_LIMITED`                                                                                    | 429       | -                                                                        | অল্প সময়ে বেশি চেষ্টা; `Retry-After` সেকেন্ড পর্যন্ত অপেক্ষা                                                                                              |
+| `SERVICE_UNAVAILABLE`                                                                             | 503       | -                                                                        | ডাটাবেস পাওয়া যাচ্ছে না, সার্ভার সাময়িক বন্ধ                                                                                                           |
+| `INTERNAL_ERROR`                                                                                  | 500       | -                                                                        | অপ্রত্যাশিত ত্রুটি                                                                                                                                      |
+| **লগইন ও পাসওয়ার্ড**                                                                               |           |                                                                          |                                                                                                                                                     |
+| `INVALID_CREDENTIALS`                                                                             | 401       | -                                                                        | লগইন ব্যর্থ (ভুল পাসওয়ার্ড, অজানা ইউজার, নিষ্ক্রিয় বা লক, সবই একই)                                                                                        |
+| `CURRENT_PASSWORD_INCORRECT`                                                                      | 400       | `currentPassword`                                                        | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল                                                                                                                    |
+| `PASSWORD_INVALID`                                                                                | 400       | `password`                                                               | ডাটাবেস রিসেটে পাসওয়ার্ড ভুল                                                                                                                          |
+| `CONFIRM_TEXT_INVALID`                                                                            | 400       | `confirmText`                                                            | ডাটাবেস রিসেটে লেখা `RESET` নয়                                                                                                                      |
+| `DATABASE_RESET_NOT_ALLOWED`                                                                      | 403       | -                                                                        | `ALLOW_DB_RESET=true` নেই                                                                                                                           |
+| `DATABASE_RESET_FORBIDDEN`                                                                        | 403       | -                                                                        | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না                                                                                                 |
+| `DATABASE_RESET_UNSUPPORTED`                                                                      | 409       | -                                                                        | রিসেট নিরাপদ নয় (রাখা টেবিল খালি-হওয়া টেবিলের উপর নির্ভর করে); কিছু মোছা হয়নি                                                                         |
+| `PASSWORD_TOO_SHORT`                                                                              | 400       | `password` / `newPassword`                                               | নতুন পাসওয়ার্ড ১০ অক্ষরের কম                                                                                                                           |
+| `PASSWORD_TOO_LONG`                                                                               | 400       | `password` / `newPassword`                                               | নতুন পাসওয়ার্ড ১২৮ অক্ষরের বেশি                                                                                                                        |
+| `PASSWORD_MATCHES_IDENTITY`                                                                       | 400       | `password` / `newPassword`                                               | পাসওয়ার্ড ইউজারের নিজের ইমেইল বা ফোন                                                                                                                 |
+| **Settings: ইউজার ও রোল**                                                                         |           |                                                                          |                                                                                                                                                     |
+| `USER_NOT_FOUND`                                                                                  | 404       | -                                                                        | ইউজার নেই বা এই ব্যবসার নয়; খোঁজে কেউ মেলেনি                                                                                                          |
+| `USER_ALREADY_EXISTS`                                                                             | 409       | -                                                                        | এই ইমেইল বা ফোনের ইউজার আগে থেকে আছে (কে, তা বলা হয় না; `users/lookup` দিয়ে খুঁজুন)                                                                    |
+| `EMAIL_OR_PHONE_REQUIRED`                                                                         | 400       | -                                                                        | নতুন ইউজারে ইমেইল ও ফোন দুটোই নেই                                                                                                                     |
+| `PHONE_INVALID`                                                                                   | 400       | `phone`                                                                  | ফোন নম্বর বাংলাদেশের সঠিক মোবাইল নম্বর নয়                                                                                                             |
+| `ROLE_NOT_FOUND`                                                                                  | 400 / 404 | `roleKey` (400-এ)                                                        | অজানা রোল                                                                                                                                           |
+| `OWNER_ROLE_FIXED`                                                                                | 400       | -                                                                        | `owner` রোলের অনুমতি বদলানোর চেষ্টা                                                                                                                   |
+| `PERMISSION_UNKNOWN`                                                                              | 400       | `permissions`                                                            | তালিকায় অজানা অনুমতি (বা এই ধরনের ব্যবসায় প্রযোজ্য নয়)                                                                                                  |
+| `PERMISSION_OWNER_ONLY`                                                                           | 400       | `permissions`                                                            | owner-only অনুমতি রোলে দেওয়ার চেষ্টা                                                                                                                  |
+| `OWN_STATUS_CHANGE_FORBIDDEN`                                                                     | 400       | -                                                                        | নিজেকে নিষ্ক্রিয় বা সক্রিয় করার চেষ্টা                                                                                                                  |
+| `PLATFORM_OWNER_PROTECTED`                                                                        | 400       | -                                                                        | platform owner অ্যাকাউন্ট এই API দিয়ে বদলানোর চেষ্টা                                                                                                   |
+| **মাস্টার ডেটা**                                                                                   |           |                                                                          |                                                                                                                                                     |
+| `NAME_EN_DUPLICATE`                                                                               | 409       | `nameEn`                                                                 | এই ব্যবসায় একই ইংরেজি নামের পণ্য বা ক্যাটাগরি আছে (ছোট-বড় হাতের অক্ষর আলাদা ধরা হয় না)                                                                  |
+| `PHONE_DUPLICATE`                                                                                 | 409       | `phone`                                                                  | এই ব্যবসায় একই ফোনের গ্রাহক আছে                                                                                                                       |
+| `RECORD_DUPLICATE`                                                                                | 409       | -                                                                        | অন্য কোনো একই-রকম রেকর্ড আছে                                                                                                                          |
+| `CATEGORY_NOT_FOUND_OR_INACTIVE`                                                                  | 400       | `categoryId`                                                             | পণ্যের ক্যাটাগরি নেই বা নিষ্ক্রিয়                                                                                                                       |
+| `UNIT_UNKNOWN`                                                                                    | 400       | `unitKey`                                                                | ব্যবসার Settings-এ এই একক নেই                                                                                                                        |
+| `PRODUCT_NOT_FOUND`                                                                               | 404       | -                                                                        | পণ্য নেই (বা অন্য ব্যবসার)                                                                                                                             |
+| `CATEGORY_NOT_FOUND`                                                                              | 404       | -                                                                        | ক্যাটাগরি নেই (বা অন্য ব্যবসার)                                                                                                                        |
+| `CUSTOMER_NOT_FOUND`                                                                              | 404       | -                                                                        | গ্রাহক নেই (বা অন্য ব্যবসার)                                                                                                                           |
+| `SUPPLIER_NOT_FOUND`                                                                              | 404       | -                                                                        | সরবরাহকারী নেই (বা অন্য ব্যবসার)                                                                                                                      |
+| **কেনা ও স্টক** (অংশ ১০)                                                                           |           |                                                                          |                                                                                                                                                     |
+| `PURCHASE_NOT_FOUND`                                                                              | 404       | -                                                                        | কেনা নেই (বা অন্য ব্যবসার)                                                                                                                            |
+| `PRODUCT_DUPLICATE`                                                                               | 400       | `items.<n>.productId`                                                    | এক কেনায় একই পণ্য দুবার                                                                                                                               |
+| `PRODUCT_NOT_FOUND_OR_INACTIVE`                                                                   | 400       | `items.<n>.productId`                                                    | কেনার লাইনের পণ্য নেই, নিষ্ক্রিয় বা অন্য ব্যবসার                                                                                                         |
+| `QUANTITY_INVALID`                                                                                | 400       | `items.<n>.quantity` / `quantity` / `proposedChange.items.<id>.quantity` | পরিমাণ শূন্য, বা এককের দশমিক নিয়ম ভাঙে (বস্তা পূর্ণসংখ্যা)                                                                                                |
+| `UNIT_PRICE_INVALID`                                                                              | 400       | `items.<id>.unitPrice` (অনুরোধে `proposedChange.` সামনে)                  | সংশোধনের দাম টাকার রূপে নয়                                                                                                                           |
+| `SUPPLIER_NOT_FOUND_OR_INACTIVE`                                                                  | 400       | `supplierId` (প্রিন্সিপাল না থাকলে নেই)                                    | সরবরাহকারী নেই বা নিষ্ক্রিয়                                                                                                                           |
+| `PURCHASE_DATE_INVALID`                                                                           | 400       | `purchaseDate`                                                           | ক্যালেন্ডারে নেই এমন তারিখ (যেমন ৩০ ফেব্রুয়ারি)                                                                                                         |
+| `PURCHASE_DATE_IN_FUTURE`                                                                         | 400       | `purchaseDate`                                                           | আজকের (ব্যবসার সময়-অঞ্চলে) পরের তারিখ                                                                                                                 |
+| `PURCHASE_DATE_TOO_OLD`                                                                           | 400       | `purchaseDate`                                                           | `purchase.edit` ছাড়া শেষ ৭ দিনের (Settings) আগের তারিখ                                                                                              |
+| `PURCHASE_ALREADY_VOID`                                                                           | 409       | -                                                                        | বাতিল কেনা আবার বাতিল বা সংশোধনের চেষ্টা                                                                                                             |
+| `STOCK_INSUFFICIENT`                                                                              | 409       | সংশোধনে `items.<id>.quantity`, সমন্বয়ে `quantity`, বাতিলে নেই             | স্টক শূন্যের নিচে নামত; `details`: `productId`, `available`, `required`                                                                                |
+| `BATCH_NOT_FOUND`                                                                                 | 404       | নেই                                                                      | `GET inventory/batches/:id`: না-থাকা বা অন্য ব্যবসার ব্যাচ                                                                                             |
+| `ADJUSTMENT_APPROVAL_REQUIRED`                                                                    | 403       | `quantity`                                                               | আজ এই পণ্যে নিজের সমন্বয়ের মোট দৈনিক সীমা পার; `details`: `limit`, `usedToday`; অনুরোধ পাঠাতে হবে                                                      |
+| `ADJUST_BY_INVALID`                                                                               | 400       | `proposedChange.adjustBy`                                                | বড় সমন্বয়ের অনুরোধে পরিমাণ শূন্য বা এককের নিয়ম ভাঙে                                                                                                     |
+| `NOTE_INVALID` / `SUPPLIER_REFERENCE_INVALID`                                                     | 400       | `proposedChange.note` / `.supplierReference`                             | অনুরোধে লেখা খুব লম্বা বা লেখা নয়                                                                                                                      |
+| **অর্ডার, ডেলিভারি ও আদায়** (অংশ ১১)                                                               |           |                                                                          |                                                                                                                                                     |
+| `ORDER_NOT_FOUND`                                                                                 | 404       | `orderId` (body-তে থাকলে)                                                | অর্ডার নেই, অন্য ব্যবসার, বা (বিক্রয়কর্মীর) অন্যের অর্ডার                                                                                                  |
+| `DELIVERY_NOT_FOUND`                                                                              | 404       | -                                                                        | ডেলিভারি নেই বা অন্য ব্যবসার                                                                                                                          |
+| `COLLECTION_NOT_FOUND`                                                                            | 404       | -                                                                        | আদায় নেই বা অন্য ব্যবসার                                                                                                                              |
+| `CUSTOMER_NOT_FOUND`                                                                              | 404       | `customerId`                                                             | আদায়ে বা খাতায় গ্রাহক নেই (বা অন্য ব্যবসার)                                                                                                            |
+| `CUSTOMER_NOT_FOUND_OR_INACTIVE`                                                                  | 400       | `customerId`                                                             | অর্ডারে গ্রাহক নেই বা নিষ্ক্রিয়                                                                                                                         |
+| `DELIVER_BY_INVALID`                                                                              | 400       | `deliverBy`                                                              | প্রতিশ্রুত তারিখ আসল নয় বা অর্ডারের আগে                                                                                                                 |
+| `DELIVERY_WINDOW_INVALID`                                                                         | 400       | `deliveryWindow`                                                         | সময়সীমা `today`, `two_days`, `one_week`-এর বাইরে                                                                                                    |
+| `ORDER_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                                  | 400       | `orderDate`                                                              | অর্ডারের তারিখ আসল নয় (বা প্রথম ডেলিভারির পরে) / ভবিষ্যৎ / ৭ দিনের আগের                                                                                |
+| `DELIVERY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                               | 400       | `deliveryDate`                                                           | ডেলিভারির তারিখ আসল নয় বা অর্ডারের আগে / ভবিষ্যৎ / ৭ দিনের আগের                                                                                       |
+| `COLLECTION_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                             | 400       | `collectionDate`                                                         | আদায়ের তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের                                                                                                         |
+| `ORDER_ITEM_NOT_FOUND`                                                                            | 400       | `items.<n>.orderItemId`                                                  | ডেলিভারির লাইন এই অর্ডারের নয়                                                                                                                        |
+| `ORDER_ITEM_DUPLICATE`                                                                            | 400       | `items.<n>.orderItemId`                                                  | একই অর্ডার-লাইন এক ডেলিভারিতে দুবার                                                                                                                   |
+| `DELIVERY_QUANTITY_TOO_LARGE`                                                                     | 400       | `items.<n>.quantity` / `items.<id>.quantity`                             | অর্ডার-লাইনের বাকির বেশি; `details.remaining`                                                                                                        |
+| `ORDER_QUANTITY_TOO_SMALL`                                                                        | 400       | `items.<id>.quantity`                                                    | অর্ডারের বস্তা ডেলিভারি-হওয়ার নিচে নামানো                                                                                                             |
+| `COLLECTION_METHOD_UNKNOWN`                                                                       | 400       | `method` / `freightMethod`                                               | পদ্ধতি ব্যবসার তালিকায় নেই (ডেলিভারির ভাড়ায় `freightMethod`)                                                                                          |
+| `FREIGHT_AMOUNT_FORBIDDEN`                                                                        | 403       | `freightAmount`                                                          | ডেলিভারিতে ভাড়া দেওয়া হয়েছে অথচ `collection.create` নেই                                                                                             |
+| `AMOUNT_TOO_SMALL` / `AMOUNT_INVALID`                                                             | 400       | `amount` / `freightAmount`                                               | আদায়ের টাকা শূন্য (ডেলিভারির ভাড়ায় `freightAmount`) / সংশোধনে টাকার রূপ ভুল                                                                             |
+| `TRANSPORT_REFERENCE_INVALID` / `REFERENCE_INVALID`                                               | 400       | অনুরোধের ঘর                                                               | লেখা খুব লম্বা                                                                                                                                        |
+| `CREDIT_LIMIT_EXCEEDED`                                                                           | 409       | `items`                                                                  | block মোডে ক্রেডিট সীমা পার; `details`: `creditLimit`, `balanceAfter`                                                                                |
+| `ORDER_ALREADY_VOID`                                                                              | 409       | -                                                                        | বাতিল অর্ডারে ডেলিভারি, সংশোধন বা বাতিল                                                                                                              |
+| `DELIVERY_ALREADY_VOID`                                                                           | 409       | -                                                                        | বাতিল ডেলিভারিতে সংশোধন বা বাতিল                                                                                                                    |
+| `COLLECTION_ALREADY_VOID`                                                                         | 409       | -                                                                        | বাতিল আদায়ে সংশোধন বা বাতিল                                                                                                                         |
+| `DELIVERY_EXISTS`                                                                                 | 409       | -                                                                        | সক্রিয় ডেলিভারি থাকা অর্ডার বাতিল; আগে ডেলিভারি বাতিল করুন                                                                                             |
+| **সংশোধনের অনুরোধ** (অংশ ১২)                                                                       |           |                                                                          |                                                                                                                                                     |
+| `ENTITY_TYPE_UNKNOWN`                                                                             | 400       | `entityType`                                                             | এই ধরনের রেকর্ডের অনুরোধ হয় না                                                                                                                        |
+| `VOID_NOT_SUPPORTED`                                                                              | 400       | `kind`                                                                   | এই রেকর্ড বাতিল হয় না; নিষ্ক্রিয় করুন                                                                                                                   |
+| `PROPOSED_CHANGE_EMPTY`                                                                           | 400       | `proposedChange`                                                         | বদলের অনুরোধে কোনো ঘর নেই                                                                                                                            |
+| `PROPOSED_CHANGE_NOT_ALLOWED`                                                                     | 400       | `proposedChange`                                                         | বাতিলের অনুরোধে প্রস্তাবিত মান পাঠানো হয়েছে                                                                                                            |
+| `FIELD_NOT_CHANGEABLE`                                                                            | 400       | `proposedChange.<ঘর>`                                                    | এই ঘর অনুরোধে বদলানো যায় না (সরাসরি সম্পাদনা করুন)                                                                                                     |
+| `<ঘর>_INVALID`                                                                                    | 400       | `proposedChange.<ঘর>`                                                    | প্রস্তাবিত মানের রূপ ভুল: `OPENING_BALANCE_INVALID`, `CREDIT_LIMIT_INVALID`, `IS_ACTIVE_INVALID`                                                        |
+| `IDEMPOTENCY_KEY_INVALID`                                                                         | 400       | `Idempotency-Key`                                                        | header ৮–৬৪ অক্ষরের অক্ষর, সংখ্যা, `-` বা `_` নয়                                                                                                       |
+| `RECORD_NOT_FOUND`                                                                                | 404       | `entityId`                                                               | যে রেকর্ডের অনুরোধ, তা নেই (বা অন্য ব্যবসার)                                                                                                            |
+| `CHANGE_REQUEST_NOT_FOUND`                                                                        | 404       | -                                                                        | অনুরোধ নেই, অন্য ব্যবসার, বা দেখার অনুমতি নেই                                                                                                           |
+| `CHANGE_REQUEST_PENDING_EXISTS`                                                                   | 409       | -                                                                        | এই রেকর্ডে আগেই একটা অপেক্ষমাণ অনুরোধ আছে; অনুরোধকারী সেটা খুলতে পারলে (নিজের, বা `change.view.all`) উত্তরে `changeRequestId`                             |
+| `CHANGE_REQUEST_ALREADY_DECIDED`                                                                  | 409       | -                                                                        | অনুরোধ আর অপেক্ষমাণ নয় (অনুমোদিত, প্রত্যাখ্যাত, তুলে নেওয়া বা stale)                                                                                       |
+| `SELF_DECISION_FORBIDDEN`                                                                         | 403       | -                                                                        | নিজের অনুরোধ নিজে অনুমোদন বা প্রত্যাখ্যান                                                                                                                |
+| `STALE_REQUEST`                                                                                   | 409       | -                                                                        | অনুরোধের পরে রেকর্ড বদলেছে; অনুরোধ এখন stale, নতুন করে করতে হবে                                                                                         |
+| `ENTITY_TYPE_UNSUPPORTED`                                                                         | 409       | -                                                                        | এই ধরনের রেকর্ড আর বদলানো যায় না (module সরানো হয়েছে)                                                                                                |
+| `CHANGE_FIELD_UNSUPPORTED`                                                                        | 409       | -                                                                        | অনুরোধের কোনো ঘর আর নেই (যেমন সরানো বিক্রয়মূল্য)                                                                                                        |
+| **খরচ, ক্যাশ বই ও রিপোর্ট** (অংশ ১৩)                                                                |           |                                                                          |                                                                                                                                                     |
+| `EXPENSE_METHOD_UNKNOWN`                                                                          | 400       | `method`                                                                 | পদ্ধতি ব্যবসার তালিকায় নেই                                                                                                                            |
+| `EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE`                                                          | 400       | `categoryId`                                                             | ধরন নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                                     |
+| `EXPENSE_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                                | 400       | `expenseDate`                                                            | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের                                                                                                                |
+| `FROM_INVALID` / `TO_INVALID`                                                                     | 400       | `from` / `to`                                                            | তারিখ আসল নয়, বা `to` < `from`                                                                                                                      |
+| `REPORT_TOO_LARGE`                                                                                | 400       | -                                                                        | প্রিন্টের (`all=true`) রিপোর্টে, বা সম্মিলিত রিপোর্টের কোনো লাইনের তালিকায়, ২০০০-এর বেশি সারি; `details: { limit: 2000, total }` — ছোট সময় বেছে নিতে হবে |
+| `PREV_FROM_REQUIRED` / `PREV_TO_REQUIRED`                                                         | 400       | `prevFrom` / `prevTo`                                                    | **আর আসে না** (তুলনার সময় তুলে দেওয়া হয়েছে); আগে: একটা দিক পাঠানো, অন্যটা নয়                                                                           |
+| `PREV_FROM_INVALID` / `PREV_TO_INVALID`                                                           | 400       | `prevFrom` / `prevTo`                                                    | **আর আসে না**; আগে: তারিখ আসল নয়, বা `prevTo` < `prevFrom`                                                                                          |
+| `EXPENSE_NOT_FOUND`                                                                               | 404       | -                                                                        | খরচ নেই বা অন্য ব্যবসার                                                                                                                               |
+| `EXPENSE_CATEGORY_NOT_FOUND`                                                                      | 404       | -                                                                        | ধরন নেই বা অন্য ব্যবসার                                                                                                                               |
+| `EXPENSE_ALREADY_VOID`                                                                            | 409       | -                                                                        | বাতিল খরচে আবার বদল বা বাতিলের চেষ্টা                                                                                                                |
+| **হিসাব** (অংশ ১৪)                                                                                |           |                                                                          |                                                                                                                                                     |
+| `IDEMPOTENCY_KEY_REQUIRED`                                                                        | 400       | `Idempotency-Key`                                                        | `accounts/entries`-এ header নেই (আগে `accounts/payments`-এও)                                                                                        |
+| `LEDGER_ENTRY_METHOD_UNKNOWN`                                                                     | 400       | `method`                                                                 | পদ্ধতি ব্যবসার তালিকায় নেই                                                                                                                            |
+| `LEDGER_ENTRY_NOT_FOUND`                                                                          | 404       | —                                                                        | `GET accounts/ledger/:id`: সারি নেই বা অন্য ব্যবসার                                                                                                   |
+| `ENTRY_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                                  | 400       | `entryDate`                                                              | তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের                                                                                                                |
+| `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD`                                                | 400       | `paymentDate`                                                            | **আর আসে না** (পেমেন্ট বন্ধ); আগে: তারিখ আসল নয় / ভবিষ্যৎ / ৭ দিনের আগের                                                                               |
+| `SUPPLIER_PAYMENT_NOT_ALLOWED`                                                                    | 403       | -                                                                        | `POST accounts/payments`: সরবরাহকারীর পেমেন্ট বন্ধ, কারণ কেনাতেই টাকা খাতায় বের হয়                                                                    |
+| **শুরুর হিসাব** (অংশ ১৪-খ)                                                                          |           |                                                                          |                                                                                                                                                     |
+| `OPENING_BALANCE_NOT_FOUND`                                                                       | 404       | -                                                                        | শুরুর হিসাবের সারি নেই বা অন্য ব্যবসার                                                                                                                  |
+| `OPENING_BALANCE_DUPLICATE`                                                                       | 409       | -                                                                        | ওই অর্থবছর+মাসে এই ব্যবসার সারি আগেই আছে                                                                                                              |
+| **বছরের হিসাব** (`dashboard/monthly-series`, `dashboard/commission-series`, `commission-summary`) |           |                                                                          |                                                                                                                                                     |
+| `FISCAL_YEAR_NOT_ALLOWED`                                                                         | 400       | `fiscalYear`                                                             | `year` আর `fiscalYear` একসাথে পাঠানো; একটাই চলে                                                                                                     |
 
 429-এর আসল উত্তর (`Retry-After` header আগের মতোই):
 
@@ -3282,12 +3844,12 @@ Retry-After: 60
 
 ### রোল
 
-| `key` | `nameEn` | `nameBn` | কী পায় |
-|---|---|---|---|
-| `owner` | Owner | মালিক | owner-only ছাড়া সব অনুমতি; বদলানো যায় না |
-| `manager` | Manager | ম্যানেজার | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন |
-| `accountant` | Accountant | হিসাবরক্ষক | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন |
-| `salesman` | Salesman | বিক্রয়কর্মী | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন |
+| `key`        | `nameEn`   | `nameBn`  | কী পায়                                  |
+| ------------ | ---------- | --------- | --------------------------------------- |
+| `owner`      | Owner      | মালিক     | owner-only ছাড়া সব অনুমতি; বদলানো যায় না |
+| `manager`    | Manager    | ম্যানেজার  | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন  |
+| `accountant` | Accountant | হিসাবরক্ষক | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন  |
+| `salesman`   | Salesman   | বিক্রয়কর্মী | ডিফল্ট নিচের টেবিলে; মালিক বদলাতে পারেন  |
 
 **platform owner** (`user.isPlatformOwner: true`) কোনো রোল নয়, ইউজারের বৈশিষ্ট্য: সব ব্যবসা, সব অনুমতি, owner-only সহ। ব্যবসা-স্তরের `owner` রোল (যেমন কোনো অংশীদার) owner-only অনুমতি **পায় না**।
 
@@ -3297,69 +3859,69 @@ Retry-After: 60
 
 ✓ = ডিফল্টে পায়। owner-only অনুমতি শুধু platform owner পান; কাউকে দেওয়া যায় না।
 
-| অনুমতি | module | owner-only | manager | accountant | salesman | মানে |
-|---|---|---|---|---|---|---|
-| `settings.view` | core | | ✓ | ✓ | | ব্যবসার Settings দেখা |
-| `settings.manage` | core | **হ্যাঁ** | | | | Settings বদলানো |
-| `users.view` | core | | ✓ | | | ইউজারের তালিকা দেখা |
-| `users.manage` | core | **হ্যাঁ** | | | | ইউজার তৈরি, রোল বদল, নিষ্ক্রিয়, রিসেট |
-| `roles.manage` | core | **হ্যাঁ** | | | | রোলের অনুমতি দেখা ও বদলানো |
-| `audit.view` | core | **হ্যাঁ** | | | | audit log দেখা (API পরে) |
-| `capital.view` | dealership | **হ্যাঁ** | | | | পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ডের অবস্থান দেখা |
-| `capital.manage` | dealership | **হ্যাঁ** | | | | পুঁজি যোগ/তোলা, টাকা সরানো, বাতিল, ফান্ড-নিয়ন্ত্রণ চালু/বন্ধ |
-| `change.request` | core | | ✓ | ✓ | ✓ | সংশোধন/বাতিলের অনুরোধ পাঠানো |
-| `change.view.own` | core | | ✓ | ✓ | ✓ | নিজের অনুরোধ দেখা ও তুলে নেওয়া |
-| `change.view.all` | core | | | | | সবার অনুরোধ দেখা, ব্যাজ |
-| `change.approve` | core | | | | | অনুরোধ অনুমোদন ও প্রত্যাখ্যান (+ সংশ্লিষ্ট সরাসরি-অনুমতি) |
-| `product.view` | dealership | | ✓ | | ✓ | পণ্য ও category দেখা |
-| `product.manage` | dealership | | ✓ | | | পণ্য ও category বানানো, বদলানো |
-| `product.cost.view` | dealership | | ✓ | | | কেনা-দাম দেখা, যেখানেই থাকুক (পণ্যের শেষ কেনা-দাম, পরে কেনার লাইন ও স্টকের মূল্য) |
-| `product.deactivate` | dealership | | | | | পণ্য ও ক্যাটাগরি নিষ্ক্রিয়/সক্রিয় (কারণসহ) |
-| `customer.view` | dealership | | ✓ | ✓ | ✓ | গ্রাহকের তালিকা |
-| `customer.manage` | dealership | | ✓ | | ✓ | গ্রাহক যোগ ও বদল |
-| `customer.due.view` | dealership | | ✓ | ✓ | | গ্রাহকের বাকি ও ক্রেডিট সীমা দেখা |
-| `customer.balance.edit` | dealership | | | | | তৈরির পরে শুরুর বাকি ও ক্রেডিট সীমা বদল (কারণসহ) |
-| `customer.deactivate` | dealership | | | | | গ্রাহক নিষ্ক্রিয়/সক্রিয় (কারণসহ) |
-| `collection.create` | dealership | | ✓ | ✓ | | টাকা আদায়ের এন্ট্রি |
-| `collection.view` | dealership | | ✓ | ✓ | | আদায় দেখা |
-| `collection.edit` | dealership | | | | | আদায় সংশোধন সরাসরি বা অনুমোদন |
-| `collection.void` | dealership | | | | | আদায় বাতিল সরাসরি বা অনুমোদন |
-| `supplier.view` | dealership | | ✓ | | | সরবরাহকারী দেখা |
-| `purchase.view` | dealership | | ✓ | | | কেনা দেখা (দাম শুধু `product.cost.view`-এ) |
-| `purchase.create` | dealership | | ✓ | | | কেনার এন্ট্রি, নোট ও রেফারেন্স সংশোধন |
-| `purchase.edit` | dealership | | | | | কেনার তারিখ, বস্তা, দাম সংশোধন সরাসরি বা অনুমোদন; ৭ দিনের বেশি পুরনো তারিখে কেনা |
-| `purchase.void` | dealership | | | | | কেনা বাতিল সরাসরি বা অনুমোদন |
-| `stock.view` | dealership | | ✓ | | ✓ | স্টকের পরিমাণ ও ইতিহাস (দাম নয়) |
-| `stock.adjust` | dealership | | ✓ | | | দৈনিক সীমার মধ্যে স্টক সমন্বয় |
-| `stock.adjust.large` | dealership | | | | | সীমা ছাড়া সমন্বয়, বড় সমন্বয়ের অনুমোদন |
-| `sale.create` | dealership | | ✓ | | ✓ | গ্রাহকের অর্ডার তৈরি |
-| `sale.view.all` | dealership | | ✓ | | | সব অর্ডার দেখা |
-| `sale.view.own` | dealership | | | | ✓ | শুধু নিজের অর্ডার দেখা |
-| `sale.edit` | dealership | | | | | অর্ডার সংশোধন (দাম, বস্তা, তারিখ, সময়সীমা) সরাসরি বা অনুমোদন |
-| `sale.void` | dealership | | | | | অর্ডার বাতিল সরাসরি বা অনুমোদন |
-| `delivery.view` | dealership | | ✓ | | | ডেলিভারি দেখা |
-| `delivery.create` | dealership | | ✓ | | | ডেলিভারি দেওয়া |
-| `delivery.edit` | dealership | | | | | ডেলিভারি সংশোধন সরাসরি বা অনুমোদন |
-| `delivery.void` | dealership | | | | | ডেলিভারি বাতিল সরাসরি বা অনুমোদন |
-| `delivery.credit.override` | dealership | | | | | block মোডে ক্রেডিট সীমা পার হয়েও ডেলিভারি |
-| `ledger.view` | dealership | | | ✓ | | খাতা দেখা |
-| `ledger.entry.create` | dealership | | | ✓ | | খাতায় এন্ট্রি |
-| `payment.create` | dealership | | | ✓ | | পেমেন্ট এন্ট্রি |
-| `expense.view` | dealership | | ✓ | ✓ | | খরচ দেখা |
-| `expense.create` | dealership | | ✓ | ✓ | | খরচ এন্ট্রি |
-| `expense.edit` | dealership | | | | | খরচ সংশোধন সরাসরি বা অনুমোদন |
-| `expense.void` | dealership | | | | | খরচ বাতিল সরাসরি বা অনুমোদন |
-| `expense.category.manage` | dealership | | ✓ | | | খরচের ধরন তৈরি, বদল, নিষ্ক্রিয়/সক্রিয় |
-| `cashbook.view` | dealership | | ✓ | ✓ | | দৈনিক ক্যাশ বই দেখা |
-| `report.view` | dealership | | ✓ | ✓ | | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ/সম্মিলিত রিপোর্ট দেখা; কেনার রিপোর্টে সঙ্গে `purchase.view`, কমিশন রিপোর্টে `commission.view` |
-| `summary.finance.view` | dealership | | | | | মোট আয়ের সারাংশ (ভবিষ্যতের ধাপ) |
-| `reports.finance.view` | dealership | | | | | লাভ ও কমিশনের আর্থিক রিপোর্ট (ভবিষ্যতের ধাপ) |
-| `commission.view` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা |
-| `commission.manage` | dealership | **হ্যাঁ** | | | | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন |
-| `profit.view` | dealership | **হ্যাঁ** | | | | লাভ দেখা |
-| `dashboard.settings.manage` | dealership | **হ্যাঁ** | | | | ড্যাশবোর্ডের মালিক-স্তরের পছন্দ বদল (এখন: মাসিক কেনার লক্ষ্যমাত্রা) |
-| `opening.balance.view` | dealership | | | | | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা |
-| `opening.balance.manage` | dealership | | | | | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ) |
+| অনুমতি                       | module     | owner-only | manager | accountant | salesman | মানে                                                                                                                          |
+| --------------------------- | ---------- | ---------- | ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `settings.view`             | core       |            | ✓       | ✓          |          | ব্যবসার Settings দেখা                                                                                                          |
+| `settings.manage`           | core       | **হ্যাঁ**    |         |            |          | Settings বদলানো                                                                                                               |
+| `users.view`                | core       |            | ✓       |            |          | ইউজারের তালিকা দেখা                                                                                                           |
+| `users.manage`              | core       | **হ্যাঁ**    |         |            |          | ইউজার তৈরি, রোল বদল, নিষ্ক্রিয়, রিসেট                                                                                           |
+| `roles.manage`              | core       | **হ্যাঁ**    |         |            |          | রোলের অনুমতি দেখা ও বদলানো                                                                                                     |
+| `audit.view`                | core       | **হ্যাঁ**    |         |            |          | audit log দেখা (API পরে)                                                                                                      |
+| `capital.view`              | dealership | **হ্যাঁ**    |         |            |          | পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ডের অবস্থান দেখা                                                                           |
+| `capital.manage`            | dealership | **হ্যাঁ**    |         |            |          | পুঁজি যোগ/তোলা, টাকা সরানো, বাতিল, ফান্ড-নিয়ন্ত্রণ চালু/বন্ধ                                                                         |
+| `change.request`            | core       |            | ✓       | ✓          | ✓        | সংশোধন/বাতিলের অনুরোধ পাঠানো                                                                                                   |
+| `change.view.own`           | core       |            | ✓       | ✓          | ✓        | নিজের অনুরোধ দেখা ও তুলে নেওয়া                                                                                                  |
+| `change.view.all`           | core       |            |         |            |          | সবার অনুরোধ দেখা, ব্যাজ                                                                                                         |
+| `change.approve`            | core       |            |         |            |          | অনুরোধ অনুমোদন ও প্রত্যাখ্যান (+ সংশ্লিষ্ট সরাসরি-অনুমতি)                                                                             |
+| `product.view`              | dealership |            | ✓       |            | ✓        | পণ্য ও category দেখা                                                                                                           |
+| `product.manage`            | dealership |            | ✓       |            |          | পণ্য ও category বানানো, বদলানো                                                                                                 |
+| `product.cost.view`         | dealership |            | ✓       |            |          | কেনা-দাম দেখা, যেখানেই থাকুক (পণ্যের শেষ কেনা-দাম, পরে কেনার লাইন ও স্টকের মূল্য)                                                  |
+| `product.deactivate`        | dealership |            |         |            |          | পণ্য ও ক্যাটাগরি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
+| `customer.view`             | dealership |            | ✓       | ✓          | ✓        | গ্রাহকের তালিকা                                                                                                                |
+| `customer.manage`           | dealership |            | ✓       |            | ✓        | গ্রাহক যোগ ও বদল                                                                                                               |
+| `customer.due.view`         | dealership |            | ✓       | ✓          |          | গ্রাহকের বাকি ও ক্রেডিট সীমা দেখা                                                                                               |
+| `customer.balance.edit`     | dealership |            |         |            |          | তৈরির পরে শুরুর বাকি ও ক্রেডিট সীমা বদল (কারণসহ)                                                                                 |
+| `customer.deactivate`       | dealership |            |         |            |          | গ্রাহক নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                                  |
+| `collection.create`         | dealership |            | ✓       | ✓          |          | টাকা আদায়ের এন্ট্রি                                                                                                             |
+| `collection.view`           | dealership |            | ✓       | ✓          |          | আদায় দেখা                                                                                                                     |
+| `collection.edit`           | dealership |            |         |            |          | আদায় সংশোধন সরাসরি বা অনুমোদন                                                                                                  |
+| `collection.void`           | dealership |            |         |            |          | আদায় বাতিল সরাসরি বা অনুমোদন                                                                                                   |
+| `supplier.view`             | dealership |            | ✓       |            |          | সরবরাহকারী দেখা                                                                                                               |
+| `purchase.view`             | dealership |            | ✓       |            |          | কেনা দেখা (দাম শুধু `product.cost.view`-এ)                                                                                      |
+| `purchase.create`           | dealership |            | ✓       |            |          | কেনার এন্ট্রি, নোট ও রেফারেন্স সংশোধন                                                                                            |
+| `purchase.edit`             | dealership |            |         |            |          | কেনার তারিখ, বস্তা, দাম সংশোধন সরাসরি বা অনুমোদন; ৭ দিনের বেশি পুরনো তারিখে কেনা                                                 |
+| `purchase.void`             | dealership |            |         |            |          | কেনা বাতিল সরাসরি বা অনুমোদন                                                                                                   |
+| `stock.view`                | dealership |            | ✓       |            | ✓        | স্টকের পরিমাণ ও ইতিহাস (দাম নয়)                                                                                                |
+| `stock.adjust`              | dealership |            | ✓       |            |          | দৈনিক সীমার মধ্যে স্টক সমন্বয়                                                                                                    |
+| `stock.adjust.large`        | dealership |            |         |            |          | সীমা ছাড়া সমন্বয়, বড় সমন্বয়ের অনুমোদন                                                                                            |
+| `sale.create`               | dealership |            | ✓       |            | ✓        | গ্রাহকের অর্ডার তৈরি                                                                                                            |
+| `sale.view.all`             | dealership |            | ✓       |            |          | সব অর্ডার দেখা                                                                                                                 |
+| `sale.view.own`             | dealership |            |         |            | ✓        | শুধু নিজের অর্ডার দেখা                                                                                                           |
+| `sale.edit`                 | dealership |            |         |            |          | অর্ডার সংশোধন (দাম, বস্তা, তারিখ, সময়সীমা) সরাসরি বা অনুমোদন                                                                     |
+| `sale.void`                 | dealership |            |         |            |          | অর্ডার বাতিল সরাসরি বা অনুমোদন                                                                                                  |
+| `delivery.view`             | dealership |            | ✓       |            |          | ডেলিভারি দেখা                                                                                                                 |
+| `delivery.create`           | dealership |            | ✓       |            |          | ডেলিভারি দেওয়া                                                                                                                |
+| `delivery.edit`             | dealership |            |         |            |          | ডেলিভারি সংশোধন সরাসরি বা অনুমোদন                                                                                              |
+| `delivery.void`             | dealership |            |         |            |          | ডেলিভারি বাতিল সরাসরি বা অনুমোদন                                                                                               |
+| `delivery.credit.override`  | dealership |            |         |            |          | block মোডে ক্রেডিট সীমা পার হয়েও ডেলিভারি                                                                                      |
+| `ledger.view`               | dealership |            |         | ✓          |          | খাতা দেখা                                                                                                                     |
+| `ledger.entry.create`       | dealership |            |         | ✓          |          | খাতায় এন্ট্রি                                                                                                                   |
+| `payment.create`            | dealership |            |         | ✓          |          | পেমেন্ট এন্ট্রি                                                                                                                  |
+| `expense.view`              | dealership |            | ✓       | ✓          |          | খরচ দেখা                                                                                                                      |
+| `expense.create`            | dealership |            | ✓       | ✓          |          | খরচ এন্ট্রি                                                                                                                     |
+| `expense.edit`              | dealership |            |         |            |          | খরচ সংশোধন সরাসরি বা অনুমোদন                                                                                                   |
+| `expense.void`              | dealership |            |         |            |          | খরচ বাতিল সরাসরি বা অনুমোদন                                                                                                    |
+| `expense.category.manage`   | dealership |            | ✓       |            |          | খরচের ধরন তৈরি, বদল, নিষ্ক্রিয়/সক্রিয়                                                                                            |
+| `cashbook.view`             | dealership |            | ✓       | ✓          |          | দৈনিক ক্যাশ বই দেখা                                                                                                            |
+| `report.view`               | dealership |            | ✓       | ✓          |          | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ/সম্মিলিত রিপোর্ট দেখা; কেনার রিপোর্টে সঙ্গে `purchase.view`, কমিশন রিপোর্টে `commission.view` |
+| `summary.finance.view`      | dealership |            |         |            |          | মোট আয়ের সারাংশ (ভবিষ্যতের ধাপ)                                                                                                |
+| `reports.finance.view`      | dealership |            |         |            |          | লাভ ও কমিশনের আর্থিক রিপোর্ট (ভবিষ্যতের ধাপ)                                                                                     |
+| `commission.view`           | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা                                                                                       |
+| `commission.manage`         | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন                                                                          |
+| `profit.view`               | dealership | **হ্যাঁ**    |         |            |          | লাভ দেখা                                                                                                                      |
+| `dashboard.settings.manage` | dealership | **হ্যাঁ**    |         |            |          | ড্যাশবোর্ডের মালিক-স্তরের পছন্দ বদল (এখন: মাসিক কেনার লক্ষ্যমাত্রা)                                                                  |
+| `opening.balance.view`      | dealership |            |         |            |          | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা                                                                                        |
+| `opening.balance.manage`    | dealership |            |         |            |          | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ)                                                                                        |
 
 `dealership` module-এর অনুমতি শুধু `type: "dealership"` ব্যবসায় প্রযোজ্য; ভবিষ্যতের অন্য ধরনের ব্যবসা (যেমন manufacturing) নিজের অনুমতি আনবে। এখন পর্যন্ত মাস্টার ডেটা, কেনা ও স্টক (অংশ ১০), অর্ডার, ডেলিভারি ও আদায় (অংশ ১১), খরচ, ক্যাশ বই ও রিপোর্ট (অংশ ১৩), আর Akij কমিশনে পাওয়া টাকা ও কারণ (অংশ ১০-এর শেষে) তৈরি হয়েছে; `summary.finance.view` ও `reports.finance.view` ভবিষ্যতের লাভের ধাপের জন্য আগে থেকে ঘোষণা করা আছে, এখনো কোনো endpoint নেই।
 
@@ -3371,20 +3933,21 @@ Retry-After: 60
 - বর্তমান ব্যবসার অনুমতি: `me.businesses.find(b => b.slug === slug).permissions`। sidebar-এর মেনু, বাটন ও কলাম দেখানো বা লুকানো এখান থেকে, যেমন `permissions.includes('sale.create')`।
 - এটা শুধু দেখানোর সুবিধার জন্য। **আসল যাচাই সার্ভারে**: অনুমতি না থাকলে API 403 দেয়, আর টাকার সংবেদনশীল ফিল্ড (কমিশন, লাভ, কেনা-দাম) response-এ পাঠায়ই না।
 - অনুমতি বা রোল বদলালে সার্ভারে সঙ্গে সঙ্গে কার্যকর হয়; frontend-এ হালনাগাদ দেখতে `me` আবার আনুন (যেমন ব্যবসা বদলানোর সময় বা Settings-এ সেভের পর)।
+
 ## প্রিন্টের জন্য সব সারি (`?all=true`, নতুন ২০২৬-১২-২৪)
 
 তালিকা ও স্টেটমেন্টের এই endpoint-গুলো `all=true` পেলে ফিল্টারের **সব সারি** এক পাতায় দেয় (`page` = 1, `pageSize` = ২০০০)। ২০০০-এর বেশি হলে 400 `REPORT_TOO_LARGE` (`details.limit`, `details.total`)। অনুমতি ও বাকি ফিল্টার আগের মতোই; `all` না দিলে কিছুই বদলায় না। `all`-এর মান শুধু `true`/`false`।
 
-| Endpoint | `all=true`-তে বাড়তি ঘর |
-| --- | --- |
-| `collections`, `deliveries`, `expenses`, `method-transfers` | `totalAmount` |
-| `purchases` | `totalAmount`, `paidAmount` (দুটোই শুধু `product.cost.view`) |
-| `capital` | `totalInvested`, `totalWithdrawn` |
-| `fund-transfers` | `totalIn`, `totalOut` |
-| `customers/:id/ledger`, `suppliers/:id/ledger` | `periodOpeningBalance`, `periodClosingBalance`; প্রতি সারিতে `balanceAfter` ও `lines` (পণ্য, পরিমাণ, দর, লাইন-মোট) |
-| `payment-accounts/:id/statement` | প্রতি সারিতে `balanceAfter` |
-| `cash-book` | সব দিনের সারি |
-| `balance-sheet/transactions` | নেই (`totalAmount` সবসময় আসে); প্রতিটা `list` আলাদা করে |
+| Endpoint                                                    | `all=true`-তে বাড়তি ঘর                                                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `collections`, `deliveries`, `expenses`, `method-transfers` | `totalAmount`                                                                                                    |
+| `purchases`                                                 | `totalAmount`, `paidAmount` (দুটোই শুধু `product.cost.view`)                                                        |
+| `capital`                                                   | `totalInvested`, `totalWithdrawn`                                                                                |
+| `fund-transfers`                                            | `totalIn`, `totalOut`                                                                                            |
+| `customers/:id/ledger`, `suppliers/:id/ledger`              | `periodOpeningBalance`, `periodClosingBalance`; প্রতি সারিতে `balanceAfter` ও `lines` (পণ্য, পরিমাণ, দর, লাইন-মোট) |
+| `payment-accounts/:id/statement`                            | প্রতি সারিতে `balanceAfter`                                                                                       |
+| `cash-book`                                                 | সব দিনের সারি                                                                                                    |
+| `balance-sheet/transactions`                                | নেই (`totalAmount` সবসময় আসে); প্রতিটা `list` আলাদা করে                                                           |
 
 - মোট শুধু **সক্রিয়** সারির (বাতিল সারি তালিকায় থাকলেও মোটে নয়)।
 - স্টেটমেন্টের সারি পুরনো থেকে নতুন (পর্দার পাতা আগের মতো নতুন থেকে পুরনো)।
@@ -3397,10 +3960,30 @@ Retry-After: 60
 
 ```json
 {
-  "from": null, "to": null,
+  "from": null,
+  "to": null,
   "totals": { "invested": "150000.00", "withdrawn": "20000.00", "net": "130000.00" },
-  "investors": [{ "id": "…", "code": "INV-001", "name": "…", "timesInvested": 2, "invested": "150000.00", "timesWithdrawn": 1, "withdrawn": "20000.00", "net": "130000.00" }],
-  "businesses": [{ "business": { "slug": "…", "nameEn": "…", "nameBn": "…" }, "kind": "capital", "side": "in", "count": 1, "amount": "1000.00" }],
+  "investors": [
+    {
+      "id": "…",
+      "code": "INV-001",
+      "name": "…",
+      "timesInvested": 2,
+      "invested": "150000.00",
+      "timesWithdrawn": 1,
+      "withdrawn": "20000.00",
+      "net": "130000.00"
+    }
+  ],
+  "businesses": [
+    {
+      "business": { "slug": "…", "nameEn": "…", "nameBn": "…" },
+      "kind": "capital",
+      "side": "in",
+      "count": 1,
+      "amount": "1000.00"
+    }
+  ],
   "loans": { "count": 1, "taken": "30000.00", "repaid": "0.00", "outstanding": "30000.00" }
 }
 ```
@@ -3408,7 +3991,6 @@ Retry-After: 60
 শুধু সক্রিয় সারি। `loans`: সময়কালে নেওয়া ঋণ, সেই ঋণগুলোর আজ পর্যন্ত শোধ ও বাকি।
 
 `reports/combined`-এ নতুন `totals.money` (খাতা থেকে, সময়কালের যোগফল): `capitalIn`, `capitalOut`, `transferIn`, `transferOut`, `loanTaken`, `loanRepaid`, `methodMoved` (সব `capital.view`), `supplierPaid` (`supplier.payment.view`), `accounts[{ account, balance }]` (`cashbook.view`; `to` পর্যন্ত প্রতি ব্যাংক/মোবাইল অ্যাকাউন্টের ব্যালেন্স)। অনুমতি না থাকলে ঘরটি থাকে না। ছোট সময়কালে (`detail=transaction`) `transactions.money[{ id, date, type, direction, method, account, amount, note }]`, একই অনুমতিতে।
-
 
 ## একজন গ্রাহক বা সরবরাহকারীর পুরো হিসাব (নতুন ২০২৬-১২-২৩)
 

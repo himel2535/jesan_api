@@ -28,7 +28,7 @@ export const TRANSACTION_GROUPS = [
   'capital',
 ] as const;
 
-export class BalanceSheetTransactionsQueryDto {
+export class BalanceSheetPeriodQueryDto {
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `from ${DATE_MESSAGE}` })
   from?: string;
@@ -36,7 +36,9 @@ export class BalanceSheetTransactionsQueryDto {
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `to ${DATE_MESSAGE}` })
   to?: string;
+}
 
+export class BalanceSheetTransactionsQueryDto extends BalanceSheetPeriodQueryDto {
   /** in / out: money that moved. sales / purchases: what was delivered or bought, paid or not. */
   @IsIn(TRANSACTION_LISTS)
   list!: (typeof TRANSACTION_LISTS)[number];
