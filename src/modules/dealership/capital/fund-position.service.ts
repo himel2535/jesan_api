@@ -11,7 +11,7 @@ import { Actor } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { UpdateFundSettingsDto } from './dto/requests';
-import { FundTransfersService } from './fund-transfers.service';
+import { loanLinesOf } from './fund-transfers.service';
 import { FundService } from './fund.service';
 
 const ZERO = new Prisma.Decimal(0);
@@ -85,7 +85,6 @@ export class FundPositionService {
     private readonly prisma: PrismaService,
     private readonly context: DealershipContext,
     private readonly fund: FundService,
-    private readonly transfers: FundTransfersService,
     private readonly openingBalances: OpeningBalancesService,
     private readonly dashboard: DashboardService,
     private readonly audit: AuditService,
@@ -97,34 +96,32 @@ export class FundPositionService {
     const config = await this.context.config(businessId);
     const today = todayIn(config.timezone);
 
+    // Each table once: everything the page shows is worked out from these sums.
     const [
-      balance,
       ledgerRows,
+      openingMonthsNet,
       capitalRows,
-      capitalTransferRows,
+      transferRows,
       stockTotals,
+      customers,
       customerDue,
-      customerAdvance,
-      customerOpening,
+      suppliers,
       supplierDue,
-      supplierAdvance,
-      supplierOpening,
-      loans,
     ] = await Promise.all([
-      this.fund.balance(db, businessId),
       db.businessLedgerEntry.groupBy({
         by: ['method', 'accountId', 'direction'],
         where: { businessId, status: 'active' },
         _sum: { amount: true },
       }),
+      this.fund.openingMonths(db, businessId),
       db.capitalEntry.groupBy({
         by: ['kind'],
         where: { businessId, status: 'active' },
         _sum: { amount: true },
       }),
       db.fundTransfer.groupBy({
-        by: ['side'],
-        where: { businessId, status: 'active', kind: 'capital' },
+        by: ['counterpartBusinessId', 'kind', 'side'],
+        where: { businessId, status: 'active' },
         _sum: { amount: true },
       }),
       db.product.aggregate({
@@ -132,25 +129,28 @@ export class FundPositionService {
         _sum: { currentStock: true, costedQuantity: true, costedValue: true },
       }),
       db.customer.aggregate({
-        where: { businessId, currentBalance: { gt: 0 } },
-        _sum: { currentBalance: true },
+        where: { businessId },
+        _sum: { currentBalance: true, openingBalance: true },
       }),
       db.customer.aggregate({
-        where: { businessId, currentBalance: { lt: 0 } },
-        _sum: { currentBalance: true },
-      }),
-      db.customer.aggregate({ where: { businessId }, _sum: { openingBalance: true } }),
-      db.supplier.aggregate({
         where: { businessId, currentBalance: { gt: 0 } },
         _sum: { currentBalance: true },
       }),
       db.supplier.aggregate({
-        where: { businessId, currentBalance: { lt: 0 } },
+        where: { businessId },
+        _sum: { currentBalance: true, openingBalance: true },
+      }),
+      db.supplier.aggregate({
+        where: { businessId, currentBalance: { gt: 0 } },
         _sum: { currentBalance: true },
       }),
-      db.supplier.aggregate({ where: { businessId }, _sum: { openingBalance: true } }),
-      this.transfers.loanLines(db, businessId),
     ]);
+    // The same figures as `FundService.balance`, from the lines already read.
+    const ledgerNet = ledgerRows.reduce((net, row) => {
+      const amount = row._sum.amount ?? ZERO;
+      return row.direction === 'in' ? net.add(amount) : net.sub(amount);
+    }, ZERO);
+    const balance = { total: ledgerNet.add(openingMonthsNet), ledgerNet, openingMonthsNet };
 
     // The fund by method (the ledger only; the typed months have no method).
     const methods = new Map<string, { in: Prisma.Decimal; out: Prisma.Decimal }>();
@@ -194,7 +194,9 @@ export class FundPositionService {
     const capitalOf = (kind: string) =>
       capitalRows.find((row) => row.kind === kind)?._sum.amount ?? ZERO;
     const transferOf = (side: string) =>
-      capitalTransferRows.find((row) => row.side === side)?._sum.amount ?? ZERO;
+      transferRows
+        .filter((row) => row.kind === 'capital' && row.side === side)
+        .reduce((total, row) => total.add(row._sum.amount ?? ZERO), ZERO);
     const invested = capitalOf('investment');
     const withdrawn = capitalOf('withdrawal');
     const transferredIn = transferOf('in');
@@ -203,7 +205,7 @@ export class FundPositionService {
 
     let interBusinessReceivable = ZERO;
     let interBusinessPayable = ZERO;
-    for (const line of loans.values()) {
+    for (const line of loanLinesOf(transferRows).values()) {
       if (line.net.greaterThan(0)) interBusinessReceivable = interBusinessReceivable.add(line.net);
       else interBusinessPayable = interBusinessPayable.add(line.net.negated());
     }
@@ -213,9 +215,10 @@ export class FundPositionService {
       stockTotals._sum.costedQuantity ?? ZERO,
     );
     const customerReceivable = customerDue._sum.currentBalance ?? ZERO;
-    const customerAdvanceHeld = (customerAdvance._sum.currentBalance ?? ZERO).abs();
+    // The balances below zero are what is left of the whole after those above it.
+    const customerAdvanceHeld = customerReceivable.sub(customers._sum.currentBalance ?? ZERO);
     const supplierPayable = supplierDue._sum.currentBalance ?? ZERO;
-    const supplierAdvanceGiven = (supplierAdvance._sum.currentBalance ?? ZERO).abs();
+    const supplierAdvanceGiven = supplierPayable.sub(suppliers._sum.currentBalance ?? ZERO);
 
     const assetsTotal = balance.total
       .add(stockValue)
@@ -235,8 +238,8 @@ export class FundPositionService {
       profitCheck = profitCheckOf({
         netProfit: toDecimal(finance.netProfit),
         manualNet: toDecimal(finance.bridge.manualNet),
-        customerOpeningBalances: customerOpening._sum.openingBalance ?? ZERO,
-        supplierOpeningBalances: supplierOpening._sum.openingBalance ?? ZERO,
+        customerOpeningBalances: customers._sum.openingBalance ?? ZERO,
+        supplierOpeningBalances: suppliers._sum.openingBalance ?? ZERO,
         openingMonthsCreditSales: openingFlows.sales.sub(openingFlows.collection),
         retained,
       });

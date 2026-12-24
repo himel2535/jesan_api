@@ -1,4 +1,8 @@
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { BusinessAccess } from '../src/core/common/request-context';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { FundPositionService } from '../src/modules/dealership/capital/fund-position.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
 import { PageBooks, noon } from './page-books';
@@ -46,6 +50,44 @@ describe.skipIf(!hasDatabase)('capital and fund page', () => {
     expect(await read('fund/position?check=true', slug)).toMatchSnapshot('with the check');
     expect(await read('fund/settings', slug)).toMatchSnapshot('settings');
     expect(steady(await read('fund/inter-business', slug))).toMatchSnapshot('loans');
+  });
+
+  it('the fund is the one a payment is checked against, and the owner’s alone to see', async () => {
+    const { fund } = await read<{ fund: { total: string } }>('fund/position?check=false');
+    const { fundBalance } = await read<{ fundBalance: string }>('fund/settings');
+    expect(fund.total).toBe(fundBalance);
+    await books.read('manager', 'fund/position?check=false').expect(403);
+    await request(books.t.server)
+      .get(`/api/v1${books.path('fund/position')}`)
+      .expect(401);
+  });
+
+  it('reads each table once', async () => {
+    const { raw } = books.t.prisma as unknown as { raw: PrismaClient<'query'> };
+    const tables: string[] = [];
+    raw.$on('query', ({ query }) =>
+      tables.push(/FROM "public"\."(\w+)"/.exec(query)?.[1] ?? query),
+    );
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const service = books.t.app.get(FundPositionService);
+    const access = { businessId: books.shop.id, permissions: new Set() } as unknown;
+    await service.position(access as BusinessAccess, false); // the settings are read (and kept) once
+    await settle(); // the events of the last queries arrive just after their answers
+    tables.length = 0;
+    await service.position(access as BusinessAccess, false);
+    await settle();
+    // It took 13, the whole ledger twice. What is owed and what is advanced are two readings.
+    expect(tables.sort()).toEqual([
+      'business_ledger_entries',
+      'capital_entries',
+      'customers',
+      'customers',
+      'fund_transfers',
+      'opening_balances',
+      'products',
+      'suppliers',
+      'suppliers',
+    ]);
   });
 
   it('on the first minutes of a fiscal year in Dhaka, still 30 June in UTC', async () => {
