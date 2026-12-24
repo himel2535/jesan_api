@@ -6,6 +6,7 @@ import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest } from '../../../core/errors';
 import { resolveDateRange } from '../business-dates';
+import { profitOf } from '../dashboard/dashboard.helpers';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DealershipConfig } from '../dealership.config';
 import { DealershipContext } from '../master-data/master-data.context';
@@ -20,6 +21,14 @@ const ZERO = new Prisma.Decimal(0);
 
 /** Before any business on this platform: the start of the window that means "all time". */
 const ALL_TIME_FROM = '2000-01-01';
+
+/** Enough of a ledger line to know its pocket and whether profit counts it. */
+const LEDGER_BY = [
+  'type',
+  'method',
+  'accountId',
+  'direction',
+] satisfies Prisma.BusinessLedgerEntryScalarFieldEnum[];
 
 type Db = ReturnType<PrismaService['forBusiness']>;
 
@@ -77,8 +86,9 @@ function changeOf(current: Lines, previous: Lines) {
 
 /** What the books hold up to the end of one day: grouped sums, still to be added up. */
 interface Position {
-  profit: Awaited<ReturnType<DashboardService['standingAt']>>[number];
+  costs: Awaited<ReturnType<DashboardService['costsAt']>>[number];
   ledger: {
+    type: string;
     method: string | null;
     accountId: string | null;
     direction: string;
@@ -102,12 +112,14 @@ interface Position {
   }[];
   borrowed: Prisma.Decimal;
   repaid: Prisma.Decimal;
+  /** Records dated before `ALL_TIME_FROM`: money the business holds, but in no report's profit. */
+  early: Pick<Position, 'ledger'> & { sales: Prisma.Decimal };
 }
 
 function snapshotOf(config: DealershipConfig, date: string, position: Position) {
-  const { profit, ledger, customers, delivered, collected, suppliers, bought, paid } = position;
-  const { capital, transfers, borrowed, repaid } = position;
-  const { typed } = profit;
+  const { costs, ledger, customers, delivered, collected, suppliers, bought, paid } = position;
+  const { capital, transfers, borrowed, repaid, early } = position;
+  const { typed } = costs;
 
   // Cash is money of the cash methods (and money with no method) held in no account; the
   // typed pre-platform months are the owner's hand money too. Everything else is bank/mobile.
@@ -177,7 +189,7 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
     .sub(capitalOf('withdrawal'))
     .add(movedIn)
     .sub(movedOut);
-  const stock = profit.closingStockValue;
+  const stock = costs.closingStockValue;
   const bankLoan = borrowed.sub(repaid);
 
   const assetsTotal = sum([
@@ -197,8 +209,27 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
   const equityTotal = assetsTotal.sub(liabilitiesTotal);
   const retained = equityTotal.sub(capitalNet);
 
-  const expectedRetained = profit.netProfit
-    .sub(profit.manualNet)
+  // The reported net profit, from the sales and the ledger lines read above.
+  const booked = (type: string, direction: 'in' | 'out') => {
+    const of = (rows: Position['ledger']) =>
+      sum(
+        rows
+          .filter((row) => row.type === type && row.direction === direction)
+          .map((row) => row._sum.amount ?? ZERO),
+      );
+    return of(ledger).sub(of(early.ledger));
+  };
+  const { netProfit } = profitOf({
+    liveSales: sum(delivered.map((row) => row._sum.totalAmount ?? ZERO)).sub(early.sales),
+    cogs: costs.cogs,
+    expenses: booked('expense', 'out').add(typed.expense),
+    commissionReceived: booked('commission_receipt', 'in').add(typed.commission),
+    typed,
+  });
+  const manualNet = booked('manual', 'out').sub(booked('manual', 'in'));
+  const expectedRetained = netProfit
+    .toDecimalPlaces(2)
+    .sub(manualNet.toDecimalPlaces(2))
     .add(sum(customers.map((row) => row.openingBalance)))
     .sub(sum(suppliers.map((row) => row.openingBalance)))
     .sub(typed.sales.sub(typed.collection));
@@ -233,7 +264,7 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
       difference: moneyString(difference),
       balanced: difference.toDecimalPlaces(2).isZero(),
     },
-    costComplete: profit.costComplete,
+    costComplete: costs.costComplete,
   };
 }
 
@@ -454,9 +485,12 @@ export class BalanceSheetService {
       return { ...(before === undefined ? {} : { gt: toDbDate(before) }), lte: toDbDate(to) };
     });
     const last = { lte: toDbDate(days.at(-1) ?? '') };
+    const early = { lt: toDbDate(ALL_TIME_FROM) };
     const [
-      standing,
+      costs,
       moved,
+      earlyLedger,
+      earlySales,
       customers,
       suppliers,
       capitalByDay,
@@ -464,8 +498,17 @@ export class BalanceSheetService {
       loansByDay,
       repaymentsByDay,
     ] = await Promise.all([
-      this.dashboard.standingAt(access, ALL_TIME_FROM, days),
+      this.dashboard.costsAt(access, ALL_TIME_FROM, days),
       Promise.all(stretches.map((dates) => this.movedIn(db, dates))),
+      db.businessLedgerEntry.groupBy({
+        by: LEDGER_BY,
+        where: { status: active, entryDate: early },
+        _sum: { amount: true },
+      }),
+      db.delivery.aggregate({
+        where: { status: active, deliveryDate: early },
+        _sum: { totalAmount: true },
+      }),
       db.customer.findMany({ select: { id: true, openingBalance: true } }),
       db.supplier.findMany({ select: { id: true, openingBalance: true } }),
       db.capitalEntry.groupBy({
@@ -490,13 +533,13 @@ export class BalanceSheetService {
       }),
     ]);
     return days.map((date, at) => {
-      const profit = standing[at];
-      if (!profit) throw new Error('Every day has its profit');
+      const spent = costs[at];
+      if (!spent) throw new Error('Every day has its costs');
       const until = <T extends { entryDate: Date }>(rows: T[]) =>
         rows.filter((row) => fromDbDate(row.entryDate) <= date);
       const soFar = moved.slice(0, at + 1);
       return snapshotOf(config, date, {
-        profit,
+        costs: spent,
         ledger: soFar.flatMap((part) => part.ledger),
         customers,
         delivered: soFar.flatMap((part) => part.delivered),
@@ -507,6 +550,7 @@ export class BalanceSheetService {
         capital: until(capitalByDay),
         transfers: until(transfersByDay),
         borrowed: sum(until(loansByDay).map((row) => row._sum.amount ?? ZERO)),
+        early: { ledger: earlyLedger, sales: earlySales._sum.totalAmount ?? ZERO },
         repaid: sum(until(repaymentsByDay).map((row) => row._sum.principal ?? ZERO)),
       });
     });
@@ -517,7 +561,7 @@ export class BalanceSheetService {
     const status = 'active';
     const [ledger, delivered, collected, bought, paid] = await Promise.all([
       db.businessLedgerEntry.groupBy({
-        by: ['method', 'accountId', 'direction'],
+        by: LEDGER_BY,
         where: { status, entryDate: dates },
         _sum: { amount: true },
       }),

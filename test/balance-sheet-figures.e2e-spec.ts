@@ -76,6 +76,23 @@ describe.skipIf(!hasDatabase)('balance sheet page', () => {
     await books.at(noon(TODAY));
   });
 
+  it('a record dated before 2000 by mistake shows as a difference, as it always did', async () => {
+    const before = await read<{ current: { check: { difference: string } } }>(
+      `balance-sheet?date=${TODAY}`,
+    );
+    const categories = await read<{ items: { id: string }[] }>('expense-categories');
+    const typo = await books.write('post', 'expenses', {
+      categoryId: categories.items[0]?.id,
+      method: 'cash',
+      amount: '500',
+      expenseDate: '1926-11-20',
+    });
+    const after = await read<typeof before>(`balance-sheet?date=${TODAY}&compareDate=2026-10-31`);
+    const moved = Number(after.current.check.difference) - Number(before.current.check.difference);
+    expect(moved).toBe(-500);
+    await books.voidIt(`expenses/${typo.id}`);
+  });
+
   const records = (query: string) => read<Records>(`balance-sheet/transactions?${query}`);
   const month = 'from=2026-11-01&to=2026-11-20';
   const everything = 'from=2000-01-01&to=2026-11-20';
@@ -177,15 +194,24 @@ describe.skipIf(!hasDatabase)('balance sheet page', () => {
     const dashboard = books.t.app.get(DashboardService);
     const from = '2000-01-01';
     const days = ['2025-06-30', '2026-06-30', '2026-10-31', '2026-11-19', TODAY];
-    const standing = await dashboard.standingAt(access as BusinessAccess, from, days);
+    const costs = await dashboard.costsAt(access as BusinessAccess, from, days);
     const complete: boolean[] = [];
     for (const [at, to] of days.entries()) {
       const finance = await dashboard.financeSummary(access as BusinessAccess, { from, to });
       complete.push(finance.costComplete);
-      expect(standing[at]?.netProfit.toFixed(2)).toBe(finance.netProfit);
-      expect(standing[at]?.manualNet.toFixed(2)).toBe(finance.bridge.manualNet);
-      expect(standing[at]?.closingStockValue.toFixed(2)).toBe(finance.closingStockValue);
-      expect(standing[at]?.costComplete).toBe(finance.costComplete);
+      expect(costs[at]?.cogs.toFixed(2)).toBe(finance.cogs);
+      expect(costs[at]?.closingStockValue.toFixed(2)).toBe(finance.closingStockValue);
+      expect(costs[at]?.costComplete).toBe(finance.costComplete);
+      // The sheet's own profit: what is left after the opening balances (7000 - 1200 of customers,
+      // 9000 - 2500 of suppliers) and the typed months' credit sales.
+      const { typed } = costs[at] ?? {};
+      const credit = Number(typed?.sales) - Number(typed?.collection);
+      const { current } = await read<{ current: { check: { expectedRetained: string } } }>(
+        `balance-sheet?date=${to}`,
+      );
+      expect(Number(current.check.expectedRetained)).toBe(
+        Number(finance.netProfit) - Number(finance.bridge.manualNet) + 5800 - 6500 - credit,
+      );
     }
     expect(complete).toEqual([true, true, true, true, false]);
   });

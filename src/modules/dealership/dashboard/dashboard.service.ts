@@ -557,41 +557,29 @@ export class DashboardService {
   }
 
   /**
-   * What the balance sheet takes from the finance summary, for the windows from `from` to each of
-   * `days` (oldest first): the profit, the hand entries and the closing stock are exactly what
-   * `financeSummary` reports for that window. The windows lie inside each other, so every table is
-   * read once over all of them, and the delivery lines once per stretch between two days.
+   * What the bags of the windows from `from` to each of `days` (oldest first) cost: exactly the
+   * `cogs`, closing stock value and `costComplete` that `financeSummary` reports for that window,
+   * and the typed months in it. The windows lie inside each other, so the delivery lines are added
+   * up once per stretch between two days, and everything else once.
    */
-  async standingAt(access: BusinessAccess, from: string, days: string[]) {
+  async costsAt(access: BusinessAccess, from: string, days: string[]) {
     const spans = spansTo(from, days);
     const reads = this.reads(access, spans);
     return Promise.all(
       days.map(async (to, at) => {
-        const range = { from, to };
-        const [lines, deliveries, ledgerSum, corrections, stockValue, opening] = await Promise.all([
+        const [lines, corrections, stockValue, opening] = await Promise.all([
           Promise.all(spans.slice(0, at + 1).map((span) => reads.lineCosts(span))),
-          reads.deliveries(range),
-          reads.ledger(range),
-          reads.costCorrections(range),
+          reads.costCorrections({ from, to }),
           reads.stockValueAt(to),
           reads.openingFlows(),
         ]);
-        const typed = opening.inRange(from, to);
-        const { netProfit } = profitOf({
-          liveSales: amountOf(deliveries),
-          cogs: sumDecimals(lines.map((line) => line.cost)).add(corrections),
-          expenses: ledgerSum('expense', 'out').add(typed.expense),
-          commissionReceived: ledgerSum('commission_receipt', 'in').add(typed.commission),
-          typed,
-        });
         return {
-          netProfit: netProfit.toDecimalPlaces(2),
-          manualNet: ledgerSum('manual', 'out').sub(ledgerSum('manual', 'in')).toDecimalPlaces(2),
+          cogs: sumDecimals(lines.map((line) => line.cost)).add(corrections),
           closingStockValue: stockValue.toDecimalPlaces(2),
           costComplete: lines.every(
             (line) => line.uncostedQuantity.isZero() && line.uncostedLines === 0,
           ),
-          typed,
+          typed: opening.inRange(from, to),
         };
       }),
     );
