@@ -1,5 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { DashboardService } from '../src/modules/dealership/dashboard/dashboard.service';
 import { hasDatabase } from './database';
 import {
   TestApp,
@@ -360,5 +362,29 @@ describe.skipIf(!hasDatabase)('dashboard overview figures', () => {
       overview('owner', WINDOWS, 'finance'),
     ]);
     expect({ ...core, ...finance }).toEqual(whole);
+  });
+
+  it('asks each table once, not once per window', async () => {
+    const { raw } = t.prisma as unknown as { raw: PrismaClient<'query'> };
+    let queries = 0;
+    raw.$on('query', () => {
+      queries += 1;
+    });
+    const access = {
+      businessId: shop.id,
+      permissions: new Set(['commission.view', 'cashbook.view']),
+    } as unknown as Parameters<DashboardService['overview']>[0];
+    const count = async (part: 'core' | 'finance') => {
+      queries = 0;
+      const windows = { ...WINDOWS, fiscalYear: Number(WINDOWS.fiscalYear), part };
+      await t.app.get(DashboardService).overview(access, windows);
+      // The events of the last queries arrive just after their answers.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return queries;
+    };
+    await count('core'); // the business settings are read (and kept) the first time
+    // Before the reads were shared: 33 and 56.
+    expect(await count('core')).toBeLessThanOrEqual(8);
+    expect(await count('finance')).toBeLessThanOrEqual(21);
   });
 });

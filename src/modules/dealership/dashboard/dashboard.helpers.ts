@@ -1,4 +1,5 @@
 import { Prisma } from '../../../generated/prisma/client';
+import { addDays, toDbDate } from '../../../core/common/business-time';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -97,4 +98,26 @@ export function closingOf(bucket: BucketAmounts): Prisma.Decimal {
 
 export function sumDecimals(values: Prisma.Decimal[]): Prisma.Decimal {
   return values.reduce((total, value) => total.add(value), ZERO);
+}
+
+/**
+ * The days covered by any of the ranges, as the fewest ranges that do not overlap (oldest first).
+ * Every day appears once, so a sum over them never counts a day twice.
+ */
+export function mergeRanges(ranges: readonly CalendarRange[]): CalendarRange[] {
+  const merged: CalendarRange[] = [];
+  for (const range of [...ranges].sort((a, b) => (a.from < b.from ? -1 : 1))) {
+    const last = merged.at(-1);
+    if (last && range.from <= addDays(last.to, 1)) {
+      if (range.to > last.to) last.to = range.to;
+    } else {
+      merged.push({ from: range.from, to: range.to });
+    }
+  }
+  return merged;
+}
+
+/** `mergeRanges` as Prisma date filters, one per range. */
+export function dateFilters(ranges: readonly CalendarRange[]): { gte: Date; lte: Date }[] {
+  return mergeRanges(ranges).map(({ from, to }) => ({ gte: toDbDate(from), lte: toDbDate(to) }));
 }

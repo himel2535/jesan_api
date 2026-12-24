@@ -35,6 +35,50 @@ export interface OpeningFlowTotals {
   collection: Prisma.Decimal;
 }
 
+/** One typed month: its `YYYYMM` period and the flow figures. */
+export interface OpeningFlowMonth extends OpeningFlowTotals {
+  period: number;
+}
+
+/** The periods whose 1st falls within `[from, to]`: the rule every window follows. */
+const periodsInRange = (from: string, to: string) => ({
+  gte: firstPeriodOnOrAfter(from),
+  lte: periodOf(to),
+});
+
+/**
+ * Every month typed by hand, read once, for an answer that needs several windows of them. `before`
+ * and `inRange` give what `flowTotalsBefore` and `flowTotalsInRange` would, without a query each.
+ */
+export class OpeningFlows {
+  constructor(readonly months: readonly OpeningFlowMonth[]) {}
+
+  before(date: string): OpeningFlowTotals {
+    const end = firstPeriodOnOrAfter(date);
+    return this.sum((period) => period < end);
+  }
+
+  inRange(from: string, to: string): OpeningFlowTotals {
+    const { gte, lte } = periodsInRange(from, to);
+    return this.sum((period) => period >= gte && period <= lte);
+  }
+
+  private sum(wanted: (period: number) => boolean): OpeningFlowTotals {
+    const months = this.months.filter((month) => wanted(month.period));
+    const total = (figure: keyof OpeningFlowTotals) =>
+      months.reduce((sum, month) => sum.add(month[figure]), ZERO);
+    return {
+      sales: total('sales'),
+      salesQuantity: total('salesQuantity'),
+      purchase: total('purchase'),
+      purchaseQuantity: total('purchaseQuantity'),
+      commission: total('commission'),
+      expense: total('expense'),
+      collection: total('collection'),
+    };
+  }
+}
+
 /**
  * The eight stored figures; the month itself is never editable. Seven of these the owner types;
  * `dueAmount` the server computes (see `OpeningBalancesService.cascadeForward`) and keeps here
@@ -405,8 +449,36 @@ export class OpeningBalancesService {
     to: string,
   ): Promise<OpeningFlowTotals> {
     return this.flowTotalsWhere(businessId, {
-      period: { gte: firstPeriodOnOrAfter(from), lte: periodOf(to) },
+      period: periodsInRange(from, to),
     });
+  }
+
+  /** Every typed month in one read (see `OpeningFlows`). */
+  async flows(businessId: string): Promise<OpeningFlows> {
+    const rows = await this.prisma.forBusiness(businessId).openingBalance.findMany({
+      select: {
+        period: true,
+        salesAmount: true,
+        salesQuantity: true,
+        purchaseAmount: true,
+        purchaseQuantity: true,
+        commissionAmount: true,
+        expenseAmount: true,
+        collectionAmount: true,
+      },
+    });
+    return new OpeningFlows(
+      rows.map((row) => ({
+        period: row.period,
+        sales: row.salesAmount,
+        salesQuantity: row.salesQuantity,
+        purchase: row.purchaseAmount,
+        purchaseQuantity: row.purchaseQuantity,
+        commission: row.commissionAmount,
+        expense: row.expenseAmount,
+        collection: row.collectionAmount,
+      })),
+    );
   }
 
   /** The typed rows of a `YYYYMM` period range, oldest first (the fiscal-year report). */
