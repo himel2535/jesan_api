@@ -3358,6 +3358,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
     "supplierPayable": "300000.00",
     "customerAdvance": "0.00",
     "interBusinessPayable": "0.00",
+    "bankLoan": "0.00",
     "total": "300000.00"
   },
   "netWorth": "2100000.00",
@@ -3380,6 +3381,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 - `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
 - **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
 - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
+- **`liabilities.bankLoan`** (নতুন, ২০২৬-১২-২৪): ব্যাংক বা ব্যক্তির সক্রিয় ঋণ − শোধ করা আসল (`loans`), ব্যালেন্সশিটের `bankLoan`-এর সমান, `liabilities.total`-এ ধরা। আগে বাদ ছিল, তাই ঋণ বাকি থাকলে `netWorth`, `retained` ও `profitCheck.difference` ঠিক ততটা বেশি আসত। সুদ দেনা নয়, খরচ। `safeToMove`-এর সূত্র বদলায়নি।
 - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
 - **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
 - **`GET fund/settings`** (`capital.view`) → `{ fundControl: "off" | "block", fundBalance }`। **`PATCH fund/settings`** (`capital.manage`) `{ "fundControl": "block" }` → একই আকারের সাড়া। বদল audit-এ (আগের/পরের মান)।

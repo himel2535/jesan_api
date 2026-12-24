@@ -52,6 +52,60 @@ describe.skipIf(!hasDatabase)('capital and fund page', () => {
     expect(steady(await read('fund/inter-business', slug))).toMatchSnapshot('loans');
   });
 
+  it.each(['shop', 'neighbour'] as const)(
+    'the %s owes and is worth the same here as on the balance sheet',
+    async (whose) => {
+      interface Sheet {
+        liabilities: Record<string, string>;
+        equity: { retained: string; total: string };
+        check: { difference: string };
+      }
+      const { slug } = books[whose];
+      const { current } = await read<{ current: Sheet }>('balance-sheet', slug);
+      const position = await read<object>('fund/position?check=true', slug);
+      expect(position).toMatchObject({
+        liabilities: current.liabilities,
+        netWorth: current.equity.total,
+        retained: current.equity.retained,
+        profitCheck: { difference: current.check.difference },
+      });
+    },
+  );
+
+  it('a loan is owed, not earned; only its interest costs anything', async () => {
+    interface Position {
+      fund: { total: string };
+      liabilities: { bankLoan: string };
+      netWorth: string;
+      retained: string;
+      profitCheck: { difference: string };
+    }
+    const now = async () => {
+      const p = await read<Position>('fund/position?check=true');
+      return [p.fund.total, p.liabilities.bankLoan, p.netWorth, p.retained].map(Number);
+    };
+    const difference = async () =>
+      (await read<Position>('fund/position?check=true')).profitCheck.difference;
+    const [fund = 0, owed = 0, worth = 0, kept = 0] = await now();
+    const gap = await difference();
+    const loan = await books.write('post', 'loans', {
+      lenderName: 'A Bank',
+      method: 'cash',
+      amount: '80000',
+    });
+    expect(await now()).toEqual([fund + 80000, owed + 80000, worth, kept]);
+    const paid = await books.write<{ repayments: { id: string }[] }>(
+      'post',
+      `loans/${loan.id}/repayments`,
+      { method: 'cash', principal: '30000', interest: '700' },
+    );
+    expect(await now()).toEqual([fund + 49300, owed + 50000, worth - 700, kept - 700]);
+    expect(await difference()).toBe(gap);
+    await books.voidIt(`loans/${loan.id}/repayments/${paid.repayments[0]?.id ?? 'none'}`);
+    await books.voidIt(`loans/${loan.id}`);
+    expect(await now()).toEqual([fund, owed, worth, kept]);
+  });
+
   it('the fund is the one a payment is checked against, and the owner’s alone to see', async () => {
     const { fund } = await read<{ fund: { total: string } }>('fund/position?check=false');
     const { fundBalance } = await read<{ fundBalance: string }>('fund/settings');
@@ -83,6 +137,8 @@ describe.skipIf(!hasDatabase)('capital and fund page', () => {
       'customers',
       'customers',
       'fund_transfers',
+      'loan_repayments',
+      'loans',
       'opening_balances',
       'products',
       'suppliers',
