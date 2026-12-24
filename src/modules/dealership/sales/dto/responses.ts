@@ -53,6 +53,31 @@ export class OrderListResponse {
   @Expose() total!: number;
 }
 
+class SalesWindow {
+  @Expose() totalAmount!: string;
+  @Expose() totalQuantity!: string;
+}
+
+class SalesWindows {
+  @Expose() @Type(() => SalesWindow) today!: SalesWindow;
+  @Expose() @Type(() => SalesWindow) thisMonth!: SalesWindow;
+  @Expose() @Type(() => SalesWindow) thisFiscalYear!: SalesWindow;
+  @Expose() @Type(() => SalesWindow) total!: SalesWindow;
+}
+
+class RecordCounts {
+  @Expose() total!: number;
+  @Expose() thisMonth!: number;
+  @Expose() thisFiscalYear!: number;
+}
+
+/** The cards of the Sales page: each group with the permission of the list it stands for. */
+export class OrdersSummaryResponse {
+  @Expose() @Type(() => RecordCounts) orders!: RecordCounts;
+  @VisibleWith('delivery.view') @Type(() => RecordCounts) deliveries?: RecordCounts;
+  @VisibleWith('report.view') @Type(() => SalesWindows) sales?: SalesWindows;
+}
+
 class OrderItemResponse {
   @Expose() id!: string;
   @Expose() @Type(() => ProductRef) product!: ProductRef;

@@ -200,6 +200,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET | `/b/:businessSlug/commission-summary?year=` বা `?fiscalYear=` | হ্যাঁ | `commission.view` (owner-only) | 200 |
 | POST | `/b/:businessSlug/orders` | হ্যাঁ | `sale.create` | 201 (একই `Idempotency-Key`: 200) |
 | GET | `/b/:businessSlug/orders?status=&customerId=&from=&to=&page=` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
+| GET | `/b/:businessSlug/orders/summary` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` (`deliveries`-এ `delivery.view`, `sales`-এ `report.view`) | 200 |
 | GET | `/b/:businessSlug/orders/:id` | হ্যাঁ | `sale.view.all` বা নিজের অর্ডারে `sale.view.own` | 200 |
 | PATCH | `/b/:businessSlug/orders/:id` | হ্যাঁ | `sale.edit` + `reason` | 200 |
 | POST | `/b/:businessSlug/orders/:id/void` | হ্যাঁ | `sale.void` | 200 |
@@ -1612,6 +1613,27 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - `status` হয় `open` (pending বা partial), `pending`, `partial`, `delivered` বা `void`।
 - ১০টা করে, অর্ডারের তারিখ অনুযায়ী নতুন আগে।
 - তালিকায় `items`, `deliveries`, `note` থাকে না।
+
+### `GET orders/summary`: বিক্রি পাতার কার্ড
+
+বিক্রি পাতার সব কার্ড এক উত্তরে (২০২৬-১২-২৪); কোনো query parameter নেই। আজ, চলতি মাস (১ তারিখ থেকে), চলতি অর্থবছর (১ জুলাই থেকে) আর সব মিলিয়ে, সব আজ পর্যন্ত, ব্যবসার সময়-অঞ্চলে।
+
+```json
+{
+  "orders": { "total": 17, "thisMonth": 9, "thisFiscalYear": 12 },
+  "deliveries": { "total": 12, "thisMonth": 5, "thisFiscalYear": 8 },
+  "sales": {
+    "today": { "totalAmount": "27133.00", "totalQuantity": "43" },
+    "thisMonth": { "totalAmount": "81942.00", "totalQuantity": "126" },
+    "thisFiscalYear": { "totalAmount": "279692.00", "totalQuantity": "446" },
+    "total": { "totalAmount": "1725223.00", "totalQuantity": "2927" }
+  }
+}
+```
+
+- `orders` ও `deliveries` হুবহু `GET orders` / `GET deliveries`-এর `total` (বাতিলগুলোসহ)। `sale.view.own` হলে `orders` শুধু নিজের।
+- `sales` হুবহু `GET reports/sales`-এর `totalAmount` / `totalQuantity`: সক্রিয় ডেলিভারি + opening balance-এর মাস।
+- `deliveries` শুধু `delivery.view`, `sales` শুধু `report.view` থাকলে; না থাকলে ঘরটাই উত্তরে নেই। অর্ডার দেখার অনুমতি না থাকলে 403।
 
 ### `POST deliveries`: ডেলিভারি
 

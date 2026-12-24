@@ -42,8 +42,10 @@ import {
   LedgerResponse,
   OrderListResponse,
   OrderResponse,
+  OrdersSummaryResponse,
 } from './dto/responses';
 import { OrdersService } from './orders.service';
+import { SalesSummaryService } from './sales-summary.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
   return { userId: auth.userId, ip: request.ip };
@@ -51,7 +53,10 @@ function actorOf(auth: AuthContext, request: AppRequest): Actor {
 
 @Controller('b/:businessSlug/orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly salesSummary: SalesSummaryService,
+  ) {}
 
   /** Optional `Idempotency-Key`: the same key again returns the same order (200). */
   @Post()
@@ -86,6 +91,21 @@ export class OrdersController {
     @Req() request: AppRequest,
   ) {
     return this.orders.list(access, query, actorOf(auth, request));
+  }
+
+  /**
+   * The cards of the Sales page in one answer. Who may see the orders is checked in the service, as
+   * for the list. A literal segment, so it must be declared before `:id`.
+   */
+  @Get('summary')
+  @AnyBusinessMember()
+  @SerializeWith(OrdersSummaryResponse)
+  summary(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+  ) {
+    return this.salesSummary.read(access, actorOf(auth, request));
   }
 
   @Get(':id')
