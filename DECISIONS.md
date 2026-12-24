@@ -1017,3 +1017,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - `.claude/skills/performance-optimization`, `addyosmani/agent-skills` থেকে হুবহু; উৎস, commit ও লাইসেন্স `.claude/skills/README.md`-তে।
 - `addyosmani/web-quality-skills`-এর `performance` নয়: সেটা শুধু ব্রাউজারের গতি নিয়ে। এটাতে backend-এর N+1, `EXPLAIN ANALYZE`, index, connection pool ও cache আছে।
 - skill আর CLAUDE.md-র নিয়মে অমিল হলে CLAUDE.md মানা হবে (যেমন skill-এর N+1 সমাধান `include`, কিন্তু ব্যবসা-ডেটায় অন্য টেবিলের `include` নিষেধ)।
+
+## ২০২৬-১২-২৪: DB connection idle timeout + slow-query log (পারফরম্যান্স প্ল্যান, Phase 1, মালিক অনুমোদিত)
+
+- `PrismaService`-এর pool config-এ `idleTimeoutMillis: 240_000` (৪ মিনিট) যোগ হলো, যাতে Neon-এর pooler-side idle close-এর আগেই client নিজের অলস কানেকশন বন্ধ করে — সার্ভারের বন্ধ করা কানেকশন ক্লায়েন্ট আর হাতে না পায়।
+- `PrismaClient`-এ `log: [{ emit: 'event', level: 'query' }]` যোগ হলো; `$on('query', ...)` দিয়ে ১০০ms-এর বেশি সময় নেওয়া query-র duration ও query text লগ হয় (`Logger.warn`), **`params` কখনো লগ হয় না** (টাকা/ফোন/নাম লগে না যাওয়ার নিয়ম অনুযায়ী)। `raw` ফিল্ডের টাইপ `PrismaClient<'query'>` করা হলো যাতে `$on`-এর event টাইপ ঠিকভাবে infer হয়।
+- শুধু dashboard overview-র query-সংখ্যা কমানো বা report-এর date range বদল — এই দুটো আলাদা, পরের ধাপের কাজ; এই commit-এ ছোঁয়া হয়নি।
