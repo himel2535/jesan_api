@@ -15,6 +15,8 @@ export default tseslint.config(
       'vitest.config.mts',
       'prisma.config.ts',
       'prisma/',
+      'dist-pc-backup/',
+      'pc-backup/',
     ],
   },
   eslint.configs.recommended,

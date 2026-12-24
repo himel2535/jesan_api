@@ -49,3 +49,73 @@ jobs:
       - run: npm run type-check
       - run: npm test
       - run: npm run build
+
+  # The backup program for the owner's computer, installed and scheduled on the real systems.
+  pc-backup:
+    name: PC backup on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      # Throwaway credentials for the CI-only database; not a real secret.
+      DATABASE_URL: postgresql://jesan:ci_only_password@localhost:5432/jesan_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start PostgreSQL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-Service postgresql* | Set-Service -StartupType Manual -PassThru | Start-Service
+          $env:PGPASSWORD = 'root'
+          & "$env:PGBIN\psql.exe" -h localhost -U postgres -v ON_ERROR_STOP=1 `
+            -c "CREATE ROLE jesan LOGIN SUPERUSER PASSWORD 'ci_only_password'" -c 'CREATE DATABASE jesan_test OWNER jesan'
+      - name: Start PostgreSQL (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          brew install --quiet postgresql@18
+          PG="$(brew --prefix postgresql@18)/bin"
+          "$PG/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth-host=scram-sha-256 --auth-local=trust >/dev/null
+          "$PG/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
+          "$PG/psql" -h /tmp -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE jesan LOGIN SUPERUSER PASSWORD 'ci_only_password'" -c 'CREATE DATABASE jesan_test OWNER jesan'
+      - run: npm run db:deploy
+      - run: node prisma/seed.mjs
+      - run: npm run pc-backup:build
+      - run: node pc-backup/verify.mjs
+
+  # What the computers of the owner download. The tag never moves; its files are replaced.
+  pc-backup-release:
+    name: Publish the PC backup program
+    needs: [checks, pc-backup]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run pc-backup:build
+      - name: Replace the files of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pc-backup >/dev/null 2>&1 || gh release create pc-backup \
+            --target "$GITHUB_SHA" --latest=false --title 'PC backup' \
+            --notes 'The backup program for Windows and Mac. Install it from Settings in the software.'
+          cd dist-pc-backup
+          # version.json last: a computer that looks in between keeps the version it has.
+          gh release upload pc-backup --clobber app.json.gz launcher.mjs install.ps1 install.sh
+          gh release upload pc-backup --clobber version.json

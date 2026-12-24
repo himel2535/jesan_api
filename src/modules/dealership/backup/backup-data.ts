@@ -14,6 +14,42 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
   InventoryBackfillRun: 'a technical log of one-time repairs',
 };
 
+/**
+ * What is read below, by database name. The backup program on the owner's PC may read these and
+ * nothing else, and a test takes a backup with exactly those rights: a table missing here fails it.
+ */
+export const BACKUP_TABLES: readonly string[] = [
+  'product_categories',
+  'products',
+  'customers',
+  'suppliers',
+  'purchases',
+  'purchase_items',
+  'stock_movements',
+  'sales_orders',
+  'sales_order_items',
+  'deliveries',
+  'delivery_items',
+  'collections',
+  'customer_ledger_entries',
+  'supplier_ledger_entries',
+  'supplier_payments',
+  'expense_categories',
+  'expenses',
+  'commission_receipts',
+  'business_ledger_entries',
+  'opening_balances',
+  'capital_entries',
+  'fund_transfers',
+  'method_transfers',
+  'investors',
+  'payment_accounts',
+  'loans',
+  'loan_repayments',
+  'inventory_batches',
+  'change_requests',
+];
+
 const record = {
   id: true,
   code: true,

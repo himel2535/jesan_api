@@ -6,6 +6,7 @@ import type { AppRequest, AuthContext } from '../common/request-context';
 import { CurrentAuth } from '../permissions/current.decorators';
 import { BackupGuard } from './backup.guard';
 import { BackupService } from './backup.service';
+import type { BackupStatus } from './backup.service';
 import { DownloadBackupDto } from './dto/backup.dto';
 
 /** The whole business in files the owner can keep and read without this software. */
@@ -15,7 +16,7 @@ export class BackupController {
   constructor(private readonly service: BackupService) {}
 
   @Get()
-  status(): Promise<{ lastBackupAt: string | null }> {
+  status(): Promise<BackupStatus> {
     return this.service.status();
   }
 

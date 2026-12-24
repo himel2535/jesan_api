@@ -153,7 +153,7 @@ describe.skipIf(!hasDatabase)('the full backup', () => {
     const language = await download(cookies, { password: owner.password, language: 'fr' });
     expect(language.status).toBe(400);
     expect(errorOf(language).errors?.map((error) => error.field)).toEqual(['language']);
-    expect(await status()).toEqual({ lastBackupAt: null });
+    expect(await status()).toEqual({ lastBackupAt: null, computers: [] });
   });
 
   it('answers with a PDF and a workbook for every business', async () => {

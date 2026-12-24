@@ -81,6 +81,8 @@ class Pages {
     this.doc = new PDFDocument({
       size: 'A4',
       margin: 0,
+      // No standard font: only the two below are used, and the PC program does not carry others.
+      font: '',
       info: { Title: `${book.businessName} · ${book.takenAt}` },
     });
     this.doc.registerFont('body', FONT);

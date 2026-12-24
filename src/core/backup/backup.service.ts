@@ -3,17 +3,16 @@ import type { Response } from 'express';
 import { finished } from 'node:stream/promises';
 import { getHeapStatistics } from 'node:v8';
 import { constants } from 'node:zlib';
-import { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PasswordConfirmation } from '../auth/password-confirmation.service';
-import { todayIn } from '../common/business-time';
 import { PrismaService } from '../database/prisma.service';
 import { conflict } from '../errors';
-import { readLetterhead } from '../letterhead/letterhead';
 import { renderExcel } from './backup-excel';
 import { renderPdf } from './backup-pdf';
-import type { BackupBook, BackupLanguage } from './backup-sheet';
-import { BackupRegistry } from './backup.registry';
+import { BackupReader } from './backup-reader';
+import { PC_BACKUP_ACTION } from './backup-role';
+import type { NamedBook } from './backup-reader';
+import type { BackupLanguage } from './backup-sheet';
 import { sinkTo } from './sink';
 import { ZipStream } from './zip-stream';
 
@@ -24,27 +23,29 @@ const STARTED = 'database.backup_started';
 const COMPLETED = 'database.backup';
 
 const SNAPSHOT_TIMEOUT_MS = 100_000;
-const SNAPSHOT_MAX_WAIT_MS = 10_000;
 
 /** Measured on 100,000 sales (800,000 rows): about 0.65 KB of memory a row, rounded up. */
 const BYTES_PER_ROW = 800;
+
+/** A computer that saved nothing for this long is no longer in use, and no longer warned about. */
+const COMPUTER_FORGOTTEN_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+
+/** One of the owner's computers that saves a backup by itself. */
+export interface BackupComputer {
+  name: string;
+  lastBackupAt: string;
+}
+
+export interface BackupStatus {
+  /** The last one downloaded from Settings. */
+  lastBackupAt: string | null;
+  computers: BackupComputer[];
+}
 
 export interface BackupActor {
   userId: string;
   ip?: string;
 }
-
-interface NamedBook extends BackupBook {
-  fileName: string;
-  day: string;
-}
-
-/** A name every operating system accepts for a file. */
-const safeName = (name: string) =>
-  name
-    .replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim() || 'business';
 
 /**
  * Every business's whole history in files a person can read without this software: a PDF to
@@ -59,17 +60,42 @@ export class BackupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordConfirmation,
-    private readonly registry: BackupRegistry,
+    private readonly reader: BackupReader,
     private readonly audit: AuditService,
   ) {}
 
-  async status(): Promise<{ lastBackupAt: string | null }> {
-    const last = await this.prisma.client.auditLog.findFirst({
-      where: { entityType: ENTITY_TYPE, action: COMPLETED },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-    });
-    return { lastBackupAt: last?.createdAt.toISOString() ?? null };
+  async status(): Promise<BackupStatus> {
+    const [last, saved] = await Promise.all([
+      this.prisma.client.auditLog.findFirst({
+        where: { entityType: ENTITY_TYPE, action: COMPLETED },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+      // A few rows a day at most, so all of them fit; the newest of each computer counts.
+      this.prisma.client.auditLog.findMany({
+        where: {
+          entityType: ENTITY_TYPE,
+          action: PC_BACKUP_ACTION,
+          createdAt: { gte: new Date(Date.now() - COMPUTER_FORGOTTEN_AFTER_MS) },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, entityId: true, changes: true },
+      }),
+    ]);
+    const computers = new Map<string, BackupComputer>();
+    for (const row of saved) {
+      const id = row.entityId ?? '';
+      if (computers.has(id)) continue;
+      const { computer } = (row.changes ?? {}) as { computer?: unknown };
+      computers.set(id, {
+        name: typeof computer === 'string' ? computer : '',
+        lastBackupAt: row.createdAt.toISOString(),
+      });
+    }
+    return {
+      lastBackupAt: last?.createdAt.toISOString() ?? null,
+      computers: [...computers.values()],
+    };
   }
 
   /** Answers with the ZIP. Every refusal comes before the first byte, as a normal error. */
@@ -86,7 +112,7 @@ export class BackupService {
     this.running = true;
     try {
       await this.assertFits();
-      const books = await this.read(language);
+      const books = await this.reader.read(language, SNAPSHOT_TIMEOUT_MS);
       await this.record(STARTED, actor, books.length);
       if (response.destroyed) return;
       await this.send(books, response, actor);
@@ -141,59 +167,6 @@ export class BackupService {
       return;
     }
     await this.record(COMPLETED, actor, books.length);
-  }
-
-  private read(language: BackupLanguage): Promise<NamedBook[]> {
-    return this.prisma.client.$transaction(
-      async (tx) => {
-        const businesses = await tx.business.findMany({
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-          select: { id: true, type: true, nameEn: true, nameBn: true, config: true },
-        });
-        const now = new Date();
-        const used = new Set<string>();
-        const books: NamedBook[] = [];
-        for (const business of businesses) {
-          const source = this.registry.find(business.type);
-          if (!source) {
-            // Never a backup that silently misses a business.
-            throw conflict('BACKUP_UNSUPPORTED', 'A business of this kind has no backup yet');
-          }
-          const { timeZone, sheets } = await source.collect(tx, business, language);
-          const head = readLetterhead(business.config);
-          const bn = language === 'bn';
-          const address = bn
-            ? (head.addressBn ?? head.addressEn)
-            : (head.addressEn ?? head.addressBn);
-          let fileName = safeName(business.nameEn);
-          for (let n = 2; used.has(fileName.toLowerCase()); n += 1) {
-            fileName = `${safeName(business.nameEn)} (${String(n)})`;
-          }
-          used.add(fileName.toLowerCase());
-          books.push({
-            businessName: bn ? business.nameBn : business.nameEn,
-            contactLines: [address, head.phones.join(', ')].filter((line): line is string =>
-              Boolean(line),
-            ),
-            takenAt: new Intl.DateTimeFormat(bn ? 'bn-BD' : 'en-IN', {
-              timeZone,
-              dateStyle: 'long',
-              timeStyle: 'short',
-            }).format(now),
-            language,
-            sheets,
-            fileName,
-            day: todayIn(timeZone, now),
-          });
-        }
-        return books;
-      },
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-        timeout: SNAPSHOT_TIMEOUT_MS,
-        maxWait: SNAPSHOT_MAX_WAIT_MS,
-      },
-    );
   }
 
   private record(action: string, actor: BackupActor, businesses: number): Promise<void> {
