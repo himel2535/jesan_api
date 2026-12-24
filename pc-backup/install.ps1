@@ -15,9 +15,9 @@
   # Node.js from its own maker, checked against the published checksum.
   $nodeVersion = 'v22.24.0'
   $sums = @{
-    'x64'   = '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366'
-    'arm64' = '05f458a6f16a9f035b1ee8e007416892b081fc3e3ce89f8f60feba99a8efae61'
-    'x86'   = '84d57b85e8e4feb8331359194863713979278f5d27e1c50a2cd9a83aacfb532d'
+    'x64'   = 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825'
+    'arm64' = '9f698fb1ce34f5441dda74f36bc1cc3a8ccc0b602117db17fc6c96544d6ed0ac'
+    'x86'   = '028b5b7034737b404997f65a9f594100d8cd39e0f138e0aaa56f2c991d16909d'
   }
   # A 32-bit PowerShell on 64-bit Windows names the real processor in the second variable.
   $cpu = $env:PROCESSOR_ARCHITEW6432
@@ -28,17 +28,18 @@
   Write-Host 'Jesan Backup boshano hocche...'
   New-Item -ItemType Directory -Force -Path $app | Out-Null
 
-  $nodeName = "node-$nodeVersion-win-$arch"
-  $node = Join-Path $app "$nodeName\node.exe"
+  $node = Join-Path $app "node-$nodeVersion-$arch.exe"
   if (-not (Test-Path $node)) {
-    $zip = Join-Path $app 'node.zip'
-    Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$nodeVersion/$nodeName.zip" -OutFile $zip
-    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sums[$arch]) {
-      Remove-Item $zip
+    $part = "$node.part"
+    Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$nodeVersion/win-$arch/node.exe" -OutFile $part
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($part)
+    try { $sum = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') } finally { $stream.Dispose() }
+    if ($sum -ne $sums[$arch]) {
+      Remove-Item $part
       throw 'Node.js download ta thik moto asheni. Abar cheshta korun.'
     }
-    Expand-Archive -Path $zip -DestinationPath $app -Force
-    Remove-Item $zip
+    Move-Item -Force $part $node
   }
   $launcher = Join-Path $app 'launcher.mjs'
   Invoke-WebRequest -UseBasicParsing "$source/launcher.mjs" -OutFile $launcher

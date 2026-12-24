@@ -30,6 +30,10 @@ const server = createServer((request, response) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const source = `http://127.0.0.1:${server.address().port}`;
 
+// CI steps run in PowerShell 7, whose module path would break the Windows PowerShell people have.
+for (const name of Object.keys(process.env)) {
+  if (windows && name.toLowerCase() === 'psmodulepath') delete process.env[name];
+}
 const powershell = (command) => ['powershell.exe', ['-NoProfile', '-Command', command]];
 /** Does not block: the server above has to answer meanwhile. */
 const run = ([command, args], env = {}) =>
