@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`collections page > the cards on the first minutes of a fiscal year in Dhaka, still 30 June in UTC 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "0.00",
+    "totalFreightAmount": "0.00",
+  },
+  "thisMonth": {
+    "totalAmount": "0.00",
+    "totalFreightAmount": "0.00",
+  },
+  "today": {
+    "totalAmount": "0.00",
+    "totalFreightAmount": "0.00",
+  },
+  "total": {
+    "totalAmount": "1417441.00",
+    "totalFreightAmount": "2100.00",
+  },
+}
+`;
+
+exports[`collections page > the cards: accountant 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "122010.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "thisMonth": {
+    "totalAmount": "48356.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "today": {
+    "totalAmount": "15600.00",
+    "totalFreightAmount": "600.00",
+  },
+  "total": {
+    "totalAmount": "1417441.00",
+    "totalFreightAmount": "2100.00",
+  },
+}
+`;
+
+exports[`collections page > the cards: manager 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "122010.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "thisMonth": {
+    "totalAmount": "48356.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "today": {
+    "totalAmount": "15600.00",
+    "totalFreightAmount": "600.00",
+  },
+  "total": {
+    "totalAmount": "1417441.00",
+    "totalFreightAmount": "2100.00",
+  },
+}
+`;
+
+exports[`collections page > the cards: owner 1`] = `
+{
+  "thisFiscalYear": {
+    "totalAmount": "122010.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "thisMonth": {
+    "totalAmount": "48356.00",
+    "totalFreightAmount": "2100.00",
+  },
+  "today": {
+    "totalAmount": "15600.00",
+    "totalFreightAmount": "600.00",
+  },
+  "total": {
+    "totalAmount": "1417441.00",
+    "totalFreightAmount": "2100.00",
+  },
+}
+`;
+
+exports[`collections page > what is due, by row: accountant 1`] = `
+[
+  {
+    "COL-0003": "140010.00",
+    "COL-0004": "89772.00",
+    "COL-0005": "89772.00",
+    "COL-0006": "89772.00",
+    "COL-0007": "140010.00",
+    "COL-0008": "140010.00",
+    "COL-0009": "89772.00",
+    "COL-0010": "140010.00",
+    "COL-0011": "89772.00",
+    "COL-0012": "140010.00",
+  },
+  {
+    "COL-0001": "140010.00",
+    "COL-0002": "89772.00",
+  },
+]
+`;
+
+exports[`collections page > what is due, by row: manager 1`] = `
+[
+  {
+    "COL-0003": "140010.00",
+    "COL-0004": "89772.00",
+    "COL-0005": "89772.00",
+    "COL-0006": "89772.00",
+    "COL-0007": "140010.00",
+    "COL-0008": "140010.00",
+    "COL-0009": "89772.00",
+    "COL-0010": "140010.00",
+    "COL-0011": "89772.00",
+    "COL-0012": "140010.00",
+  },
+  {
+    "COL-0001": "140010.00",
+    "COL-0002": "89772.00",
+  },
+]
+`;
+
+exports[`collections page > what is due, by row: owner 1`] = `
+[
+  {
+    "COL-0003": "140010.00",
+    "COL-0004": "89772.00",
+    "COL-0005": "89772.00",
+    "COL-0006": "89772.00",
+    "COL-0007": "140010.00",
+    "COL-0008": "140010.00",
+    "COL-0009": "89772.00",
+    "COL-0010": "140010.00",
+    "COL-0011": "89772.00",
+    "COL-0012": "140010.00",
+  },
+  {
+    "COL-0001": "140010.00",
+    "COL-0002": "89772.00",
+  },
+]
+`;

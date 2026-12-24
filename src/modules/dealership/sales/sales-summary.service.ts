@@ -28,10 +28,12 @@ function countsOf(days: { date: string; count: number }[], windows: SummaryWindo
 }
 
 /**
- * The cards of the Sales page in one answer: each table is read once, by day, and every window
+ * The cards of the Sales page in one answer (`read`): each table is read once, by day, and every window
  * adds up its own days (Decimal, never floats). The figures are the ones the lists and the sales
  * report give: amounts are active deliveries plus the owner-typed months (`GET reports/sales`),
  * counts are every record of the list, voided ones included (`GET orders`, `GET deliveries`).
+ *
+ * `collections` does the same for the Collections page.
  *
  * Each group keeps the permission of the list or report it stands for, and a group the caller may
  * not see is not read at all.
@@ -103,6 +105,43 @@ export class SalesSummaryService {
             },
           }
         : {}),
+    };
+  }
+  /**
+   * The cards of the Collections page: what `GET reports/collections` totals for each window
+   * (active collections plus the owner-typed months, and the vehicle fare within them).
+   */
+  async collections(access: BusinessAccess) {
+    const { timezone } = await this.context.config(access.businessId);
+    const windows = summaryWindows(todayIn(timezone));
+    const [rows, typed] = await Promise.all([
+      this.prisma.forBusiness(access.businessId).collection.groupBy({
+        by: ['collectionDate'],
+        where: { status: 'active' },
+        _sum: { amount: true, freightAmount: true },
+      }),
+      this.openingBalances.flows(access.businessId),
+    ]);
+    const days = rows.map((row) => ({
+      date: fromDbDate(row.collectionDate),
+      amount: row._sum.amount ?? ZERO,
+      freight: row._sum.freightAmount ?? ZERO,
+    }));
+    const totalsIn = (window: DateRange) => {
+      const months = typed.inRange(window.from, window.to);
+      const inside = days.filter((day) => inWindow(day.date, window));
+      return {
+        totalAmount: moneyString(
+          inside.reduce((sum, day) => sum.add(day.amount), months.collection),
+        ),
+        totalFreightAmount: moneyString(inside.reduce((sum, day) => sum.add(day.freight), ZERO)),
+      };
+    };
+    return {
+      today: totalsIn(windows.today),
+      thisMonth: totalsIn(windows.thisMonth),
+      thisFiscalYear: totalsIn(windows.thisFiscalYear),
+      total: totalsIn(windows.total),
     };
   }
 }

@@ -182,13 +182,36 @@ export class CollectionResponse {
   @Expose() updatedAt!: string;
 }
 
+class CollectionCustomerRef extends CustomerRef {
+  /** What the customer owes now. Like `GET customers/:id`, it needs `customer.view` too. */
+  @VisibleWith('customer.due.view') currentBalance?: string;
+}
+
+export class CollectionListItemResponse extends CollectionResponse {
+  @Expose() @Type(() => CollectionCustomerRef) declare customer: CollectionCustomerRef;
+}
+
 export class CollectionListResponse {
   /** Only on a print (`?all=true`). */
   @Expose() totalAmount?: string;
-  @Expose() @Type(() => CollectionResponse) items!: CollectionResponse[];
+  @Expose() @Type(() => CollectionListItemResponse) items!: CollectionListItemResponse[];
   @Expose() page!: number;
   @Expose() pageSize!: number;
   @Expose() total!: number;
+}
+
+class CollectionsWindow {
+  @Expose() totalAmount!: string;
+  /** Vehicle fare within `totalAmount`. */
+  @Expose() totalFreightAmount!: string;
+}
+
+/** The cards of the Collections page. */
+export class CollectionsSummaryResponse {
+  @Expose() @Type(() => CollectionsWindow) today!: CollectionsWindow;
+  @Expose() @Type(() => CollectionsWindow) thisMonth!: CollectionsWindow;
+  @Expose() @Type(() => CollectionsWindow) thisFiscalYear!: CollectionsWindow;
+  @Expose() @Type(() => CollectionsWindow) total!: CollectionsWindow;
 }
 
 export class CollectionMethodsResponse {

@@ -158,8 +158,14 @@ export class PageBooks {
         unitPrice: string,
         date: string,
         orderDate = date,
+        extra: object = {},
       ) =>
-        deliver(await order(customerId, productId, quantity, unitPrice, orderDate), quantity, date),
+        deliver(
+          await order(customerId, productId, quantity, unitPrice, orderDate),
+          quantity,
+          date,
+          extra,
+        ),
       collect: (customerId: string, method: string, amount: string, collectionDate: string) =>
         create('collections', { customerId, method, amount, collectionDate }),
     };
@@ -239,6 +245,8 @@ export class PageBooks {
     await b.collect(second, 'cash', '4444', '2026-10-31');
     const voidedCollection = await b.collect(first, 'cash', '5555', '2026-11-01');
     await b.collect(first, 'nagad', '23456', '2026-11-09');
+    const collectedEarlier = await b.collect(second, 'cash', '3210', '2026-11-04');
+    const countedAgain = await b.collect(first, 'cash', '8700', '2026-11-05');
     await this.voidIt(`deliveries/${voidedSale.id}`);
     await this.voidIt(`orders/${notDelivered.id}`);
     await this.voidIt(`collections/${voidedCollection.id}`);
@@ -252,9 +260,13 @@ export class PageBooks {
     });
     await this.correct(`purchases/${boughtEarlier.id}`, { purchaseDate: '2026-10-29' });
     await b.buy(cement, '60', '571', TODAY);
-    await b.sell(second, cement, '43', '631', TODAY);
+    // With a fare taken at the door.
+    await b.sell(second, cement, '43', '631', TODAY, TODAY, { freightAmount: '600' });
     const voidedToday = await b.sell(second, cement, '17', '643', TODAY);
     await b.collect(first, 'cash', '15000', TODAY);
+    // Money that came in October after all, and a count that was wrong.
+    await this.correct(`collections/${collectedEarlier.id}`, { collectionDate: '2026-10-28' });
+    await this.correct(`collections/${countedAgain.id}`, { amount: '7800' });
     const salesmansToday = await b.order(first, cement, '4', '625', TODAY, 'salesman');
     await b.order(second, cement, '5', '626', TODAY, 'salesman');
     await this.voidIt(`orders/${salesmansToday.id}`);
