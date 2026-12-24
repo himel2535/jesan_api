@@ -36,6 +36,7 @@ import {
   PurchaseListResponse,
   PurchaseResponse,
   PurchaseSummaryResponse,
+  PurchaseSummaryWindowsResponse,
   SupplierLedgerResponse,
   SupplierPaymentListResponse,
   SupplierPaymentMethodsResponse,
@@ -87,6 +88,14 @@ export class PurchasesController {
   @SerializeWith(PurchaseSummaryResponse)
   summary(@CurrentAccess() access: BusinessAccess, @Query() query: PurchaseSummaryQueryDto) {
     return this.purchases.summary(access, query);
+  }
+
+  /** The cards of the Purchases page in one answer. */
+  @Get('summary/windows')
+  @RequirePermission('purchase.view')
+  @SerializeWith(PurchaseSummaryWindowsResponse)
+  summaryWindows(@CurrentAccess() access: BusinessAccess) {
+    return this.purchases.summaryWindows(access);
   }
 
   @Get(':id')

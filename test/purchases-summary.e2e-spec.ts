@@ -1,4 +1,8 @@
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { BusinessAccess } from '../src/core/common/request-context';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { PurchasesService } from '../src/modules/dealership/purchases/purchases.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
 import { NOVEMBER, PageBooks, TODAY, noon, rangesOf } from './page-books';
@@ -57,13 +61,55 @@ describe.skipIf(!hasDatabase)('purchases page cards', () => {
     };
   }
 
+  const windows = async (who: Who) =>
+    (await books.read(who, 'purchases/summary/windows').expect(200)).body as object;
+
   it.each(['owner', 'manager', 'salesman'] as const)('%s', async (who) => {
-    expect(await cardsFromCalls(who, NOVEMBER)).toMatchSnapshot();
+    const cards = await cardsFromCalls(who, NOVEMBER);
+    expect(cards).toMatchSnapshot();
+    expect(await windows(who)).toEqual(cards);
   });
 
   it('on the first minutes of a fiscal year in Dhaka, still 30 June in UTC', async () => {
     await books.at(new Date('2027-06-30T18:30:00.000Z'));
-    expect(await cardsFromCalls('owner', rangesOf('2027-07-01', '2027-07-01'))).toMatchSnapshot();
+    const cards = await cardsFromCalls('owner', rangesOf('2027-07-01', '2027-07-01'));
+    expect(cards).toMatchSnapshot();
+    expect(await windows('owner')).toEqual(cards);
     await books.at(noon(TODAY));
+  });
+
+  it('is refused like the list: no purchase.view, another business, signed out', async () => {
+    await books.read('accountant', 'purchases/summary/windows').expect(403);
+    await books.read('manager', 'purchases/summary/windows', books.neighbour.slug).expect(403);
+    const signedOut = `/api/v1${books.path('purchases/summary/windows')}`;
+    await request(books.t.server).get(signedOut).expect(401);
+  });
+
+  it('shows the neighbour only their own', async () => {
+    const theirs = await books.read('owner', 'purchases/summary/windows', books.neighbour.slug);
+    expect(theirs.body).toEqual({
+      today: { totalAmount: '0.00', totalQuantity: '0' },
+      thisMonth: { totalAmount: '0.00', totalQuantity: '0' },
+      thisFiscalYear: { totalAmount: '400000.00', totalQuantity: '1000' },
+      total: { totalAmount: '400000.00', totalQuantity: '1000' },
+    });
+  });
+
+  it('reads the purchases once, not once per window', async () => {
+    const { raw } = books.t.prisma as unknown as { raw: PrismaClient<'query'> };
+    let queries = 0;
+    raw.$on('query', () => {
+      queries += 1;
+    });
+    const access = { businessId: books.shop.id, permissions: new Set() };
+    const service = books.t.app.get(PurchasesService);
+    await service.summaryWindows(access as unknown as BusinessAccess); // reads the settings once
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    queries = 0;
+    await service.summaryWindows(access as unknown as BusinessAccess);
+    // The events of the last queries arrive just after their answers.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Two for each of the four calls it stands for.
+    expect(queries).toBe(2);
   });
 });

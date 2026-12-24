@@ -26,7 +26,7 @@ import { DealershipContext } from '../master-data/master-data.context';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
-import { resolveDateRange } from '../business-dates';
+import { resolveDateRange, type DateRange } from '../business-dates';
 import { SupplierAccounts } from './supplier-accounts';
 import {
   CreatePurchaseDto,
@@ -37,6 +37,9 @@ import {
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
 import { resolveAccount } from '../accounts/payment-account-rules';
 import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
+import { inWindow, summaryWindows } from '../summary-windows';
+
+const ZERO = new Prisma.Decimal(0);
 
 export const PURCHASE_CODE_WIDTH = 4;
 export const PURCHASE_COUNTER_TABLE = 'monthly_purchase_counters';
@@ -500,6 +503,45 @@ export class PurchasesService {
       totalAmount: moneyString(
         (totals._sum.totalAmount ?? new Prisma.Decimal(0)).add(openingFlows.purchase),
       ),
+    };
+  }
+
+  /**
+   * The cards of the Purchases page in one answer: `summary` for today, this month, this fiscal
+   * year and all time. The purchases are read once, by day, and each window adds up its own days
+   * (Decimal, never floats). `totalAmount` is serialized only with `product.cost.view`.
+   */
+  async summaryWindows(access: BusinessAccess) {
+    const { timezone } = await this.context.config(access.businessId);
+    const windows = summaryWindows(todayIn(timezone));
+    const [rows, typed] = await Promise.all([
+      this.prisma.forBusiness(access.businessId).purchase.groupBy({
+        by: ['purchaseDate'],
+        where: { status: 'active' },
+        _sum: { totalQuantity: true, totalAmount: true },
+      }),
+      this.openingBalances.flows(access.businessId),
+    ]);
+    const days = rows.map((row) => ({
+      date: fromDbDate(row.purchaseDate),
+      quantity: row._sum.totalQuantity ?? ZERO,
+      amount: row._sum.totalAmount ?? ZERO,
+    }));
+    const totalsIn = (window: DateRange) => {
+      const months = typed.inRange(window.from, window.to);
+      const inside = days.filter((day) => inWindow(day.date, window));
+      return {
+        totalQuantity: quantityString(
+          inside.reduce((sum, day) => sum.add(day.quantity), months.purchaseQuantity),
+        ),
+        totalAmount: moneyString(inside.reduce((sum, day) => sum.add(day.amount), months.purchase)),
+      };
+    };
+    return {
+      today: totalsIn(windows.today),
+      thisMonth: totalsIn(windows.thisMonth),
+      thisFiscalYear: totalsIn(windows.thisFiscalYear),
+      total: totalsIn(windows.total),
     };
   }
 
