@@ -5,7 +5,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { FundService } from '../capital/fund.service';
 import { parseDealershipConfig } from '../dealership.config';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
-import { readBusiness } from './backup-data';
+import { BACKUP_TABLES, readBusiness } from './backup-data';
 import { ledgerSheets } from './backup-ledgers';
 import { positionSheets } from './backup-position';
 import { recordSheets } from './backup-records';
@@ -18,6 +18,7 @@ import { BackupWords } from './backup-words';
 @Injectable()
 export class DealershipBackupSource implements BackupSource {
   readonly businessType = DEALERSHIP_TYPE;
+  readonly tables = BACKUP_TABLES;
 
   constructor(private readonly fund: FundService) {}
 

@@ -393,6 +393,40 @@ Token cookie-তে থাকে এবং `SameSite=Lax`। তাই ব্র
 
 পুরো API [docs/API.md](./docs/API.md#১৩-খরচ-ক্যাশ-বই-ও-মূল-রিপোর্ট)-তে।
 
+### কম্পিউটারে নিজে থেকে ব্যাকআপ (Windows ও Mac)
+
+প্রতিদিন ঠিক করা সময়ে সব ব্যবসার PDF ও Excel কম্পিউটারের "Jesan Backup" ফোল্ডারে জমা হয়। শেষ ৩০ দিনের ও শেষ ১২ মাসের ব্যাকআপ থাকে।
+
+**বসানো** (একবার, প্রতি কম্পিউটারে; administrator লাগে না):
+
+Windows, PowerShell-এ:
+
+```powershell
+irm https://github.com/himel2535/jesan_api/releases/download/pc-backup/install.ps1 | iex
+```
+
+Mac, Terminal-এ:
+
+```bash
+curl -fsSL https://github.com/himel2535/jesan_api/releases/download/pc-backup/install.sh | bash
+```
+
+ডাটাবেসের ঠিকানা চাইলে Render-এর Environment থেকে `DATABASE_URL` কপি করে দিন। ওটা একবার এই কম্পিউটারের সীমিত login বানাতে লাগে, জমা থাকে না। আবার একই command দিলে সময় বদলানো যায়।
+
+**বন্ধ করা:** Windows-এ `Unregister-ScheduledTask -TaskName 'Jesan Backup'`, Mac-এ `launchctl bootout gui/$(id -u)/com.jesan.backup; rm ~/Library/LaunchAgents/com.jesan.backup.plist`।
+
+**কম্পিউটার হারালে বা বিক্রি করলে** তার login বন্ধ করুন (Neon-এর SQL Editor-এ):
+
+```sql
+-- কোন কম্পিউটারের কোন login
+SELECT DISTINCT entity_id, changes->>'computer' FROM audit_logs WHERE action = 'database.pc_backup';
+DROP ROLE pc_backup_xxxxxxxx;
+```
+
+**সমস্যা হলে:** `log.txt` দেখুন; Windows-এ `%LOCALAPPDATA%\JesanBackup`, Mac-এ `~/Library/Application Support/JesanBackup`।
+
+**কোড:** `src/pc-backup` (program), `pc-backup/` (installer, launcher, build)। `npm run pc-backup:build` → `dist-pc-backup/`। `main`-এ CI সবুজ হলে GitHub release `pc-backup`-এ যায়, কম্পিউটারগুলো সেখান থেকে নিজে update হয়।
+
 ### ব্যবসা-ডেটা আলাদা রাখা
 
 ব্যবসার প্রতিটা রেকর্ডে `business_id`। কোডে ব্যবসা-ডেটা পড়া-লেখা হয় `prisma.forBusiness(businessId)` দিয়ে, যা প্রতিটা query-তে ব্যবসা নিজে বসায় এবং অন্য ব্যবসার id দিলে আটকায়। কেউ ভুল করে সাধারণ client দিয়ে `businessId` ছাড়া query লিখলে সেটা ত্রুটি দেয় (টেস্টে ধরা পড়ে)। কোড ও নম্বর (`P-0001`, `C-00001`) `document_counters` টেবিলের এক atomic SQL থেকে আসে, তাই একসাথে অনেক অনুরোধেও ডুপ্লিকেট হয় না। নাম ও ফোনের অনুসন্ধানে PostgreSQL-এর `pg_trgm` index (migration নিজে extension চালু করে; Neon-এ আছে)।

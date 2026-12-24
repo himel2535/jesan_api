@@ -3465,11 +3465,18 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 ### `GET /admin/backup`
 
-শেষ সম্পূর্ণ ব্যাকআপ কখন পাঠানো হয়েছে; একটাও না হলে `null`।
+`lastBackupAt`: Settings থেকে শেষ সম্পূর্ণ ব্যাকআপ কখন পাঠানো হয়েছে; একটাও না হলে `null`।
+
+`computers` (নতুন ২০২৬-১২-২৪): মালিকের যেসব কম্পিউটারে (Windows বা Mac) নিজে থেকে ব্যাকআপ জমা হয়, নতুনটা আগে; প্রতিটার নাম ও শেষ ব্যাকআপ। কোনোটা বসানো না থাকলে `[]`। ৬০ দিন ব্যাকআপ না এলে সেই কম্পিউটার তালিকা থেকে সরে যায়।
 
 ```json
-{ "lastBackupAt": "2026-12-24T08:49:21.412Z" }
+{
+  "lastBackupAt": "2026-12-24T08:49:21.412Z",
+  "computers": [{ "name": "DOKAN-PC", "lastBackupAt": "2026-12-24T15:00:41.090Z" }]
+}
 ```
+
+কম্পিউটারের program API ডাকে না: সীমিত login দিয়ে সরাসরি ডাটাবেস পড়ে (README, "কম্পিউটারে নিজে থেকে ব্যাকআপ"), আর শেষে `audit_logs`-এ `database.pc_backup` লেখে।
 
 ### `POST /admin/backup`
 

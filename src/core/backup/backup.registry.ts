@@ -22,6 +22,8 @@ export interface BackupContent {
  */
 export interface BackupSource {
   businessType: string;
+  /** Every table `collect` reads, by its database name: what the PC backup's role may read. */
+  tables: readonly string[];
   collect(
     tx: Prisma.TransactionClient,
     business: BackupBusiness,
@@ -39,6 +41,11 @@ export class BackupRegistry {
       throw new Error(`Backup source "${source.businessType}" is registered twice`);
     }
     this.sources.set(source.businessType, source);
+  }
+
+  /** Every table a backup reads, whatever the businesses are. */
+  tables(): string[] {
+    return [...new Set([...this.sources.values()].flatMap((source) => source.tables))].sort();
   }
 
   find(businessType: string): BackupSource | undefined {
