@@ -236,6 +236,17 @@ export class DashboardReads {
     });
   }
 
+  /** What active suppliers together let us owe; a supplier with no limit adds nothing. */
+  supplierCreditLimits(): Promise<Prisma.Decimal> {
+    return this.once('supplierCreditLimits', async () => {
+      const limits = await this.db.supplier.aggregate({
+        where: { isActive: true },
+        _sum: { creditLimit: true },
+      });
+      return limits._sum.creditLimit ?? ZERO;
+    });
+  }
+
   /** The stock of every product now. */
   products() {
     return this.once('products', () =>

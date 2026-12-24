@@ -51,6 +51,8 @@ export class FinanceSummaryResponse {
    * this sum does too.
    */
   @VisibleWith('customer.due.view') customerCreditLimit!: string;
+  /** Sum of the credit limits of active suppliers (no limit counts as 0). */
+  @VisibleWith('supplier.due.view') supplierCreditLimit!: string;
   @Expose() expenses!: string;
   /**
    * Commission is owner-only (`commission.view`), so the field is sent only to
