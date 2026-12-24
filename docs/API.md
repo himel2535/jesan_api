@@ -1034,7 +1034,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   ```
 
   নিষ্ক্রিয় সরবরাহকারীও ধরা (দেনা থেকেই যায়)। `due` = যাদের কাছে আমরা দেনা তাদের বাকির যোগফল (`dueCount` জন), `advance` = যাদের অগ্রিম দেওয়া তাদের যোগফল (ধনাত্মক সংখ্যা); একজনের অগ্রিম আরেকজনের বাকি ঢাকে না। সবসময় `openingBalance + purchasedAmount − paidAmount = due − advance`।
-- **`creditLimit` শুধু তথ্যের জন্য** (সরবরাহকারী কোম্পানি কত বাকি দেয় তা দেখার সুবিধা): কোনো কেনাকে এটা আটকায় না।
+- **`creditLimit` বাকিতে কেনা আটকায় (বদলেছে ২০২৬-১২-২৪, আগে শুধু তথ্যের জন্য ছিল):** কেনার বাকি অংশ (`totalAmount − paidAmount`) যোগ হয়ে `currentBalance` সীমার বেশি হলে 409 `SUPPLIER_DUE_TOO_LARGE`; ঠিক সীমা পর্যন্ত চলে। সবার জন্য এক, মালিকও পার হতে পারেন না (আগে সীমা বাড়াতে হয়)। `creditLimit: null` = কোনো সীমা নেই। নগদ (পুরো পরিশোধ) কেনা কখনো আটকায় না, আগে থেকেই সীমার উপরে থাকলেও। সীমা এখনকার বাকির নিচেও নামানো যায়।
 
 `POST suppliers` (অনুমতি `supplier.manage`; নাম বাধ্যতামূলক):
 
@@ -1271,6 +1271,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - লাইন যোগ, বাদ বা পণ্য বদল হয় না। তার জন্য বাতিল করে নতুন কেনা।
 - স্টক শুধু পার্থক্যটুকু বদলায়, movement `purchase_edit` হিসেবে, **সংশোধনের দিনের** তারিখে। কমাতে গিয়ে স্টক না থাকলে 409 `STOCK_INSUFFICIENT` (`field`: `items.<id>.quantity`)।
 - মোট, লাইন-মোট আর শেষ কেনা-দাম আবার হিসাব হয়।
+- সংশোধনে সরবরাহকারীর বাকি বেড়ে তার `creditLimit` ছাড়ালে 409 `SUPPLIER_DUE_TOO_LARGE` (অনুরোধ অনুমোদনেও; preview-র `supplier.currentBalance` লাইনে আগে থেকেই `note` থাকে)। বাকি না বাড়লে বা কমলে আটকায় না।
 - তারিখের মাস বদলালে বস্তা পুরনো মাসের কাউন্টার থেকে নতুন মাসে যায়।
 
 **অনুরোধে ঘরের নাম:** `purchaseDate`, `note`, `supplierReference`, `paidAmount` (`product.cost.view` দেখায়), `paymentMethod`, আর লাইনের জন্য `items.<itemId>.quantity` / `items.<itemId>.unitPrice` (`itemId` = লাইনের `id`)। লাইন বদলালে আর `paidAmount` আলাদা না দিলে, আগে পুরো পরিশোধ থাকলে (নগদ কেনা) নতুন মোটও পুরো পরিশোধ থাকে (বাকি রাখা অংশ বদলায় না); আংশিক/বাকি কেনায় `paidAmount` অপরিবর্তিত থাকে, তাই নতুন মোট কমলে বাড়তি পরিশোধ সরবরাহকারীর অগ্রিম হয়ে যায়। `paidAmount` মোটের বেশি হলে 400 `PAID_AMOUNT_TOO_LARGE`, অচেনা `paymentMethod`-এ 400 `PAYMENT_METHOD_UNKNOWN`। যেমন:
@@ -1605,6 +1606,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 | 404    | `PURCHASE_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `SUPPLIER_NOT_FOUND`                                | নেই বা অন্য ব্যবসার                         |
 | 404    | `SUPPLIER_PAYMENT_NOT_FOUND`                                                                   | নেই বা অন্য ব্যবসার                         |
 | 409    | `STOCK_INSUFFICIENT`                                                                           | স্টক শূন্যের নিচে নামত (`details`-এ উপলব্ধ)   |
+| 409    | `SUPPLIER_DUE_TOO_LARGE`                                                                       | কেনা বা সংশোধনে সরবরাহকারীর বাকি তার `creditLimit` ছাড়াত (`details`) |
 | 409    | `PURCHASE_ALREADY_VOID`                                                                        | বাতিল কেনায় বাতিল বা সংশোধন               |
 | 409    | `SUPPLIER_PAYMENT_ALREADY_VOID`                                                                | বাতিল পেমেন্টে বাতিল বা সংশোধন             |
 
@@ -3028,6 +3030,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
   "collection": "325750.00",
   "customerDue": "275000.00",
   "customerCreditLimit": "400000.00",
+  "supplierCreditLimit": "1500000.00",
   "expenses": "95000.00",
   "commissionReceived": "125000.00",
   "totalPurchase": "310000.00",
@@ -3056,6 +3059,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 }
 ```
 
+- **`supplierCreditLimit`** (নতুন ২০২৬-১২-২৪) = সব _active_ সরবরাহকারীর `creditLimit`-এর যোগফল, `null` যোগে ০; এটাও সময়-সীমার নয়। শুধু `supplier.due.view` থাকলে আসে।
 - **`customerCreditLimit`** = সব _active_ গ্রাহকের `creditLimit`-এর যোগফল, `customerDue`-র একই ভিত্তি; `creditLimit: null` (সীমা নেই) যোগে ০। `customerDue` এখনকার ব্যালেন্স, তাই এটাও সময়-সীমার নয়। dashboard এ দুটো তুলনা করে: `customerDue > customerCreditLimit` হলে লাল সংকেত। সীমাহীন গ্রাহকের বাকি `customerDue`-তে থাকে কিন্তু এই যোগে নয়।
 - **মজুদের হিসাব মেলে**: `শুরুর মূল্য + এই সময়ে কেনা − cogs ± সমন্বয় = শেষ মূল্য`। এক মাসের শেষ পরের মাসের শুরু; মাস বদলালে খরচ শূন্য হয় না। `openingStock*` মানে `from`-এর আগের দিনের শেষ, `closingStock*` মানে `to`-এর শেষ। `*StockQuantity` সব স্টকের (stock movements থেকে); `*StockValue` শুধু জানা-দামের ব্যাচের (দাম অজানা বস্তার মূল্য বসে না)।
 - **`costComplete: false`** মানে এই সময়ে এমন বস্তা ডেলিভারি হয়েছে যার ক্রয়মূল্য জানা নেই (দাম ছাড়া স্টক সমন্বয়ে ঢোকা, বা ব্যাচ-ব্যবস্থার আগের স্টক)। তখন `cogs` অসম্পূর্ণ, `grossProfit`/`netProfit` বেশি দেখাচ্ছে — যাচাই-করা নয়। `uncostedQuantityDelivered` (বস্তা) ও `uncostedDeliveryLines` (লাইন) দেখায় কতটা। frontend তখন সতর্কতা দেখায়; শূন্য `cogs`-কে যাচাই-করা ফল বলে দেখায় না। কোনো দাম বানিয়ে বসানো হয় না।
@@ -3828,6 +3832,7 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `PURCHASE_DATE_INVALID`                                                                           | 400       | `purchaseDate`                                                           | ক্যালেন্ডারে নেই এমন তারিখ (যেমন ৩০ ফেব্রুয়ারি)                                                                                                         |
 | `PURCHASE_DATE_IN_FUTURE`                                                                         | 400       | `purchaseDate`                                                           | আজকের (ব্যবসার সময়-অঞ্চলে) পরের তারিখ                                                                                                                 |
 | `PURCHASE_DATE_TOO_OLD`                                                                           | 400       | `purchaseDate`                                                           | `purchase.edit` ছাড়া শেষ ৭ দিনের (Settings) আগের তারিখ                                                                                              |
+| `SUPPLIER_DUE_TOO_LARGE`                                                                          | 409       | -                                                                        | বাকিতে কেনা (বা কেনার সংশোধন) সরবরাহকারীর `creditLimit` ছাড়াত; `details`: `creditLimit`, `currentBalance`, `balanceAfter` (শুধু `supplier.due.view` থাকলে) |
 | `PURCHASE_ALREADY_VOID`                                                                           | 409       | -                                                                        | বাতিল কেনা আবার বাতিল বা সংশোধনের চেষ্টা                                                                                                             |
 | `STOCK_INSUFFICIENT`                                                                              | 409       | সংশোধনে `items.<id>.quantity`, সমন্বয়ে `quantity`, বাতিলে নেই             | স্টক শূন্যের নিচে নামত; `details`: `productId`, `available`, `required`                                                                                |
 | `BATCH_NOT_FOUND`                                                                                 | 404       | নেই                                                                      | `GET inventory/batches/:id`: না-থাকা বা অন্য ব্যবসার ব্যাচ                                                                                             |

@@ -320,6 +320,13 @@ export class PurchasesService {
         });
         // Supplier before product, the same lock order every path uses.
         await this.supplierAccounts.lock(tx, access.businessId, supplier.id);
+        await this.supplierAccounts.assertWithinCreditLimit(
+          tx,
+          access.businessId,
+          supplier.id,
+          totalAmount.sub(paidAmount),
+          access.permissions,
+        );
         await this.ledger.apply(
           tx,
           access.businessId,
