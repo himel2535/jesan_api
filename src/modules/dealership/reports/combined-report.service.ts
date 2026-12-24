@@ -26,6 +26,7 @@ import {
   type ScopedDb,
 } from './report-helpers';
 import { combinedMoney } from './combined-money';
+import { supplierPosition } from './supplier-position';
 import { changeOf, periodFigures, previousWindow } from './report-comparison';
 import { REPORT_PRINT_LIMIT, reportTooLarge } from './report-window';
 
@@ -80,7 +81,8 @@ export function combinedDetail(from: string, to: string): Detail {
  * month or fiscal-year sheet. Every figure is an aggregate over active rows; independent reads run
  * together. Sections the caller may not see are not read at all, and their keys are dropped on the
  * server as well: bags bought need `purchase.view`, what they cost `product.cost.view`, commission
- * `commission.view`, the due `customer.due.view`, profit `profit.view` and cash `cashbook.view`.
+ * `commission.view`, the due `customer.due.view`, what suppliers are owed `supplier.due.view`,
+ * profit `profit.view` and cash `cashbook.view`.
  *
  * Months typed in Opening Balance (their 1st inside the window) join the totals, and their own
  * month row when the window is shown by month; they have no day and no records.
@@ -133,6 +135,7 @@ export class CombinedReportService {
       cashbook,
       before,
       money,
+      suppliers,
     ] = await Promise.all([
       db.delivery.groupBy({
         by: ['deliveryDate'],
@@ -205,6 +208,7 @@ export class CombinedReportService {
         commission: seesCommission,
       }),
       combinedMoney(db, access, range, detail === 'transaction'),
+      can('supplier.due.view') ? supplierPosition(db, from, to) : none,
     ]);
 
     // Rows: every day (or month) of the window, empty ones included, so the sheet has no gaps. A
@@ -363,6 +367,7 @@ export class CombinedReportService {
       totals,
       previous: { ...earlier, ...comparison.previous },
       change: comparison.change,
+      suppliers: suppliers ?? undefined,
       transactions:
         detail === 'transaction'
           ? {

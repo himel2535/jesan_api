@@ -100,6 +100,42 @@ export class SuppliersService {
     return { items: items.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
   }
 
+  /**
+   * What the business owes all its suppliers together, and what it bought and paid in all. Read
+   * from the balances every purchase and payment keeps up to date. Inactive suppliers count: the
+   * money is still owed. Due and advance are summed apart, so one supplier's advance never hides
+   * what another is owed: openingBalance + purchasedAmount - paidAmount = due - advance.
+   */
+  async summary(access: BusinessAccess) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const [all, owed, ahead] = await Promise.all([
+      db.supplier.aggregate({
+        _count: { _all: true },
+        _sum: { openingBalance: true, purchasedAmount: true, paidAmount: true },
+      }),
+      db.supplier.aggregate({
+        where: { currentBalance: { gt: 0 } },
+        _count: { _all: true },
+        _sum: { currentBalance: true },
+      }),
+      db.supplier.aggregate({
+        where: { currentBalance: { lt: 0 } },
+        _count: { _all: true },
+        _sum: { currentBalance: true },
+      }),
+    ]);
+    return {
+      supplierCount: all._count._all,
+      due: moneyString(owed._sum.currentBalance ?? toDecimal('0')),
+      dueCount: owed._count._all,
+      advance: moneyString((ahead._sum.currentBalance ?? toDecimal('0')).negated()),
+      advanceCount: ahead._count._all,
+      openingBalance: moneyString(all._sum.openingBalance ?? toDecimal('0')),
+      purchasedAmount: moneyString(all._sum.purchasedAmount ?? toDecimal('0')),
+      paidAmount: moneyString(all._sum.paidAmount ?? toDecimal('0')),
+    };
+  }
+
   async get(access: BusinessAccess, id: string) {
     const row = await this.prisma
       .forBusiness(access.businessId)

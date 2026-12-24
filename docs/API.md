@@ -175,6 +175,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
 | PATCH  | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`)                                | 200                                               |
 | GET    | `/b/:businessSlug/suppliers?search=&active=&page=`                                                                                    | হ্যাঁ                 | `supplier.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/suppliers/summary`                                                                                                  | হ্যাঁ                 | `supplier.due.view`                                                                                                     | 200                                               |
 | GET    | `/b/:businessSlug/suppliers/:id`                                                                                                      | হ্যাঁ                 | `supplier.view`                                                                                                         | 200                                               |
 | POST   | `/b/:businessSlug/suppliers`                                                                                                          | হ্যাঁ                 | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view`)                                                                    | 201                                               |
 | PATCH  | `/b/:businessSlug/suppliers/:id`                                                                                                      | হ্যাঁ                 | `supplier.manage` (+ বাকি/সীমায় `supplier.due.view` ও `supplier.balance.edit`, নিষ্ক্রিয়ে `supplier.deactivate`)          | 200                                               |
@@ -1017,6 +1018,22 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 - অনুমতি: `supplier.view`। `openingBalance`, `currentBalance`, `creditLimit`, `purchasedAmount`, `paidAmount` শুধু `supplier.due.view` থাকলে; না থাকলে ঘরগুলোই নেই।
 - বাকি: ধনাত্মক = আমরা সরবরাহকারীকে দেনা (বাকিতে কেনা); **ঋণাত্মক = অগ্রিম** (সরবরাহকারী আমাদের কাছে দেনা, যেমন advance payment)। `currentBalance = openingBalance + purchasedAmount − paidAmount`, সার্ভার নিজে হালনাগাদ রাখে (কেনা ও supplier payment-এ, নিচে)।
+- **সব সরবরাহকারী মিলিয়ে (নতুন ২০২৬-১২-২৪):** `GET suppliers/summary` (অনুমতি `supplier.due.view`, না থাকলে 403), কোনো query নেই:
+
+  ```json
+  {
+    "supplierCount": 4,
+    "due": "56000.00",
+    "dueCount": 2,
+    "advance": "3000.00",
+    "advanceCount": 1,
+    "openingBalance": "2000.00",
+    "purchasedAmount": "54000.00",
+    "paidAmount": "3000.00"
+  }
+  ```
+
+  নিষ্ক্রিয় সরবরাহকারীও ধরা (দেনা থেকেই যায়)। `due` = যাদের কাছে আমরা দেনা তাদের বাকির যোগফল (`dueCount` জন), `advance` = যাদের অগ্রিম দেওয়া তাদের যোগফল (ধনাত্মক সংখ্যা); একজনের অগ্রিম আরেকজনের বাকি ঢাকে না। সবসময় `openingBalance + purchasedAmount − paidAmount = due − advance`।
 - **`creditLimit` শুধু তথ্যের জন্য** (সরবরাহকারী কোম্পানি কত বাকি দেয় তা দেখার সুবিধা): কোনো কেনাকে এটা আটকায় না।
 
 `POST suppliers` (অনুমতি `supplier.manage`; নাম বাধ্যতামূলক):
@@ -2626,11 +2643,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 | `purchaseAmount`, `rows[].purchaseAmount`, `transactions.purchases[].amount` (আর `previous`/`change`-এর একই নামের ঘর)                                                                                                                | `product.cost.view` |
 | `commissionAmount`, `commissionCount`, `rows[].commissionAmount`, `transactions.commissions` (আর `previous`/`change`-এর একই নামের ঘর)                                                                                                | `commission.view`   |
 | `dueAtEnd`, `advanceAtEnd`                                                                                                                                                                                                           | `customer.due.view` |
+| `suppliers` (উত্তরের উপরের স্তরে; নিচে, নতুন ২০২৬-১২-২৪)                                                                                                                                                                             | `supplier.due.view` |
 | `profit` (`sales`, `cogs`, `grossProfit`, `expenses`, `commission`, `netProfit`, `cashFlowNet`, `bridge`, `costComplete` — `dashboard/finance-summary`-এর একই হিসাব; পুরো সূত্রটা পর্দায় লিখে দেখানোর জন্য প্রতিটা ঘর আসে, নতুন ২০২৬-১২-০৯) | `profit.view`       |
 | `cash` (`opening`, `in`, `out`, `closing` — নগদ, ব্যাংক ও অনির্ধারিত মিলিয়ে, `dashboard/cashbook`-এর একই হিসাব)                                                                                                                        | `cashbook.view`     |
 
 - `previous` = আগের সময়ের (`previousWindow`, উপরে) একই মোট, `from`/`to`-সহ; `change` = `totals`-এর প্রতিটা সংখ্যার শতাংশে বদল (এক দশমিক, আগেরটা শূন্য হলে `null`)। `dueAtEnd`, `profit`, `cash` ও ভাগগুলোর (`collectionByMethod`, `expenseByCategory`) তুলনা নেই।
 - `dueAtEnd` / `advanceAtEnd` (**বদলেছে ২০২৬-১২-০৯**): `to`-এর দিন শেষে প্রতিটা গ্রাহকের নিজের ব্যালেন্স (এখনকার ব্যালেন্স থেকে `to`-এর পরের ডেলিভারি বাদ ও আদায় যোগ করে), তারপর ধনাত্মকগুলোর যোগফল `dueAtEnd` আর ঋণাত্মকগুলোর (পরম মান) যোগফল `advanceAtEnd`। একজনের অগ্রিম আরেকজনের বাকি কাটে না। আগে সব গ্রাহকের ব্যালেন্স একসাথে নেট হতো, ফলে বাকি কম দেখাত আর অগ্রিম থাকলে ঋণাত্মকও হতে পারত।
+- `suppliers` (**নতুন ২০২৬-১২-২৪**, সব `detail`-এ): `totals{ dueAtStart, advanceAtStart, opening, purchased, paidAtPurchase, paidLater, paid, closing, dueAtEnd, dueCount, advanceAtEnd, advanceCount }` আর `items[{ supplier{id,code,nameEn,nameBn}, opening, purchased, paid, closing }]` (বেশি বাকি আগে; যার চারটাই শূন্য সে নেই; সর্বোচ্চ ২০০০)। `opening`/`closing` চিহ্নসহ (ঋণাত্মক = অগ্রিম), `paid` = `paidAtPurchase` (কেনার সময়) + `paidLater` (পরের পেমেন্ট)। প্রতি সারিতে ও মোটে `opening + purchased − paid = closing`, আর `closing = dueAtEnd − advanceAtEnd`। হিসাব এখনকার ব্যালেন্স থেকে পেছনে গিয়ে, তাই আজ শেষ হওয়া সময়ে `suppliers/summary`-র সঙ্গে হুবহু মেলে। নিষ্ক্রিয় সরবরাহকারীও ধরা। opening-balances-এ টাইপ করা মাস এখানে নেই (ওগুলোর সরবরাহকারী নেই), তাই ওই মাস থাকলে `totals.purchaseAmount` এর চেয়ে বেশি হতে পারে।
 - `[from, to]`-এর ভেতরের opening-balances মাস `totals`-এ যোগ হয়, আর `detail=month` হলে নিজের মাসের সারিতে; `day`/`transaction`-এ `openingRow`-এ (একটা আলাদা সারি, `key: "opening"`), যাতে `rows` + `openingRow` = `totals`। সংখ্যাগুলো (`*Count`) শুধু সফটওয়্যারের রেকর্ড।
 - `detail=month`-এ প্রথম যে মাসে কোনো রেকর্ড বা opening-balances মাস আছে, তার আগের ফাঁকা মাসগুলো `rows`-এ আসে না (শেষ মাস সবসময় থাকে)। তাই "সব সময়" (`from=2000-01-01`) বছরের পর বছর ফাঁকা মাস দিয়ে শুরু হয় না; মোট বদলায় না।
 - `transaction`-এ প্রতিটা তালিকা সর্বোচ্চ ২০০০; কোনোটা বেশি হলে 400 `REPORT_TOO_LARGE` (`details.total` = সবচেয়ে লম্বা তালিকার সংখ্যা, অন্তত ২০০১)।
