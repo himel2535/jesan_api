@@ -465,8 +465,8 @@ model Supplier {
   /// The principal supplier of a dealership (one per business, enforced by a
   /// partial unique index in the migration).
   isPrincipal     Boolean  @default(false) @map("is_principal")
-  /// Null means no limit. Informational only: a purchase on credit is never
-  /// blocked by it (owner's decision, 2026-12-15).
+  /// Null means no limit. A purchase whose unpaid part would take the due above it
+  /// is refused, for everyone (owner's decision, 2026-12-24).
   creditLimit     Decimal? @map("credit_limit") @db.Decimal(14, 2)
   /// Positive: we owe the supplier. Negative: an advance we paid ahead of purchases.
   openingBalance  Decimal  @default(0) @map("opening_balance") @db.Decimal(14, 2)

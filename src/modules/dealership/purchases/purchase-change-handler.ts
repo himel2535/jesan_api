@@ -25,7 +25,7 @@ import { DealershipConfig, parseDealershipConfig } from '../dealership.config';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
 import { StockEntry, StockLedger, quantityString, stockInsufficient } from '../stock/stock-ledger';
 import { InventoryCostingService } from '../stock/inventory-costing.service';
-import { SupplierAccounts } from './supplier-accounts';
+import { SupplierAccounts, passesCreditLimit } from './supplier-accounts';
 import { QUANTITY_PATTERN } from './dto/requests';
 import { PURCHASE_COUNTER_TABLE, fitsUnit, lineTotalOf } from './purchases.service';
 import { accountImpact, proposedAccountId } from '../accounts/payment-account-changes';
@@ -412,7 +412,7 @@ export class PurchaseChangeHandler implements ChangeHandler {
     if (!balanceDelta.isZero()) {
       const supplier = await tx.supplier.findUniqueOrThrow({
         where: { id: state.supplierId },
-        select: { currentBalance: true },
+        select: { currentBalance: true, creditLimit: true },
       });
       lines.push({
         key: 'supplier.currentBalance',
@@ -421,6 +421,9 @@ export class PurchaseChangeHandler implements ChangeHandler {
         after: moneyString(supplier.currentBalance.add(balanceDelta)),
         delta: signedMoney(balanceDelta),
         visibleWith: 'supplier.due.view',
+        ...(passesCreditLimit(supplier, balanceDelta)
+          ? { note: 'Over the supplier’s credit limit: this change will be refused.' }
+          : {}),
       });
     }
 
@@ -463,6 +466,18 @@ export class PurchaseChangeHandler implements ChangeHandler {
     const today = todayIn(state.timezone);
     const reason = ctx.reason || null;
     const paymentAccountId = await this.nextAccount(tx, ctx, state, next, values);
+    const totalAmount = this.totalOf(state.lines, next.quantities, next.prices);
+    const stateTotalAmount = this.totalOf(state.lines, new Map(), new Map());
+
+    // A correction may not add due past the supplier's credit limit either. Supplier
+    // before product, the lock order every path uses.
+    await this.supplierAccounts.assertWithinCreditLimit(
+      tx,
+      ctx.businessId,
+      state.supplierId,
+      totalAmount.sub(stateTotalAmount).sub(next.paidAmount.sub(state.paidAmount)),
+      ctx.permissions,
+    );
 
     // Stock: only the difference, dated the day of the correction.
     const entries: StockEntry[] = state.lines
@@ -516,8 +531,6 @@ export class PurchaseChangeHandler implements ChangeHandler {
       (sum, line) => sum.add(next.quantities.get(line.id) ?? line.quantity),
       ZERO,
     );
-    const totalAmount = this.totalOf(state.lines, next.quantities, next.prices);
-    const stateTotalAmount = this.totalOf(state.lines, new Map(), new Map());
     await tx.purchase.update({
       where: { id },
       data: {

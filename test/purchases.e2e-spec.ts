@@ -525,6 +525,169 @@ describe.skipIf(!hasDatabase)('purchases', () => {
     });
   });
 
+  describe('the supplier’s credit limit', () => {
+    let opc = '';
+    /** A supplier we may owe 10,000 and already owe 6,000. */
+    const supplier = async (creditLimit: string | null = '10000') =>
+      (
+        (
+          await send(t.server, 'post', path('suppliers'), who('owner'), {
+            nameEn: `Limit ${String(Math.random()).slice(2, 10)}`,
+            nameBn: 'সীমা',
+            openingBalance: '6000',
+            ...(creditLimit ? { creditLimit } : {}),
+          }).expect(201)
+        ).body as { id: string }
+      ).id;
+    const dueOf = async (id: string) =>
+      (
+        await t.prisma.forBusiness(shop.id).supplier.findUniqueOrThrow({
+          where: { id },
+          select: { currentBalance: true },
+        })
+      ).currentBalance.toFixed(2);
+    /** Bags at 100 each. */
+    const bags = (quantity: string) => [{ productId: opc, quantity, unitPrice: '100' }];
+    const tooLarge = { code: 'SUPPLIER_DUE_TOO_LARGE' };
+
+    beforeAll(async () => {
+      opc = await newProduct();
+    });
+
+    it('lets the due reach the limit exactly, then refuses one Taka more and saves nothing', async () => {
+      const supplierId = await supplier();
+      await buy('manager', bags('40'), { supplierId, paidAmount: '0' }).expect(201);
+      expect(await dueOf(supplierId)).toBe('10000.00');
+      const stock = (await stockOf(opc)).stock;
+
+      const refused = await buy('owner', bags('1'), { supplierId, paidAmount: '99' }).expect(409);
+      expect(refused.body).toMatchObject({
+        ...tooLarge,
+        details: {
+          creditLimit: '10000.00',
+          currentBalance: '10000.00',
+          balanceAfter: '10001.00',
+        },
+      });
+      expect(refused.body).not.toHaveProperty('field');
+      expect(await dueOf(supplierId)).toBe('10000.00');
+      expect((await stockOf(opc)).stock).toBe(stock);
+    });
+
+    it('counts only the unpaid part, and never stops a cash purchase', async () => {
+      const supplierId = await supplier();
+      await buy('manager', bags('100'), { supplierId, paidAmount: '5999' }).expect(409);
+      await buy('manager', bags('100'), { supplierId, paidAmount: '6000' }).expect(201);
+      expect(await dueOf(supplierId)).toBe('10000.00');
+      // The limit is lowered below what is already owed: cash still buys.
+      await send(t.server, 'patch', path(`suppliers/${supplierId}`), who('owner'), {
+        creditLimit: '1000',
+        reason: 'limit lowered',
+      }).expect(200);
+      await buy('manager', bags('500'), { supplierId }).expect(201);
+      await buy('manager', bags('1'), { supplierId, paidAmount: '0' }).expect(409);
+    });
+
+    it('does not limit a supplier with no limit set', async () => {
+      const supplierId = await supplier(null);
+      await buy('manager', bags('9000'), { supplierId, paidAmount: '0' }).expect(201);
+      expect(await dueOf(supplierId)).toBe('906000.00');
+    });
+
+    it('lets only one of two purchases into the last room, whoever is first', async () => {
+      const supplierId = await supplier();
+      const results = await Promise.all(
+        [1, 2, 3].map(() => buy('manager', bags('30'), { supplierId, paidAmount: '0' })),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+      expect(await dueOf(supplierId)).toBe('9000.00');
+    });
+
+    it('hides the numbers from someone who may not see supplier dues', async () => {
+      const supplierId = await supplier();
+      const role = (
+        await t.prisma.client.rolePermission.findMany({
+          where: { businessId: shop.id, role: { key: 'salesman' } },
+          select: { permissionKey: true },
+        })
+      ).map((row) => row.permissionKey);
+      await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+        permissions: ['purchase.view', 'purchase.create', 'product.cost.view', 'supplier.view'],
+      }).expect(200);
+      t.resolver.clear();
+      const refused = await buy('salesman', bags('50'), { supplierId, paidAmount: '0' }).expect(
+        409,
+      );
+      expect(refused.body).toMatchObject(tooLarge);
+      expect(refused.body).not.toHaveProperty('details');
+      await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+        permissions: role,
+      }).expect(200);
+      t.resolver.clear();
+    });
+
+    it('holds for corrections too: more due is refused, less due is always fine', async () => {
+      const supplierId = await supplier();
+      const bought = (
+        await buy('manager', bags('40'), { supplierId, paidAmount: '1000' }).expect(201)
+      ).body as PurchaseBody;
+      expect(await dueOf(supplierId)).toBe('9000.00');
+      const line = bought.items[0]?.id ?? '';
+      const correct = (body: object) =>
+        send(t.server, 'patch', path(`purchases/${bought.id}`), who('ownerRole'), {
+          reason: 'typed wrong',
+          ...body,
+        });
+
+      const stock = (await stockOf(opc)).stock;
+      const more = await correct({ items: [{ id: line, quantity: '51' }] }).expect(409);
+      expect(more.body).toMatchObject({ ...tooLarge, details: { balanceAfter: '10100.00' } });
+      await correct({ items: [{ id: line, quantity: '55' }], paidAmount: '0' }).expect(409);
+      expect(await dueOf(supplierId)).toBe('9000.00');
+      expect((await stockOf(opc)).stock).toBe(stock);
+
+      // A request that would pass it says so in its preview, and approving it is refused.
+      const request_ = (
+        await send(t.server, 'post', path('change-requests'), who('manager'), {
+          entityType: 'purchase',
+          entityId: bought.id,
+          kind: 'edit',
+          reason: 'More bags came',
+          proposedChange: { [`items.${line}.quantity`]: '60' },
+        }).expect(201)
+      ).body as { id: string };
+      const shown = await get(
+        t.server,
+        path(`change-requests/${request_.id}`),
+        who('ownerRole'),
+      ).expect(200);
+      expect(JSON.stringify(shown.body)).toContain('Over the supplier’s credit limit');
+      const approved = await send(
+        t.server,
+        'post',
+        path(`change-requests/${request_.id}/approve`),
+        who('ownerRole'),
+      ).expect(409);
+      expect(approved.body).toMatchObject(tooLarge);
+      await send(
+        t.server,
+        'post',
+        path(`change-requests/${request_.id}/reject`),
+        who('ownerRole'),
+        { note: 'over the limit' },
+      ).expect(200);
+
+      // Already over a lowered limit: a note or a smaller purchase is still fine.
+      await send(t.server, 'patch', path(`suppliers/${supplierId}`), who('owner'), {
+        creditLimit: '2000',
+        reason: 'limit lowered',
+      }).expect(200);
+      await correct({ note: 'seen' }).expect(200);
+      await correct({ items: [{ id: line, quantity: '30' }] }).expect(200);
+      expect(await dueOf(supplierId)).toBe('8000.00');
+    });
+  });
+
   describe('reading purchases', () => {
     it('lists ten per page, newest first, with filters', async () => {
       const shopList = await data.createBusiness('buy-list');

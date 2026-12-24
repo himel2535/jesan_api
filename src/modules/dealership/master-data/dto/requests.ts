@@ -282,7 +282,7 @@ export class CreateSupplierDto {
   @Matches(SIGNED_MONEY_PATTERN, { message: `openingBalance ${SIGNED_MONEY_MESSAGE}` })
   openingBalance?: string;
 
-  /** Needs supplier.due.view. Leave out (or null) for no limit; informational only. */
+  /** Needs supplier.due.view. Leave out (or null) for no limit; purchases on credit stop at it. */
   @IsOptional()
   @IsString()
   @Matches(MONEY_PATTERN, { message: `creditLimit ${MONEY_MESSAGE}` })

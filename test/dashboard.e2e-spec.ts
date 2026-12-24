@@ -398,6 +398,58 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
     });
   });
 
+  describe('supplier credit limit total', () => {
+    const total = async (who_: string) =>
+      (
+        (
+          await get(
+            t.server,
+            path(`dashboard/finance-summary?from=${TODAY}&to=${TODAY}`),
+            who(who_),
+          ).expect(200)
+        ).body as { supplierCreditLimit?: string }
+      ).supplierCreditLimit;
+
+    it('adds the limit of each active supplier, skips no-limit and inactive ones, and needs supplier.due.view', async () => {
+      const before = Number(await total('owner'));
+      const withLimit = async (creditLimit: string | null) =>
+        (
+          await send(t.server, 'post', path('suppliers'), who('owner'), {
+            nameEn: `Limit ${String(Math.random()).slice(2, 10)}`,
+            nameBn: 'সীমা',
+            ...(creditLimit ? { creditLimit } : {}),
+          }).expect(201)
+        ).body as { id: string };
+      await withLimit('500000');
+      await withLimit(null);
+      const retired = await withLimit('70000');
+      expect(Number(await total('owner')) - before).toBe(570000);
+      await send(t.server, 'patch', path(`suppliers/${retired.id}`), who('owner'), {
+        isActive: false,
+        reason: 'closed',
+      }).expect(200);
+      expect(Number(await total('owner')) - before).toBe(500000);
+
+      // Take supplier.due.view from the manager: the field is absent, not zero.
+      const held = (
+        await t.prisma.client.rolePermission.findMany({
+          where: { businessId: shop.id, role: { key: 'manager' } },
+          select: { permissionKey: true },
+        })
+      ).map((row) => row.permissionKey);
+      expect(await total('manager')).toBe(await total('owner'));
+      const grant = (permissions: string[]) =>
+        send(t.server, 'put', path('roles/manager/permissions'), who('owner'), {
+          permissions,
+        }).expect(200);
+      await grant(held.filter((key) => key !== 'supplier.due.view'));
+      t.resolver.clear();
+      expect(await total('manager')).toBeUndefined();
+      await grant(held);
+      t.resolver.clear();
+    });
+  });
+
   describe('dashboard settings', () => {
     const settingsPath = 'dashboard/settings';
 
