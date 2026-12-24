@@ -87,6 +87,15 @@ export class FundService {
       where: { businessId, status: 'active' },
       _sum: { amount: true },
     });
+    const openingMonthsNet = await this.openingMonths(db, businessId);
+    const sumOf = (direction: string) =>
+      ledger.find((row) => row.direction === direction)?._sum.amount ?? ZERO;
+    const ledgerNet = sumOf('in').sub(sumOf('out'));
+    return { total: ledgerNet.add(openingMonthsNet), ledgerNet, openingMonthsNet };
+  }
+
+  /** The typed pre-platform months as one lump (`FundBalance.openingMonthsNet`). */
+  async openingMonths(db: Db, businessId: string): Promise<Prisma.Decimal> {
     const opening = await db.openingBalance.aggregate({
       where: { businessId },
       _sum: {
@@ -96,14 +105,10 @@ export class FundService {
         expenseAmount: true,
       },
     });
-    const sumOf = (direction: string) =>
-      ledger.find((row) => row.direction === direction)?._sum.amount ?? ZERO;
-    const ledgerNet = sumOf('in').sub(sumOf('out'));
-    const openingMonthsNet = (opening._sum.collectionAmount ?? ZERO)
+    return (opening._sum.collectionAmount ?? ZERO)
       .add(opening._sum.commissionAmount ?? ZERO)
       .sub(opening._sum.purchaseAmount ?? ZERO)
       .sub(opening._sum.expenseAmount ?? ZERO);
-    return { total: ledgerNet.add(openingMonthsNet), ledgerNet, openingMonthsNet };
   }
 
   /**

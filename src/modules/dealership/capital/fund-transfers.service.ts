@@ -108,6 +108,34 @@ function emptyLine(): LoanLine {
   return { lent: ZERO, repaidToUs: ZERO, borrowed: ZERO, repaidByUs: ZERO, net: ZERO };
 }
 
+/** The transfers between two businesses added up by what they were for. */
+interface LoanRow {
+  counterpartBusinessId: string;
+  kind: string;
+  side: string;
+  _sum: { amount: Prisma.Decimal | null };
+}
+
+/** The loan account with each business, from its loans and repayments (capital is not a loan). */
+export function loanLinesOf(rows: LoanRow[]): Map<string, LoanLine> {
+  const lines = new Map<string, LoanLine>();
+  for (const row of rows) {
+    if (row.kind === 'capital') continue;
+    const line = lines.get(row.counterpartBusinessId) ?? emptyLine();
+    const amount = row._sum.amount ?? ZERO;
+    if (row.kind === 'loan' && row.side === 'out') line.lent = line.lent.add(amount);
+    else if (row.kind === 'repayment' && row.side === 'in')
+      line.repaidToUs = line.repaidToUs.add(amount);
+    else if (row.kind === 'loan' && row.side === 'in') line.borrowed = line.borrowed.add(amount);
+    else line.repaidByUs = line.repaidByUs.add(amount);
+    lines.set(row.counterpartBusinessId, line);
+  }
+  for (const line of lines.values()) {
+    line.net = line.lent.sub(line.repaidToUs).sub(line.borrowed).add(line.repaidByUs);
+  }
+  return lines;
+}
+
 /**
  * Money moved between the owner's businesses. A transfer is two rows, one in each business
  * (`side` out and in) sharing a `pairId`, and two ledger lines (`transfer_out`, `transfer_in`),
@@ -495,21 +523,7 @@ export class FundTransfersService {
       },
       _sum: { amount: true },
     });
-    const lines = new Map<string, LoanLine>();
-    for (const row of rows) {
-      const line = lines.get(row.counterpartBusinessId) ?? emptyLine();
-      const amount = row._sum.amount ?? ZERO;
-      if (row.kind === 'loan' && row.side === 'out') line.lent = line.lent.add(amount);
-      else if (row.kind === 'repayment' && row.side === 'in')
-        line.repaidToUs = line.repaidToUs.add(amount);
-      else if (row.kind === 'loan' && row.side === 'in') line.borrowed = line.borrowed.add(amount);
-      else line.repaidByUs = line.repaidByUs.add(amount);
-      lines.set(row.counterpartBusinessId, line);
-    }
-    for (const line of lines.values()) {
-      line.net = line.lent.sub(line.repaidToUs).sub(line.borrowed).add(line.repaidByUs);
-    }
-    return lines;
+    return loanLinesOf(rows);
   }
 
   /** The loan balances with every other business, with their names. */

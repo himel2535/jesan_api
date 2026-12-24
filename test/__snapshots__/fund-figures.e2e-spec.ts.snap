@@ -1,0 +1,592 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`capital and fund page > a business with nothing in it 1`] = `
+{
+  "asOf": "2027-07-01",
+  "assets": {
+    "customerReceivable": "0.00",
+    "fund": "0.00",
+    "interBusinessReceivable": "0.00",
+    "stock": "0.00",
+    "supplierAdvance": "0.00",
+    "total": "0.00",
+  },
+  "capital": {
+    "invested": "0.00",
+    "net": "0.00",
+    "transferredIn": "0.00",
+    "transferredOut": "0.00",
+    "withdrawn": "0.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bank",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bkash",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cash",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "nagad",
+        "net": "0.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "0.00",
+    "openingMonthsNet": "0.00",
+    "total": "0.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "0.00",
+    "interBusinessPayable": "0.00",
+    "supplierPayable": "0.00",
+    "total": "0.00",
+  },
+  "netWorth": "0.00",
+  "profitCheck": {
+    "balanced": true,
+    "customerOpeningBalances": "0.00",
+    "difference": "0.00",
+    "expectedRetained": "0.00",
+    "manualNet": "0.00",
+    "netProfit": "0.00",
+    "openingMonthsCreditSales": "0.00",
+    "retained": "0.00",
+    "supplierOpeningBalances": "0.00",
+  },
+  "retained": "0.00",
+  "safeToMove": "0.00",
+  "stock": {
+    "costComplete": true,
+    "uncostedQuantity": "0.000",
+    "value": "0.00",
+  },
+}
+`;
+
+exports[`capital and fund page > on the first minutes of a fiscal year in Dhaka, still 30 June in UTC 1`] = `
+{
+  "asOf": "2027-07-01",
+  "assets": {
+    "customerReceivable": "229782.00",
+    "fund": "1247786.00",
+    "interBusinessReceivable": "30000.00",
+    "stock": "855035.00",
+    "supplierAdvance": "64200.00",
+    "total": "2426803.00",
+  },
+  "capital": {
+    "invested": "1120000.00",
+    "net": "1127000.00",
+    "transferredIn": "25000.00",
+    "transferredOut": "6000.00",
+    "withdrawn": "12000.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "98765.00",
+        "in": "564765.00",
+        "method": "bank",
+        "net": "560365.00",
+        "out": "4400.00",
+      },
+      {
+        "available": "12345.00",
+        "in": "12345.00",
+        "method": "bkash",
+        "net": "12345.00",
+        "out": "0.00",
+      },
+      {
+        "available": "651620.00",
+        "in": "1082625.00",
+        "method": "cash",
+        "net": "-336480.00",
+        "out": "1419105.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "23456.00",
+        "in": "23456.00",
+        "method": "nagad",
+        "net": "23456.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "17300.00",
+        "method": "unassigned",
+        "net": "17300.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "276986.00",
+    "openingMonthsNet": "970800.00",
+    "total": "1247786.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "1200.00",
+    "interBusinessPayable": "0.00",
+    "supplierPayable": "0.00",
+    "total": "1200.00",
+  },
+  "netWorth": "2425603.00",
+  "profitCheck": {
+    "balanced": false,
+    "customerOpeningBalances": "5800.00",
+    "difference": "248497.00",
+    "expectedRetained": "1050106.00",
+    "manualNet": "-430.00",
+    "netProfit": "1135376.00",
+    "openingMonthsCreditSales": "85000.00",
+    "retained": "1298603.00",
+    "supplierOpeningBalances": "6500.00",
+  },
+  "retained": "1298603.00",
+  "safeToMove": "1247786.00",
+  "stock": {
+    "costComplete": false,
+    "uncostedQuantity": "2.000",
+    "value": "855035.00",
+  },
+}
+`;
+
+exports[`capital and fund page > where the neighbour stands > loans 1`] = `
+{
+  "items": [
+    {
+      "borrowed": "40000.00",
+      "counterpart": {
+        "nameBn": "দোকান pages",
+        "nameEn": "Shop pages",
+        "slug": "the-shop",
+      },
+      "lent": "0.00",
+      "net": "-30000.00",
+      "repaidByUs": "10000.00",
+      "repaidToUs": "0.00",
+    },
+  ],
+  "payable": "30000.00",
+  "receivable": "0.00",
+}
+`;
+
+exports[`capital and fund page > where the neighbour stands > position 1`] = `
+{
+  "asOf": "2026-11-20",
+  "assets": {
+    "customerReceivable": "250001.00",
+    "fund": "-289001.00",
+    "interBusinessReceivable": "0.00",
+    "stock": "200000.00",
+    "supplierAdvance": "0.00",
+    "total": "161000.00",
+  },
+  "capital": {
+    "invested": "0.00",
+    "net": "-19000.00",
+    "transferredIn": "6000.00",
+    "transferredOut": "25000.00",
+    "withdrawn": "0.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bank",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bkash",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "-289001.00",
+        "in": "145999.00",
+        "method": "cash",
+        "net": "-289001.00",
+        "out": "435000.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "nagad",
+        "net": "0.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "-289001.00",
+    "openingMonthsNet": "0.00",
+    "total": "-289001.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "0.00",
+    "interBusinessPayable": "30000.00",
+    "supplierPayable": "0.00",
+    "total": "30000.00",
+  },
+  "netWorth": "131000.00",
+  "profitCheck": null,
+  "retained": "150000.00",
+  "safeToMove": "0.00",
+  "stock": {
+    "costComplete": true,
+    "uncostedQuantity": "0.000",
+    "value": "200000.00",
+  },
+}
+`;
+
+exports[`capital and fund page > where the neighbour stands > settings 1`] = `
+{
+  "fundBalance": "-289001.00",
+  "fundControl": "off",
+}
+`;
+
+exports[`capital and fund page > where the neighbour stands > with the check 1`] = `
+{
+  "asOf": "2026-11-20",
+  "assets": {
+    "customerReceivable": "250001.00",
+    "fund": "-289001.00",
+    "interBusinessReceivable": "0.00",
+    "stock": "200000.00",
+    "supplierAdvance": "0.00",
+    "total": "161000.00",
+  },
+  "capital": {
+    "invested": "0.00",
+    "net": "-19000.00",
+    "transferredIn": "6000.00",
+    "transferredOut": "25000.00",
+    "withdrawn": "0.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bank",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "bkash",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "-289001.00",
+        "in": "145999.00",
+        "method": "cash",
+        "net": "-289001.00",
+        "out": "435000.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "nagad",
+        "net": "0.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "-289001.00",
+    "openingMonthsNet": "0.00",
+    "total": "-289001.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "0.00",
+    "interBusinessPayable": "30000.00",
+    "supplierPayable": "0.00",
+    "total": "30000.00",
+  },
+  "netWorth": "131000.00",
+  "profitCheck": {
+    "balanced": true,
+    "customerOpeningBalances": "0.00",
+    "difference": "0.00",
+    "expectedRetained": "150000.00",
+    "manualNet": "0.00",
+    "netProfit": "150000.00",
+    "openingMonthsCreditSales": "0.00",
+    "retained": "150000.00",
+    "supplierOpeningBalances": "0.00",
+  },
+  "retained": "150000.00",
+  "safeToMove": "0.00",
+  "stock": {
+    "costComplete": true,
+    "uncostedQuantity": "0.000",
+    "value": "200000.00",
+  },
+}
+`;
+
+exports[`capital and fund page > where the shop stands > loans 1`] = `
+{
+  "items": [
+    {
+      "borrowed": "0.00",
+      "counterpart": {
+        "nameBn": "দোকান pages-next",
+        "nameEn": "Shop pages-next",
+        "slug": "the-neighbour",
+      },
+      "lent": "40000.00",
+      "net": "30000.00",
+      "repaidByUs": "0.00",
+      "repaidToUs": "10000.00",
+    },
+  ],
+  "payable": "0.00",
+  "receivable": "30000.00",
+}
+`;
+
+exports[`capital and fund page > where the shop stands > position 1`] = `
+{
+  "asOf": "2026-11-20",
+  "assets": {
+    "customerReceivable": "229782.00",
+    "fund": "1247786.00",
+    "interBusinessReceivable": "30000.00",
+    "stock": "855035.00",
+    "supplierAdvance": "64200.00",
+    "total": "2426803.00",
+  },
+  "capital": {
+    "invested": "1120000.00",
+    "net": "1127000.00",
+    "transferredIn": "25000.00",
+    "transferredOut": "6000.00",
+    "withdrawn": "12000.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "98765.00",
+        "in": "564765.00",
+        "method": "bank",
+        "net": "560365.00",
+        "out": "4400.00",
+      },
+      {
+        "available": "12345.00",
+        "in": "12345.00",
+        "method": "bkash",
+        "net": "12345.00",
+        "out": "0.00",
+      },
+      {
+        "available": "651620.00",
+        "in": "1082625.00",
+        "method": "cash",
+        "net": "-336480.00",
+        "out": "1419105.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "23456.00",
+        "in": "23456.00",
+        "method": "nagad",
+        "net": "23456.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "17300.00",
+        "method": "unassigned",
+        "net": "17300.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "276986.00",
+    "openingMonthsNet": "970800.00",
+    "total": "1247786.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "1200.00",
+    "interBusinessPayable": "0.00",
+    "supplierPayable": "0.00",
+    "total": "1200.00",
+  },
+  "netWorth": "2425603.00",
+  "profitCheck": null,
+  "retained": "1298603.00",
+  "safeToMove": "1247786.00",
+  "stock": {
+    "costComplete": false,
+    "uncostedQuantity": "2.000",
+    "value": "855035.00",
+  },
+}
+`;
+
+exports[`capital and fund page > where the shop stands > settings 1`] = `
+{
+  "fundBalance": "1247786.00",
+  "fundControl": "off",
+}
+`;
+
+exports[`capital and fund page > where the shop stands > with the check 1`] = `
+{
+  "asOf": "2026-11-20",
+  "assets": {
+    "customerReceivable": "229782.00",
+    "fund": "1247786.00",
+    "interBusinessReceivable": "30000.00",
+    "stock": "855035.00",
+    "supplierAdvance": "64200.00",
+    "total": "2426803.00",
+  },
+  "capital": {
+    "invested": "1120000.00",
+    "net": "1127000.00",
+    "transferredIn": "25000.00",
+    "transferredOut": "6000.00",
+    "withdrawn": "12000.00",
+  },
+  "fund": {
+    "byMethod": [
+      {
+        "available": "98765.00",
+        "in": "564765.00",
+        "method": "bank",
+        "net": "560365.00",
+        "out": "4400.00",
+      },
+      {
+        "available": "12345.00",
+        "in": "12345.00",
+        "method": "bkash",
+        "net": "12345.00",
+        "out": "0.00",
+      },
+      {
+        "available": "651620.00",
+        "in": "1082625.00",
+        "method": "cash",
+        "net": "-336480.00",
+        "out": "1419105.00",
+      },
+      {
+        "available": "0.00",
+        "in": "0.00",
+        "method": "cheque",
+        "net": "0.00",
+        "out": "0.00",
+      },
+      {
+        "available": "23456.00",
+        "in": "23456.00",
+        "method": "nagad",
+        "net": "23456.00",
+        "out": "0.00",
+      },
+      {
+        "available": "0.00",
+        "in": "17300.00",
+        "method": "unassigned",
+        "net": "17300.00",
+        "out": "0.00",
+      },
+    ],
+    "ledgerNet": "276986.00",
+    "openingMonthsNet": "970800.00",
+    "total": "1247786.00",
+  },
+  "fundControl": "off",
+  "liabilities": {
+    "customerAdvance": "1200.00",
+    "interBusinessPayable": "0.00",
+    "supplierPayable": "0.00",
+    "total": "1200.00",
+  },
+  "netWorth": "2425603.00",
+  "profitCheck": {
+    "balanced": false,
+    "customerOpeningBalances": "5800.00",
+    "difference": "248497.00",
+    "expectedRetained": "1050106.00",
+    "manualNet": "-430.00",
+    "netProfit": "1135376.00",
+    "openingMonthsCreditSales": "85000.00",
+    "retained": "1298603.00",
+    "supplierOpeningBalances": "6500.00",
+  },
+  "retained": "1298603.00",
+  "safeToMove": "1247786.00",
+  "stock": {
+    "costComplete": false,
+    "uncostedQuantity": "2.000",
+    "value": "855035.00",
+  },
+}
+`;
