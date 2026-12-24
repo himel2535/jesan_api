@@ -47,6 +47,8 @@ export class MovementResponse {
   @Expose() balanceAfter!: string;
   @Expose() movementDate!: string;
   @Expose() @Type(() => MovementSource) source!: MovementSource;
+  /** Per unit, from the purchase's line as it stands now; null when no purchase caused it. */
+  @VisibleWith('product.cost.view') purchaseUnitPrice!: string | null;
   @Expose() reason!: string | null;
   @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
   @Expose() createdAt!: string;

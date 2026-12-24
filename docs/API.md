@@ -1483,6 +1483,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "balanceAfter": "497",
       "movementDate": "2026-11-18",
       "source": { "type": "adjustment", "id": null, "code": null },
+      "purchaseUnitPrice": null,
       "reason": "Three bags torn while unloading",
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
       "createdAt": "2026-11-18T17:11:13.298Z"
@@ -1498,6 +1499,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "id": "01a1efa4-1f90-77eb-ae86-9f04b328a9f9",
         "code": "PUR-0001"
       },
+      "purchaseUnitPrice": "570.00",
       "reason": null,
       "createdBy": { "id": "01a1efa4-1e61-737e-a3b3-3e0915c6513c", "name": "Rahim Uddin" },
       "createdAt": "2026-11-18T17:11:13.050Z"
@@ -1511,6 +1513,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 - `quantity` চিহ্নসহ।
 - `balanceAfter` হলো এই movement-এর পরের স্টক।
+- `purchaseUnitPrice` হলো ঐ কেনায় এই পণ্যের প্রতি এককের দাম (`purchase`, `purchase_edit`, `purchase_void`-এ), সংশোধন হলে **এখনকার** দাম; কেনা ছাড়া অন্য সারিতে `null`। `product.cost.view` না থাকলে ফিল্ডটাই থাকে না।
 - `movementDate` হলো যে ব্যবসার দিনে গোনা হয়: কেনায় কেনার তারিখ, বাতিল, সংশোধন বা সমন্বয়ে সেই দিন।
 
 ### `POST stock/adjustments`: স্টক সমন্বয়
