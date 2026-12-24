@@ -9,6 +9,7 @@ import { AuthModule } from './core/auth/auth.module';
 import { JwtAuthGuard } from './core/auth/jwt-auth.guard';
 import { GlobalRateLimitGuard } from './core/common/global-rate-limit.guard';
 import { validateEnv } from './core/config/env.validation';
+import { BackupModule } from './core/backup/backup.module';
 import { DatabaseModule } from './core/database/database.module';
 import { HealthModule } from './core/health/health.module';
 import { LetterheadModule } from './core/letterhead/letterhead.module';
@@ -29,6 +30,7 @@ import { DealershipModule } from './modules/dealership/dealership.module';
     AuthModule,
     AccessModule,
     AdminModule,
+    BackupModule,
     ApprovalsModule,
     HealthModule,
     LetterheadModule,
