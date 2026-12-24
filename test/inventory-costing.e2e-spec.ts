@@ -739,6 +739,91 @@ describe.skipIf(!hasDatabase)('FIFO inventory costing', () => {
     });
   });
 
+  describe('a delivery moved past another one', () => {
+    /** Two batches at the given prices, and two deliveries of 60 the day after each other. */
+    async function twoDeliveries(firstPrice: string, secondPrice: string) {
+      const product = await newProduct();
+      await buy(product, '100', firstPrice, '2026-06-01');
+      await buy(product, '100', secondPrice, '2026-06-10');
+      const deliver = async (deliveryDate: string) => {
+        const order = (
+          await post('owner', 'orders', {
+            customerId: await newCustomer(),
+            orderDate: '2026-07-01',
+            deliveryWindow: 'two_days',
+            items: [{ productId: product, quantity: '60', unitPrice: '900' }],
+          }).expect(201)
+        ).body as OrderBody;
+        return (
+          (
+            await post('owner', 'deliveries', {
+              orderId: order.id,
+              items: [{ orderItemId: order.items[0]?.id, quantity: '60' }],
+              deliveryDate,
+            }).expect(201)
+          ).body as { id: string }
+        ).id;
+      };
+      return { product, first: await deliver('2026-07-02'), second: await deliver('2026-07-03') };
+    }
+
+    const move = (id: string, deliveryDate: string) =>
+      send(t.server, 'patch', path(`deliveries/${id}`), who('owner'), {
+        deliveryDate,
+        reason: 'The truck left later',
+      });
+
+    it.each([
+      ['different', '500', '600'],
+      ['the same', '500', '500'],
+    ])(
+      'is saved when only the batches change hands and the prices are %s',
+      async (_name, firstPrice, secondPrice) => {
+        const { product, first, second } = await twoDeliveries(firstPrice, secondPrice);
+        const [before, poolsBefore, batchesBefore] = [
+          await summary('2000-01-01', TODAY),
+          await pools(product),
+          await batches(product),
+        ];
+
+        const response = await move(first, '2026-07-04');
+        expect(response.status, JSON.stringify(response.body)).toBe(200);
+        expect((response.body as { deliveryDate: string }).deliveryDate).toBe('2026-07-04');
+
+        // The second delivery now goes first and takes 60 of the older batch; the moved one takes
+        // the 40 left and 20 of the newer. Each line's bags are on the right batch.
+        const held = async (id: string) => {
+          const byBatch = new Map<string | null, number>();
+          for (const row of await allocations(id)) {
+            byBatch.set(row.batchId, (byBatch.get(row.batchId) ?? 0) + Number(row.quantity));
+          }
+          return batchesBefore.map((batch) => byBatch.get(batch.id) ?? 0);
+        };
+        expect(await held(first)).toEqual([40, 20]);
+        expect(await held(second)).toEqual([60, 0]);
+
+        // One line costs more by exactly what the other costs less: no money moved in total, and
+        // the correction says so while still tying the new allocations to their reason.
+        const [correction, ...others] = await corrections(product);
+        expect(others).toEqual([]);
+        expect(correction?.kind).toBe('backdated_entry');
+        expect(correction?.cogsDelta.toString()).toBe('0');
+        expect(correction?.stockValueDelta.toString()).toBe('0');
+        expect(await pools(product)).toEqual(poolsBefore);
+        const after = await summary('2000-01-01', TODAY);
+        for (const key of ['sales', 'cogs', 'grossProfit', 'netProfit', 'currentStockValue']) {
+          expect(after[key], key).toBe(before[key]);
+        }
+      },
+    );
+
+    it('writes no correction when the date changes but the order of deliveries does not', async () => {
+      const { product, second } = await twoDeliveries('500', '600');
+      await move(second, '2026-07-05').expect(200);
+      expect(await corrections(product)).toEqual([]);
+    });
+  });
+
   describe('the finance summary', () => {
     it('reports profit as sales minus cost of goods sold, minus expenses, plus commission', async () => {
       const product = await newProduct();
