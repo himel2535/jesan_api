@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { AuditService } from '../../../core/audit/audit.service';
-import { addDays, fromDbDate, toDbDate } from '../../../core/common/business-time';
+import { addDays, toDbDate } from '../../../core/common/business-time';
 import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
@@ -16,6 +16,7 @@ import {
   DashboardYearQueryDto,
 } from './dto/requests';
 import { UpdateDashboardSettingsDto } from './dto/settings';
+import { DashboardReads, type DayTotal } from './dashboard.reads';
 import {
   monthKey,
   monthKeyOf,
@@ -37,23 +38,9 @@ function periodKey(period: number): string {
  * Read-only dashboard aggregates. Every figure is a database sum over active rows
  * (voided rows never count). Dates are the business's calendar dates (Asia/Dhaka by
  * default); the year and month edges come from the business time zone, not the server clock.
- * Each query is one `GROUP BY` over an indexed date column, so the cost is bounded by the
- * number of days in the year, never by the number of rows.
+ * The reads are in `DashboardReads`: one `GROUP BY` day per table, shared by every window of one
+ * answer, so the cost is bounded by the number of days, never by the number of rows.
  */
-/** Reads that several windows of one overview ask for alike, keyed by what they read. */
-type SharedReads = Map<string, Promise<unknown>>;
-
-/** Runs `read` once per key within `shared`; every later caller gets the same answer. */
-function once<T>(shared: SharedReads, key: string, read: () => Promise<T>): Promise<T> {
-  const known = shared.get(key);
-  if (known) {
-    return known as Promise<T>;
-  }
-  const started = read();
-  shared.set(key, started);
-  return started;
-}
-
 @Injectable()
 export class DashboardService {
   constructor(
@@ -131,6 +118,7 @@ export class DashboardService {
    * The dashboard's first-paint figures in one call: the same functions the separate endpoints
    * use, run side by side, so every part equals what its own endpoint returns for the same
    * window. Parts the caller may not see (`commission.view`, `cashbook.view`) are not computed.
+   * The windows overlap, so they share one `DashboardReads`: a table is read once, not per window.
    */
   async overview(access: BusinessAccess, query: DashboardOverviewQueryDto) {
     const window = (from: string, to: string) => ({ from, to });
@@ -144,27 +132,38 @@ export class DashboardService {
 
     const wantCore = query.part !== 'finance';
     const wantFinance = query.part !== 'core';
-    const shared: SharedReads = new Map();
+    const { timezone } = await this.context.config(access.businessId);
+    const kpiWindows = wantCore ? [day, month, fiscal] : [];
+    const financeWindows = wantFinance ? [day, month, previous, fiscal] : [];
+    const seriesYears = wantCore ? years : [];
+    const reads = this.reads(
+      access,
+      financeWindows.map((range) => resolveDateRange(range, timezone)),
+      [
+        ...kpiWindows.map((range) => resolveDateRange(range, timezone)),
+        ...seriesYears.map((fiscalYear) => resolveYearWindow({ fiscalYear }, timezone)),
+      ],
+    );
 
     const [kpis, finance, monthly, settings, commission, cashbook] = await Promise.all([
       wantCore
-        ? Promise.all([day, month, fiscal].map((range) => this.kpis(access, range)))
+        ? Promise.all(kpiWindows.map((range) => this.kpis(access, range, reads)))
         : undefined,
       wantFinance
-        ? Promise.all(
-            [day, month, previous, fiscal].map((range) =>
-              this.financeSummary(access, range, shared),
-            ),
-          )
+        ? Promise.all(financeWindows.map((range) => this.financeSummary(access, range, reads)))
         : undefined,
       wantCore
-        ? Promise.all(years.map((fiscalYear) => this.monthlySeries(access, { fiscalYear })))
+        ? Promise.all(
+            seriesYears.map((fiscalYear) => this.monthlySeries(access, { fiscalYear }, reads)),
+          )
         : undefined,
       wantCore ? this.getSettings(access.businessId) : undefined,
       wantCore && mayCommission
-        ? Promise.all(years.map((fiscalYear) => this.commissionSeries(access, { fiscalYear })))
+        ? Promise.all(
+            seriesYears.map((fiscalYear) => this.commissionSeries(access, { fiscalYear }, reads)),
+          )
         : undefined,
-      wantCore && mayCashbook ? this.cashbook(access, month) : undefined,
+      wantCore && mayCashbook ? this.cashbook(access, month, reads) : undefined,
     ]);
 
     return {
@@ -190,14 +189,33 @@ export class DashboardService {
     };
   }
 
+  /** The reads of one answer: see `DashboardReads` for the two kinds of windows. */
+  private reads(
+    access: BusinessAccess,
+    financeWindows: DateRange[],
+    otherWindows: DateRange[] = [],
+  ): DashboardReads {
+    return new DashboardReads(
+      this.prisma.forBusiness(access.businessId),
+      access.businessId,
+      this.openingBalances,
+      financeWindows,
+      otherWindows,
+    );
+  }
+
   /** Cash, bank and unassigned positions from the ledger, with opening and closing balances. */
-  async cashbook(access: BusinessAccess, query: DashboardCashbookQueryDto) {
+  async cashbook(
+    access: BusinessAccess,
+    query: DashboardCashbookQueryDto,
+    reads: DashboardReads = this.reads(access, []),
+  ) {
     const config = await this.context.config(access.businessId);
     const { from, to } = resolveDateRange(query, config.timezone);
     const db = this.prisma.forBusiness(access.businessId);
     const cashMethods = new Set(config.cashMethodKeys);
 
-    const [openingGroups, periodGroups, openingBeforeFlows, openingRangeFlows] = await Promise.all([
+    const [openingGroups, periodGroups, openingFlows] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['type', 'method', 'direction'],
         where: { status: 'active', entryDate: { lt: toDbDate(from) } },
@@ -211,9 +229,10 @@ export class DashboardService {
         },
         _sum: { amount: true },
       }),
-      this.openingBalances.flowTotalsBefore(access.businessId, from),
-      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+      reads.openingFlows(),
     ]);
+    const openingBeforeFlows = openingFlows.before(from);
+    const openingRangeFlows = openingFlows.inRange(from, to);
 
     const buckets = foldLedgerBuckets(
       toLedgerRows(periodGroups),
@@ -258,25 +277,27 @@ export class DashboardService {
    * figure is one indexed aggregate over active rows, run in parallel, so one request replaces what
    * used to be a paginated report call per figure. No comparison window is computed.
    */
-  async kpis(access: BusinessAccess, query: DashboardKpisQueryDto) {
+  async kpis(access: BusinessAccess, query: DashboardKpisQueryDto, shared?: DashboardReads) {
     const config = await this.context.config(access.businessId);
     const current = resolveDateRange(query, config.timezone);
-    const db = this.prisma.forBusiness(access.businessId);
-    const [live, opening] = await Promise.all([
-      kpiWindow(db, current),
-      this.openingBalances.flowTotalsInRange(access.businessId, current.from, current.to),
+    const reads = shared ?? this.reads(access, [], [current]);
+    const [collections, deliveries, purchases, openingFlows] = await Promise.all([
+      reads.collections(current),
+      reads.deliveries(current),
+      reads.purchases(current),
+      reads.openingFlows(),
     ]);
+    const opening = openingFlows.inRange(current.from, current.to);
     // The owner-typed pre-platform months whose 1st falls in the window add on top of the live
     // figures, so "All Time" and a fiscal-year window match the paper books.
     return {
       current: {
-        ...live,
-        collection: moneyString(new Prisma.Decimal(live.collection).add(opening.collection)),
-        sales: moneyString(new Prisma.Decimal(live.sales).add(opening.sales)),
-        salesQuantity: new Prisma.Decimal(live.salesQuantity).add(opening.salesQuantity).toFixed(3),
-        purchaseQuantity: new Prisma.Decimal(live.purchaseQuantity)
-          .add(opening.purchaseQuantity)
-          .toFixed(3),
+        from: current.from,
+        to: current.to,
+        collection: moneyString(amountOf(collections).add(opening.collection)),
+        sales: moneyString(amountOf(deliveries).add(opening.sales)),
+        salesQuantity: quantityOf(deliveries).add(opening.salesQuantity).toFixed(3),
+        purchaseQuantity: quantityOf(purchases).add(opening.purchaseQuantity).toFixed(3),
       },
     };
   }
@@ -286,41 +307,20 @@ export class DashboardService {
    * Purchase amount is always computed; the response DTO hides it unless the caller has
    * `product.cost.view`.
    */
-  async monthlySeries(access: BusinessAccess, query: DashboardYearQueryDto) {
+  async monthlySeries(
+    access: BusinessAccess,
+    query: DashboardYearQueryDto,
+    shared?: DashboardReads,
+  ) {
     const config = await this.context.config(access.businessId);
     const window = resolveYearWindow(query, config.timezone);
-    const db = this.prisma.forBusiness(access.businessId);
-    const range = { gte: toDbDate(window.from), lte: toDbDate(window.to) };
+    const reads = shared ?? this.reads(access, [], [window]);
 
-    const [collections, deliveries, purchases, openingRows] = await Promise.all([
-      db.collection.groupBy({
-        by: ['collectionDate'],
-        where: { status: 'active', collectionDate: range },
-        _sum: { amount: true },
-      }),
-      db.delivery.groupBy({
-        by: ['deliveryDate'],
-        where: { status: 'active', deliveryDate: range },
-        _sum: { totalAmount: true, totalQuantity: true },
-      }),
-      db.purchase.groupBy({
-        by: ['purchaseDate'],
-        where: { status: 'active', purchaseDate: range },
-        _sum: { totalAmount: true, totalQuantity: true },
-      }),
-      // The period is a calendar YYYYMM, so the twelve months (calendar or fiscal) are a
-      // plain range.
-      db.openingBalance.findMany({
-        where: { period: { gte: window.periodFrom, lte: window.periodTo } },
-        select: {
-          period: true,
-          salesAmount: true,
-          salesQuantity: true,
-          purchaseAmount: true,
-          purchaseQuantity: true,
-          collectionAmount: true,
-        },
-      }),
+    const [collections, deliveries, purchases, openingFlows] = await Promise.all([
+      reads.collections(window),
+      reads.deliveries(window),
+      reads.purchases(window),
+      reads.openingFlows(),
     ]);
 
     const rows = new Map<
@@ -342,32 +342,33 @@ export class DashboardService {
         purchaseQuantity: ZERO,
       });
     }
-    const at = (date: Date) => rows.get(monthKeyOf(fromDbDate(date)));
+    const at = (date: string) => rows.get(monthKeyOf(date));
 
-    for (const row of collections) {
-      const month = at(row.collectionDate);
-      if (month) month.collection = month.collection.add(row._sum.amount ?? ZERO);
+    for (const day of collections) {
+      const month = at(day.date);
+      if (month) month.collection = month.collection.add(day.amount);
     }
-    for (const row of deliveries) {
-      const month = at(row.deliveryDate);
+    for (const day of deliveries) {
+      const month = at(day.date);
       if (!month) continue;
-      month.sales = month.sales.add(row._sum.totalAmount ?? ZERO);
-      month.salesQuantity = month.salesQuantity.add(row._sum.totalQuantity ?? ZERO);
+      month.sales = month.sales.add(day.amount);
+      month.salesQuantity = month.salesQuantity.add(day.quantity);
     }
-    for (const row of purchases) {
-      const month = at(row.purchaseDate);
+    for (const day of purchases) {
+      const month = at(day.date);
       if (!month) continue;
-      month.purchaseAmount = month.purchaseAmount.add(row._sum.totalAmount ?? ZERO);
-      month.purchaseQuantity = month.purchaseQuantity.add(row._sum.totalQuantity ?? ZERO);
+      month.purchaseAmount = month.purchaseAmount.add(day.amount);
+      month.purchaseQuantity = month.purchaseQuantity.add(day.quantity);
     }
-    for (const row of openingRows) {
-      const month = rows.get(periodKey(row.period));
+    // A typed month outside the twelve has no row here, so it adds nothing.
+    for (const typed of openingFlows.months) {
+      const month = rows.get(periodKey(typed.period));
       if (!month) continue;
-      month.collection = month.collection.add(row.collectionAmount);
-      month.sales = month.sales.add(row.salesAmount);
-      month.salesQuantity = month.salesQuantity.add(row.salesQuantity);
-      month.purchaseAmount = month.purchaseAmount.add(row.purchaseAmount);
-      month.purchaseQuantity = month.purchaseQuantity.add(row.purchaseQuantity);
+      month.collection = month.collection.add(typed.collection);
+      month.sales = month.sales.add(typed.sales);
+      month.salesQuantity = month.salesQuantity.add(typed.salesQuantity);
+      month.purchaseAmount = month.purchaseAmount.add(typed.purchase);
+      month.purchaseQuantity = month.purchaseQuantity.add(typed.purchaseQuantity);
     }
 
     return {
@@ -414,131 +415,69 @@ export class DashboardService {
   async financeSummary(
     access: BusinessAccess,
     query: DashboardCashbookQueryDto,
-    shared: SharedReads = new Map(),
+    shared?: DashboardReads,
   ) {
     const config = await this.context.config(access.businessId);
-    const { from, to } = resolveDateRange(query, config.timezone);
-    const db = this.prisma.forBusiness(access.businessId);
-    const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    const range = resolveDateRange(query, config.timezone);
+    const { from, to } = range;
+    const reads = shared ?? this.reads(access, [range]);
 
-    const dayBefore = toDbDate(addDays(from, -1));
+    const dayBefore = addDays(from, -1);
     const [
       deliveries,
       purchases,
-      ledger,
+      ledgerSum,
       due,
       creditLimits,
-      stock,
-      snapshots,
-      corrections,
-      deliveredLines,
       products,
+      lines,
+      corrections,
       stockQuantityOpening,
       stockQuantityClosing,
       valueOpening,
       valueClosing,
-      openingFlows,
+      opening,
     ] = await Promise.all([
-      db.delivery.aggregate({
-        where: { status: 'active', deliveryDate: range },
-        _sum: { totalAmount: true },
-      }),
-      db.purchase.aggregate({
-        where: { status: 'active', purchaseDate: range },
-        _sum: { totalAmount: true, totalQuantity: true },
-      }),
-      db.businessLedgerEntry.groupBy({
-        by: ['type', 'direction'],
-        where: { status: 'active', entryDate: range },
-        _sum: { amount: true },
-      }),
-      // The next four do not depend on the window: asked once per overview, not once per window.
-      once(shared, 'due', () =>
-        db.customer.aggregate({
-          where: { isActive: true, currentBalance: { gt: 0 } },
-          _sum: { currentBalance: true },
-        }),
-      ),
-      // Same base as `due` (active customers); a customer with no limit adds nothing.
-      once(shared, 'creditLimits', () =>
-        db.customer.aggregate({
-          where: { isActive: true },
-          _sum: { creditLimit: true },
-        }),
-      ),
-      once(shared, 'stock', () =>
-        db.product.aggregate({
-          _sum: { currentStock: true, costedValue: true },
-        }),
-      ),
-      // Cost of goods sold: the frozen snapshot on every line delivered in the
-      // window. A line's delivery decides the period, not when it was costed.
-      db.deliveryItem.aggregate({
-        where: { status: 'active', delivery: { status: 'active', deliveryDate: range } },
-        _sum: { costAmount: true, uncostedQuantity: true },
-      }),
-      db.inventoryCostCorrection.aggregate({
-        where: { correctionDate: range },
-        _sum: { cogsDelta: true },
-      }),
-      // Lines whose cost is not (fully) known: no cost at all, or some bags with none.
-      db.deliveryItem.count({
-        where: {
-          status: 'active',
-          OR: [{ costAmount: null }, { uncostedQuantity: { gt: 0 } }],
-          delivery: { status: 'active', deliveryDate: range },
-        },
-      }),
-      once(shared, 'products', () =>
-        db.product.findMany({ select: { currentStock: true, costedQuantity: true } }),
-      ),
-      // Windows that share a boundary day (month and fiscal year share their last day) share the
-      // read.
-      once(shared, `movements:${dayBefore.toISOString()}`, () =>
-        db.stockMovement.aggregate({
-          where: { movementDate: { lte: dayBefore } },
-          _sum: { quantity: true },
-        }),
-      ),
-      once(shared, `movements:${toDbDate(to).toISOString()}`, () =>
-        db.stockMovement.aggregate({
-          where: { movementDate: { lte: toDbDate(to) } },
-          _sum: { quantity: true },
-        }),
-      ),
-      once(shared, `value:${dayBefore.toISOString()}`, () => this.stockValueAt(db, dayBefore)),
-      once(shared, `value:${toDbDate(to).toISOString()}`, () =>
-        this.stockValueAt(db, toDbDate(to)),
-      ),
-      this.openingBalances.flowTotalsInRange(access.businessId, from, to),
+      reads.deliveries(range),
+      reads.purchases(range),
+      reads.ledger(range),
+      reads.customerDue(),
+      reads.creditLimits(),
+      reads.products(),
+      reads.lineCosts(range),
+      reads.costCorrections(range),
+      reads.stockQuantityAt(dayBefore),
+      reads.stockQuantityAt(to),
+      reads.stockValueAt(dayBefore),
+      reads.stockValueAt(to),
+      reads.openingFlows(),
     ]);
+    const openingFlows = opening.inRange(from, to);
 
-    const amountOf = (type: string, direction: 'in' | 'out') =>
-      ledger.find((row) => row.type === type && row.direction === direction)?._sum.amount ?? ZERO;
-
-    const sales = (deliveries._sum.totalAmount ?? ZERO).add(openingFlows.sales);
-    const expenses = amountOf('expense', 'out').add(openingFlows.expense);
-    const commissionReceived = amountOf('commission_receipt', 'in').add(openingFlows.commission);
-    const collection = amountOf('collection', 'in').add(openingFlows.collection);
-    const totalPurchase = (purchases._sum.totalAmount ?? ZERO).add(openingFlows.purchase);
+    const liveSales = amountOf(deliveries);
+    const sales = liveSales.add(openingFlows.sales);
+    const expenses = ledgerSum('expense', 'out').add(openingFlows.expense);
+    const commissionReceived = ledgerSum('commission_receipt', 'in').add(openingFlows.commission);
+    const collection = ledgerSum('collection', 'in').add(openingFlows.collection);
+    const totalPurchase = amountOf(purchases).add(openingFlows.purchase);
     // A line with no cost snapshot adds nothing (SQL SUM skips nulls, as `?? ZERO` did per
     // line): those bags are counted in `uncostedQuantityDelivered` and flagged by
     // `costComplete`, never priced at zero behind the owner's back.
-    const cogs = (snapshots._sum.costAmount ?? ZERO).add(corrections._sum.cogsDelta ?? ZERO);
+    const cogs = lines.cost.add(corrections);
     // Pre-platform months have no delivery-line cost snapshots, so their slice of
     // gross/net profit is approximated using that month's own purchase figure as
     // its cost, instead of true FIFO cost of goods sold.
     const openingGross = openingFlows.sales.sub(openingFlows.purchase);
-    const uncostedDelivered = snapshots._sum.uncostedQuantity ?? ZERO;
+    const uncostedDelivered = lines.uncostedQuantity;
     // Bags on hand with no known cost: everything not held in a costed batch (found bags, and
     // stock from before batches existed).
     const onHand = products.reduce((sum, row) => sum.add(row.currentStock), ZERO);
     const costedOnHand = products.reduce((sum, row) => sum.add(row.costedQuantity), ZERO);
+    const stockValue = products.reduce((sum, row) => sum.add(row.costedValue), ZERO);
     const productsWithUnknownCost = products.filter((row) =>
       row.currentStock.greaterThan(row.costedQuantity),
     ).length;
 
-    const liveSales = deliveries._sum.totalAmount ?? ZERO;
     const grossProfit = liveSales.sub(cogs).add(openingGross);
     const netProfit = grossProfit.sub(expenses).add(commissionReceived);
     // The bridge from profit to cash, so the two headline figures can never look like a
@@ -553,18 +492,18 @@ export class DashboardService {
     // The purchase and supplier-payment figures come from the ledger, like the Accounts page,
     // not from the purchases table that feeds the `totalPurchase` card above.
     const creditSales = sales.sub(collection);
-    const stockBuildUp = amountOf('purchase', 'out')
-      .add(amountOf('supplier_payment', 'out'))
+    const stockBuildUp = ledgerSum('purchase', 'out')
+      .add(ledgerSum('supplier_payment', 'out'))
       .sub(cogs);
-    const manualNet = amountOf('manual', 'out').sub(amountOf('manual', 'in'));
+    const manualNet = ledgerSum('manual', 'out').sub(ledgerSum('manual', 'in'));
     // Capital put in or taken out, and money moved to or from another business, are cash that
     // is neither profit nor stock: the fourth and last difference.
-    const financingNet = amountOf('capital_in', 'in')
-      .add(amountOf('transfer_in', 'in'))
-      .add(amountOf('loan_in', 'in'))
-      .sub(amountOf('loan_out', 'out'))
-      .sub(amountOf('capital_out', 'out'))
-      .sub(amountOf('transfer_out', 'out'));
+    const financingNet = ledgerSum('capital_in', 'in')
+      .add(ledgerSum('transfer_in', 'in'))
+      .add(ledgerSum('loan_in', 'in'))
+      .sub(ledgerSum('loan_out', 'out'))
+      .sub(ledgerSum('capital_out', 'out'))
+      .sub(ledgerSum('transfer_out', 'out'));
     const cashFlowNet = netProfit
       .sub(creditSales)
       .sub(stockBuildUp)
@@ -576,13 +515,13 @@ export class DashboardService {
       to,
       sales: moneyString(sales),
       collection: moneyString(collection),
-      customerDue: moneyString(due._sum.currentBalance ?? ZERO),
-      customerCreditLimit: moneyString(creditLimits._sum.creditLimit ?? ZERO),
+      customerDue: moneyString(due),
+      customerCreditLimit: moneyString(creditLimits),
       expenses: moneyString(expenses),
       commissionReceived: moneyString(commissionReceived),
       totalPurchase: moneyString(totalPurchase),
-      currentStockQuantity: (stock._sum.currentStock ?? ZERO).toFixed(3),
-      currentStockValue: moneyString((stock._sum.costedValue ?? ZERO).toDecimalPlaces(2)),
+      currentStockQuantity: onHand.toFixed(3),
+      currentStockValue: moneyString(stockValue.toDecimalPlaces(2)),
       cogs: moneyString(cogs.toDecimalPlaces(2)),
       grossProfit: moneyString(grossProfit.toDecimalPlaces(2)),
       netProfit: moneyString(netProfit.toDecimalPlaces(2)),
@@ -601,90 +540,45 @@ export class DashboardService {
       // so the dashboard warns rather than presenting the profit as complete.
       uncostedQuantityDelivered: uncostedDelivered.toFixed(3),
       uncostedQuantityOnHand: onHand.sub(costedOnHand).toFixed(3),
-      uncostedDeliveryLines: deliveredLines,
+      uncostedDeliveryLines: lines.uncostedLines,
       productsWithUnknownCostStock: productsWithUnknownCost,
       // True only when every bag delivered in the window had a known cost; otherwise the
       // cost of goods sold, gross profit and net profit are incomplete, not verified.
-      costComplete: uncostedDelivered.isZero() && deliveredLines === 0,
-      purchaseQuantity: (purchases._sum.totalQuantity ?? ZERO)
-        .add(openingFlows.purchaseQuantity)
-        .toFixed(3),
-      openingStockQuantity: (stockQuantityOpening._sum.quantity ?? ZERO).toFixed(3),
-      closingStockQuantity: (stockQuantityClosing._sum.quantity ?? ZERO).toFixed(3),
+      costComplete: uncostedDelivered.isZero() && lines.uncostedLines === 0,
+      purchaseQuantity: quantityOf(purchases).add(openingFlows.purchaseQuantity).toFixed(3),
+      openingStockQuantity: stockQuantityOpening.toFixed(3),
+      closingStockQuantity: stockQuantityClosing.toFixed(3),
       openingStockValue: moneyString(valueOpening.toDecimalPlaces(2)),
       closingStockValue: moneyString(valueClosing.toDecimalPlaces(2)),
     };
   }
 
   /**
-   * What the costed stock was worth at the end of `date`: everything received, edited or
-   * written off up to then (batch events), less the known cost of every bag delivered up to
-   * then. Deliveries count on their delivery date; adjustments made by corrected history on
-   * the day they were booked, so a closed month never changes. Stock whose cost is unknown
-   * has no value here.
-   */
-  private async stockValueAt(
-    db: ReturnType<PrismaService['forBusiness']>,
-    date: Date,
-  ): Promise<Prisma.Decimal> {
-    const [events, delivered, adjusted] = await Promise.all([
-      db.inventoryBatchEvent.aggregate({
-        where: { businessDate: { lte: date } },
-        _sum: { valueDelta: true },
-      }),
-      db.deliveryItemAllocation.aggregate({
-        where: {
-          kind: { in: ['original', 'reversal'] },
-          deliveryItem: { delivery: { deliveryDate: { lte: date } } },
-        },
-        _sum: { costAmount: true },
-      }),
-      db.deliveryItemAllocation.aggregate({
-        where: { kind: 'adjustment', allocationDate: { lte: date } },
-        _sum: { costAmount: true },
-      }),
-    ]);
-    return (events._sum.valueDelta ?? ZERO)
-      .sub(delivered._sum.costAmount ?? ZERO)
-      .sub(adjusted._sum.costAmount ?? ZERO);
-  }
-
-  /**
    * Commission received by month (entries by `receivedDate`), plus the year and
    * lifetime totals.
    */
-  async commissionSeries(access: BusinessAccess, query: DashboardYearQueryDto) {
+  async commissionSeries(
+    access: BusinessAccess,
+    query: DashboardYearQueryDto,
+    reads: DashboardReads = this.reads(access, []),
+  ) {
     const config = await this.context.config(access.businessId);
     const window = resolveYearWindow(query, config.timezone);
-    const db = this.prisma.forBusiness(access.businessId);
-    const range = { gte: toDbDate(window.from), lte: toDbDate(window.to) };
 
-    const [receipts, lifetimeReceipts, openingRows, lifetimeOpening] = await Promise.all([
-      db.commissionReceipt.groupBy({
-        by: ['receivedDate'],
-        where: { receivedDate: range },
-        _sum: { amount: true },
-      }),
-      db.commissionReceipt.aggregate({ _sum: { amount: true } }),
-      // The period is a calendar YYYYMM, so the twelve months (calendar or fiscal) are a
-      // plain range.
-      db.openingBalance.findMany({
-        where: { period: { gte: window.periodFrom, lte: window.periodTo } },
-        select: { period: true, commissionAmount: true },
-      }),
-      db.openingBalance.aggregate({ _sum: { commissionAmount: true } }),
+    const [receipts, openingFlows] = await Promise.all([
+      reads.commissionReceipts(),
+      reads.openingFlows(),
     ]);
 
+    // Both hold all time: a month outside the twelve counts in the lifetime total only.
     const receivedByMonth = new Map<string, Prisma.Decimal>();
     for (const key of window.monthKeys) receivedByMonth.set(key, ZERO);
-    for (const row of receipts) {
-      const key = monthKeyOf(fromDbDate(row.receivedDate));
-      receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row._sum.amount ?? ZERO));
-    }
-    for (const row of openingRows) {
-      const key = periodKey(row.period);
-      receivedByMonth.set(key, (receivedByMonth.get(key) ?? ZERO).add(row.commissionAmount));
-    }
+    const add = (key: string, amount: Prisma.Decimal) => {
+      const month = receivedByMonth.get(key);
+      if (month) receivedByMonth.set(key, month.add(amount));
+    };
+    for (const receipt of receipts) add(monthKeyOf(receipt.date), receipt.amount);
+    for (const typed of openingFlows.months) add(periodKey(typed.period), typed.commission);
 
     return {
       ...yearFields(window),
@@ -694,7 +588,10 @@ export class DashboardService {
       })),
       yearReceived: moneyString(sumDecimals([...receivedByMonth.values()])),
       lifetimeReceived: moneyString(
-        (lifetimeReceipts._sum.amount ?? ZERO).add(lifetimeOpening._sum.commissionAmount ?? ZERO),
+        sumDecimals([
+          ...receipts.map((receipt) => receipt.amount),
+          ...openingFlows.months.map((typed) => typed.commission),
+        ]),
       ),
     };
   }
@@ -716,31 +613,8 @@ function readTargetBags(config: Prisma.JsonValue | null): number | null {
   return value;
 }
 
-async function kpiWindow(db: ReturnType<PrismaService['forBusiness']>, range: DateRange) {
-  const dates = { gte: toDbDate(range.from), lte: toDbDate(range.to) };
-  const [collections, deliveries, purchases] = await Promise.all([
-    db.collection.aggregate({
-      where: { status: 'active', collectionDate: dates },
-      _sum: { amount: true },
-    }),
-    db.delivery.aggregate({
-      where: { status: 'active', deliveryDate: dates },
-      _sum: { totalAmount: true, totalQuantity: true },
-    }),
-    db.purchase.aggregate({
-      where: { status: 'active', purchaseDate: dates },
-      _sum: { totalQuantity: true },
-    }),
-  ]);
-  return {
-    from: range.from,
-    to: range.to,
-    collection: moneyString(collections._sum.amount ?? ZERO),
-    sales: moneyString(deliveries._sum.totalAmount ?? ZERO),
-    salesQuantity: (deliveries._sum.totalQuantity ?? ZERO).toFixed(3),
-    purchaseQuantity: (purchases._sum.totalQuantity ?? ZERO).toFixed(3),
-  };
-}
+const amountOf = (days: DayTotal[]) => sumDecimals(days.map((day) => day.amount));
+const quantityOf = (days: DayTotal[]) => sumDecimals(days.map((day) => day.quantity));
 
 function toLedgerRows(
   groups: {

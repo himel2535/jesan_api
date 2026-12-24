@@ -4,6 +4,7 @@ import {
   bucketOf,
   closingOf,
   foldLedgerBuckets,
+  mergeRanges,
   monthKey,
   monthKeyOf,
   monthRange,
@@ -72,5 +73,33 @@ describe('foldLedgerBuckets', () => {
       .add(closingOf(buckets.unassigned));
     // Whole-ledger net = (1000 + 500 + 300 − 200) + (400 + 250 − 150 − 100) = 1600 + 400 = 2000
     expect(total.toFixed(2)).toBe('2000.00');
+  });
+});
+
+describe('mergeRanges', () => {
+  const range = (from: string, to: string) => ({ from, to });
+
+  it('covers every day once: nested, overlapping, touching and repeated ranges join', () => {
+    expect(
+      mergeRanges([
+        range('2026-11-20', '2026-11-20'),
+        range('2026-11-01', '2026-11-20'),
+        range('2026-10-01', '2026-10-31'),
+        range('2026-10-15', '2026-11-05'),
+        range('2026-11-20', '2026-11-20'),
+      ]),
+    ).toEqual([range('2026-10-01', '2026-11-20')]);
+  });
+
+  it('keeps a gap: the days between are not read', () => {
+    expect(
+      mergeRanges([range('2026-07-01', '2026-07-31'), range('2025-07-01', '2026-06-29')]),
+    ).toEqual([range('2025-07-01', '2026-06-29'), range('2026-07-01', '2026-07-31')]);
+  });
+
+  it('leaves the ranges it was given alone', () => {
+    const month = range('2026-11-01', '2026-11-10');
+    mergeRanges([month, range('2026-11-05', '2026-11-20')]);
+    expect(month).toEqual(range('2026-11-01', '2026-11-10'));
   });
 });
