@@ -1,4 +1,9 @@
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { BusinessAccess } from '../src/core/common/request-context';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { BalanceSheetService } from '../src/modules/dealership/balance-sheet/balance-sheet.service';
+import { DashboardService } from '../src/modules/dealership/dashboard/dashboard.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
 import { PageBooks, TODAY, noon } from './page-books';
@@ -99,5 +104,89 @@ describe.skipIf(!hasDatabase)('balance sheet page', () => {
       expect(page.items).toEqual(items.slice(0, 10));
       expect(page.totalAmount).toBe(rest.totalAmount);
     }
+  });
+
+  it.each([month, everything])(
+    'the totals line says what the two lists add up to: %s',
+    async (q) => {
+      const totals = await read<object>(`balance-sheet/totals?${q}`);
+      expect(totals).toMatchObject({
+        salesAmount: (await records(`list=sales&${q}`)).totalAmount,
+        purchasesAmount: (await records(`list=purchases&${q}`)).totalAmount,
+      });
+    },
+  );
+
+  it('the totals line is for the owner only, and only their own business', async () => {
+    const path = `balance-sheet/totals?${month}`;
+    await books.read('manager', path).expect(403);
+    await request(books.t.server)
+      .get(`/api/v1${books.path(path)}`)
+      .expect(401);
+    const theirs = await read<object>(path, books.neighbour.slug);
+    expect(theirs).toMatchObject({ salesAmount: '350000.00', purchasesAmount: '0.00' });
+    const bad = await books.read('owner', 'balance-sheet/totals?from=2026-02-30').expect(400);
+    expect((bad.body as { code: string }).code).toBe('FROM_INVALID');
+  });
+
+  it('reads the two days together, and only the kinds of document a page shows', async () => {
+    const { raw } = books.t.prisma as unknown as { raw: PrismaClient<'query'> };
+    let queries = 0;
+    raw.$on('query', () => {
+      queries += 1;
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const service = books.t.app.get(BalanceSheetService);
+    const access = { businessId: books.shop.id, permissions: new Set() } as unknown;
+    const count = async (run: () => Promise<unknown>) => {
+      await settle(); // the events of the last queries arrive just after their answers
+      queries = 0;
+      await run();
+      await settle();
+      return queries;
+    };
+    const sheet = () =>
+      service.sheet(access as BusinessAccess, { date: TODAY, compareDate: '2026-10-31' });
+    await sheet(); // the settings are read (and kept) once
+    // It took 52 with every table read again for the second day.
+    expect(await count(sheet)).toBeLessThanOrEqual(28);
+    const list = (group: 'commission' | 'collections') =>
+      service.transactions(access as BusinessAccess, { list: 'in', group, page: 1 });
+    // The page and its total; then the collections with their customers. It took 16 either way.
+    expect(await count(() => list('commission'))).toBe(2);
+    expect(await count(() => list('collections'))).toBe(4);
+  });
+
+  it('the profit in it is the finance summary’s, also when bags of unknown cost were sold', async () => {
+    const products = await read<{ items: { id: string; nameEn: string; currentStock: string }[] }>(
+      'stock',
+    );
+    const rod = products.items.find((product) => product.nameEn === 'Rod');
+    const customers = await read<{ items: { id: string }[] }>('customers');
+    const quantity = String(Number(rod?.currentStock));
+    const order = await books.write<{ id: string; items: { id: string }[] }>('post', 'orders', {
+      customerId: customers.items[0]?.id,
+      deliveryWindow: 'today',
+      items: [{ productId: rod?.id, quantity, unitPrice: '950' }],
+    });
+    await books.write('post', 'deliveries', {
+      orderId: order.id,
+      items: [{ orderItemId: order.items[0]?.id, quantity }],
+    });
+    const access = { businessId: books.shop.id, permissions: new Set() } as unknown;
+    const dashboard = books.t.app.get(DashboardService);
+    const from = '2000-01-01';
+    const days = ['2025-06-30', '2026-06-30', '2026-10-31', '2026-11-19', TODAY];
+    const standing = await dashboard.standingAt(access as BusinessAccess, from, days);
+    const complete: boolean[] = [];
+    for (const [at, to] of days.entries()) {
+      const finance = await dashboard.financeSummary(access as BusinessAccess, { from, to });
+      complete.push(finance.costComplete);
+      expect(standing[at]?.netProfit.toFixed(2)).toBe(finance.netProfit);
+      expect(standing[at]?.manualNet.toFixed(2)).toBe(finance.bridge.manualNet);
+      expect(standing[at]?.closingStockValue.toFixed(2)).toBe(finance.closingStockValue);
+      expect(standing[at]?.costComplete).toBe(finance.costComplete);
+    }
+    expect(complete).toEqual([true, true, true, true, false]);
   });
 });

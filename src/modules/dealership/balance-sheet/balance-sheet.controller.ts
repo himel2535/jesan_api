@@ -4,8 +4,16 @@ import { CurrentAccess } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import { BalanceSheetService } from './balance-sheet.service';
-import { BalanceSheetQueryDto, BalanceSheetTransactionsQueryDto } from './dto/requests';
-import { BalanceSheetResponse, BalanceSheetTransactionsResponse } from './dto/responses';
+import {
+  BalanceSheetPeriodQueryDto,
+  BalanceSheetQueryDto,
+  BalanceSheetTransactionsQueryDto,
+} from './dto/requests';
+import {
+  BalanceSheetResponse,
+  BalanceSheetTotalsResponse,
+  BalanceSheetTransactionsResponse,
+} from './dto/responses';
 
 /** The balance sheet and the records of a period beside it. Owner only. */
 @Controller('b/:businessSlug/balance-sheet')
@@ -27,5 +35,13 @@ export class BalanceSheetController {
     @Query() query: BalanceSheetTransactionsQueryDto,
   ) {
     return this.balanceSheet.transactions(access, query);
+  }
+
+  /** The sales and purchases line under the records, without reading either list. */
+  @Get('totals')
+  @RequirePermission('capital.view')
+  @SerializeWith(BalanceSheetTotalsResponse)
+  totals(@CurrentAccess() access: BusinessAccess, @Query() query: BalanceSheetPeriodQueryDto) {
+    return this.balanceSheet.totals(access, query);
   }
 }

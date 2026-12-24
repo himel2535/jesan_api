@@ -18,10 +18,12 @@ import {
 import { UpdateDashboardSettingsDto } from './dto/settings';
 import { DashboardReads, type DayTotal } from './dashboard.reads';
 import {
+  closingOf,
+  foldLedgerBuckets,
   monthKey,
   monthKeyOf,
-  foldLedgerBuckets,
-  closingOf,
+  profitOf,
+  spansTo,
   sumDecimals,
   type BucketAmounts,
   type LedgerGroupRow,
@@ -464,10 +466,6 @@ export class DashboardService {
     // line): those bags are counted in `uncostedQuantityDelivered` and flagged by
     // `costComplete`, never priced at zero behind the owner's back.
     const cogs = lines.cost.add(corrections);
-    // Pre-platform months have no delivery-line cost snapshots, so their slice of
-    // gross/net profit is approximated using that month's own purchase figure as
-    // its cost, instead of true FIFO cost of goods sold.
-    const openingGross = openingFlows.sales.sub(openingFlows.purchase);
     const uncostedDelivered = lines.uncostedQuantity;
     // Bags on hand with no known cost: everything not held in a costed batch (found bags, and
     // stock from before batches existed).
@@ -478,8 +476,13 @@ export class DashboardService {
       row.currentStock.greaterThan(row.costedQuantity),
     ).length;
 
-    const grossProfit = liveSales.sub(cogs).add(openingGross);
-    const netProfit = grossProfit.sub(expenses).add(commissionReceived);
+    const { grossProfit, netProfit } = profitOf({
+      liveSales,
+      cogs,
+      expenses,
+      commissionReceived,
+      typed: openingFlows,
+    });
     // The bridge from profit to cash, so the two headline figures can never look like a
     // contradiction. Three differences, each one a real thing the owner can point at:
     //   creditSales   bags sold but not yet paid for (sales the cash has not arrived for)
@@ -551,6 +554,47 @@ export class DashboardService {
       openingStockValue: moneyString(valueOpening.toDecimalPlaces(2)),
       closingStockValue: moneyString(valueClosing.toDecimalPlaces(2)),
     };
+  }
+
+  /**
+   * What the balance sheet takes from the finance summary, for the windows from `from` to each of
+   * `days` (oldest first): the profit, the hand entries and the closing stock are exactly what
+   * `financeSummary` reports for that window. The windows lie inside each other, so every table is
+   * read once over all of them, and the delivery lines once per stretch between two days.
+   */
+  async standingAt(access: BusinessAccess, from: string, days: string[]) {
+    const spans = spansTo(from, days);
+    const reads = this.reads(access, spans);
+    return Promise.all(
+      days.map(async (to, at) => {
+        const range = { from, to };
+        const [lines, deliveries, ledgerSum, corrections, stockValue, opening] = await Promise.all([
+          Promise.all(spans.slice(0, at + 1).map((span) => reads.lineCosts(span))),
+          reads.deliveries(range),
+          reads.ledger(range),
+          reads.costCorrections(range),
+          reads.stockValueAt(to),
+          reads.openingFlows(),
+        ]);
+        const typed = opening.inRange(from, to);
+        const { netProfit } = profitOf({
+          liveSales: amountOf(deliveries),
+          cogs: sumDecimals(lines.map((line) => line.cost)).add(corrections),
+          expenses: ledgerSum('expense', 'out').add(typed.expense),
+          commissionReceived: ledgerSum('commission_receipt', 'in').add(typed.commission),
+          typed,
+        });
+        return {
+          netProfit: netProfit.toDecimalPlaces(2),
+          manualNet: ledgerSum('manual', 'out').sub(ledgerSum('manual', 'in')).toDecimalPlaces(2),
+          closingStockValue: stockValue.toDecimalPlaces(2),
+          costComplete: lines.every(
+            (line) => line.uncostedQuantity.isZero() && line.uncostedLines === 0,
+          ),
+          typed,
+        };
+      }),
+    );
   }
 
   /**
