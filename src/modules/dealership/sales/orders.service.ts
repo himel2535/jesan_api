@@ -385,7 +385,7 @@ export class OrdersService {
   }
 
   /** sale.view.all sees every order; sale.view.own only the person's own. */
-  private visibility(access: BusinessAccess, actor: Actor): Prisma.SalesOrderWhereInput {
+  visibility(access: BusinessAccess, actor: Actor): Prisma.SalesOrderWhereInput {
     if (access.permissions.has('sale.view.all')) return {};
     if (access.permissions.has('sale.view.own')) return { createdBy: actor.userId };
     throw new ForbiddenException('Access denied');

@@ -79,6 +79,7 @@ import { CollectionsService } from './sales/collections.service';
 import { CustomerAccounts } from './sales/customer-accounts';
 import { DeliveriesService } from './sales/deliveries.service';
 import { OrdersService } from './sales/orders.service';
+import { SalesSummaryService } from './sales/sales-summary.service';
 import {
   CollectionChangeHandler,
   DeliveryChangeHandler,
@@ -173,6 +174,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     ProductStockChangeHandler,
     CustomerAccounts,
     OrdersService,
+    SalesSummaryService,
     DeliveriesService,
     CollectionsService,
     SalesOrderChangeHandler,

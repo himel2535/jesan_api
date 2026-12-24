@@ -1,4 +1,8 @@
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { BusinessAccess } from '../src/core/common/request-context';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import { SalesSummaryService } from '../src/modules/dealership/sales/sales-summary.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
 import { PageBooks, TODAY, noon } from './page-books';
@@ -88,13 +92,70 @@ describe.skipIf(!hasDatabase)('sales page cards', () => {
     };
   }
 
+  const summary = async (who: Who) =>
+    (await books.read(who, 'orders/summary').expect(200)).body as object;
+
   it.each(['owner', 'manager', 'salesman'] as const)('%s', async (who) => {
-    expect(await cardsFromLists(who, NOVEMBER)).toMatchSnapshot();
+    const cards = await cardsFromLists(who, NOVEMBER);
+    expect(cards).toMatchSnapshot();
+    expect(await summary(who)).toEqual(cards);
   });
 
   it('on the first minutes of a fiscal year in Dhaka, still 30 June in UTC', async () => {
     await books.at(new Date('2027-06-30T18:30:00.000Z'));
-    expect(await cardsFromLists('owner', rangesOf('2027-07-01', '2027-07-01'))).toMatchSnapshot();
+    const cards = await cardsFromLists('owner', rangesOf('2027-07-01', '2027-07-01'));
+    expect(cards).toMatchSnapshot();
+    expect(await summary('owner')).toEqual(cards);
     await books.at(noon(TODAY));
+  });
+
+  it('is refused like the order list: no order permission, another business, signed out', async () => {
+    await books.read('accountant', 'orders').expect(403);
+    await books.read('accountant', 'orders/summary').expect(403);
+    await books.read('manager', 'orders/summary', books.neighbour.slug).expect(403);
+    await request(books.t.server)
+      .get(`/api/v1${books.path('orders/summary')}`)
+      .expect(401);
+  });
+
+  it('shows the neighbour only their own', async () => {
+    const theirs = (await books.read('owner', 'orders/summary', books.neighbour.slug)).body as {
+      orders: object;
+      sales: { total: object };
+    };
+    expect(theirs.orders).toEqual({ total: 1, thisMonth: 1, thisFiscalYear: 1 });
+    expect(theirs.sales.total).toEqual({ totalAmount: '350000.00', totalQuantity: '500' });
+  });
+
+  it('reads each table once, and nothing for a group the caller may not see', async () => {
+    const { raw } = books.t.prisma as unknown as { raw: PrismaClient<'query'> };
+    const queries: string[] = [];
+    raw.$on('query', (event) => queries.push(event.query));
+    const service = books.t.app.get(SalesSummaryService);
+    const read = async (...permissions: string[]) => {
+      const access = { businessId: books.shop.id, permissions: new Set(permissions) };
+      queries.length = 0;
+      const answer = await service.read(access as unknown as BusinessAccess, {
+        userId: books.data.userIds[0] ?? '',
+      });
+      // The events of the last queries arrive just after their answers.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { groups: Object.keys(answer).sort(), queries: queries.length };
+    };
+    await read('sale.view.all'); // the business settings are read (and kept) the first time
+    // The ten calls it stands for took 62 queries.
+    expect(await read('sale.view.all', 'delivery.view', 'report.view')).toEqual({
+      groups: ['deliveries', 'orders', 'sales'],
+      queries: 3,
+    });
+    expect(await read('sale.view.own')).toEqual({ groups: ['orders'], queries: 1 });
+    expect(await read('sale.view.all', 'delivery.view')).toEqual({
+      groups: ['deliveries', 'orders'],
+      queries: 2,
+    });
+    expect(await read('sale.view.all', 'report.view')).toEqual({
+      groups: ['orders', 'sales'],
+      queries: 3,
+    });
   });
 });
