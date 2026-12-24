@@ -5,27 +5,14 @@ import type { PrismaClient } from '../src/generated/prisma/client';
 import { SalesSummaryService } from '../src/modules/dealership/sales/sales-summary.service';
 import { hasDatabase } from './database';
 import { createTestApp, runSeed } from './helpers';
-import { PageBooks, TODAY, noon } from './page-books';
-import type { Who } from './page-books';
+import { NOVEMBER, PageBooks, TODAY, noon, rangesOf } from './page-books';
+import type { Ranges, Who, Window } from './page-books';
 
 vi.hoisted(() => {
   process.env['LOGIN_RATE_LIMIT'] = '100000';
   // The clock stands still in this file, so every request falls in one rate-limit minute.
   process.env['API_RATE_LIMIT'] = '100000';
 });
-
-type Window = 'today' | 'thisMonth' | 'thisFiscalYear' | 'total';
-type Ranges = Record<Window, { from: string; to: string }>;
-
-/** The windows of the cards on a day: since 1 July, since the 1st, that day, and all time. */
-const rangesOf = (today: string, fiscalFrom: string): Ranges => ({
-  today: { from: today, to: today },
-  thisMonth: { from: `${today.slice(0, 7)}-01`, to: today },
-  thisFiscalYear: { from: fiscalFrom, to: today },
-  total: { from: '2000-01-01', to: today },
-});
-
-const NOVEMBER = rangesOf(TODAY, '2026-07-01');
 
 /**
  * The figures of the Sales page's cards. The snapshot was recorded from the calls the page used
