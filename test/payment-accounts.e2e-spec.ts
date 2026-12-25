@@ -497,13 +497,16 @@ describe.skipIf(!hasDatabase)('payment accounts: every non-cash taka names its a
       expect(current.liabilities['bankOverdraft']).toBe('960.00');
       expect(current.check.balanced).toBe(true);
       // The fund page says the same.
-      const position = await read<{ fund: { total: string }; assets: Record<string, string> }>(
-        pa('fund/position?check=true'),
-      );
+      const position = await read<{
+        fund: { total: string };
+        assets: Record<string, string>;
+        bankOverdraftDetail: { limit: string; drawn: string; available: string } | null;
+      }>(pa('fund/position?check=true'));
       expect(position).toMatchObject({
         liabilities: current.liabilities,
         netWorth: current.equity['total'],
         profitCheck: { difference: '0.00' },
+        bankOverdraftDetail: { limit: '1000.00', drawn: '960.00', available: '40.00' },
       });
       expect(Number(position.assets['fund'])).toBe(Number(position.fund.total) + 960);
       const { total, others } = await balances();

@@ -1144,3 +1144,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **তালিকা এন্ট্রির ক্রমে (`id`/`createdAt` উল্টো), তারিখে নয়:** মালিকের কথা "শেষে যেটা যোগ হবে সেটা আগে"। ছাপা, স্টেটমেন্ট, খাতা, ক্যাশ বই, রিপোর্ট ও FIFO ব্যাচ তারিখের ক্রমেই। বাছাই-তালিকার জন্য `?sort=name`।
 - **Index:** লেনদেনের টেবিলে নতুন লাগেনি (`id` UUID v7, বিদ্যমান index উল্টো পড়ে): ১ লাখ কেনায় প্রথম পাতা < ০.১ ms, সবচেয়ে পুরনো সপ্তাহের ফিল্টার ~৮ ms। `products`, `customers`, `suppliers`-এ `(business_id, created_at desc, id desc)`।
 - **ভার্সন:** নতুন প্যাকেজ নেই।
+
+## ২০২৬-১২-২৫: `fund/position`-এ `bankOverdraftDetail` (মালিক অনুমোদিত)
+
+- **jesan_web-এর Fund & Capital পেজে CC/OD লিমিট/নেওয়া/বাকির ভাঙন দেখানোর জন্য** `GET fund/position`-এর জবাবে নতুন ফিল্ড `bankOverdraftDetail: { limit, drawn, available } | null`। কোনো অ্যাকাউন্টে লিমিট না থাকলে `null`; `drawn` ঠিক `liabilities.bankOverdraft`-এর সমান, `available` একটা অ্যাকাউন্টের নিজের `available`-এর মতোই (limit + ব্যালেন্স, ক্রেডিটে থাকলে লিমিটের বেশিও ধরে)।
+- **Balance Sheet-এ যোগ করিনি:** ওটা যেকোনো পুরনো তারিখ দেখাতে পারে, কিন্তু লিমিটের কোনো ইতিহাস রাখা হয় না (শুধু আজকের লিমিট জানা যায়), তাই পুরনো তারিখে এই ভাঙন ভুল দেখাতে পারত। `fund/position` শুধু আজকের অবস্থান দেখায়, তাই সমস্যা নেই।
+- কোনো migration লাগেনি — ডেটা এমনিতেই `overdraftLimits()`/`bankOverdraft`-এর হিসাবে পড়া হয়।

@@ -175,6 +175,16 @@ class LiabilitiesBlock {
   @Expose() total!: string;
 }
 
+class BankOverdraftDetail {
+  /** Sum of every limited account's CC/OD limit. */
+  @Expose() limit!: string;
+  /** Same as `liabilities.bankOverdraft`: what is currently drawn against those limits. */
+  @Expose() drawn!: string;
+  /** What is still left to draw (limit + each account's own balance, so an account in credit
+   * counts past its own limit too — the same `available` a single account's balances show). */
+  @Expose() available!: string;
+}
+
 class ProfitCheck {
   @Expose() netProfit!: string;
   @Expose() manualNet!: string;
@@ -197,6 +207,8 @@ export class FundPositionResponse {
   @Expose() @Type(() => StockBlock) stock!: StockBlock;
   @Expose() @Type(() => AssetsBlock) assets!: AssetsBlock;
   @Expose() @Type(() => LiabilitiesBlock) liabilities!: LiabilitiesBlock;
+  /** Null when no account on the business has a CC/OD limit. */
+  @Expose() @Type(() => BankOverdraftDetail) bankOverdraftDetail!: BankOverdraftDetail | null;
   /** assets - liabilities. */
   @Expose() netWorth!: string;
   /** netWorth - capital.net: what the business earned and kept (negative: lost). */

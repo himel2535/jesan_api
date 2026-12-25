@@ -3391,6 +3391,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
     "bankOverdraft": "0.00",
     "total": "300000.00"
   },
+  "bankOverdraftDetail": null,
   "netWorth": "2100000.00",
   "retained": "100000.00",
   "safeToMove": "900000.00",
@@ -3412,6 +3413,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 - **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
 - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
 - **`liabilities.bankOverdraft`** (নতুন, ২০২৬-১২-২৫): CC/OD লিমিটওয়ালা ব্যাংক অ্যাকাউন্টের শূন্যের নিচের অংশ, ব্যালেন্সশিটের `bankOverdraft`-এর সমান। `assets.fund` = `fund.total + bankOverdraft` (হাতে থাকা টাকা), তাই `netWorth` ও `retained` বদলায় না; `fund.total` আগের মতোই ক্যাশ বইয়ের closing।
+- **`bankOverdraftDetail`** (নতুন, ২০২৬-১২-২৫): কোনো অ্যাকাউন্টে CC/OD লিমিট না থাকলে `null`; থাকলে `{ limit, drawn, available }` — `limit` সব লিমিটওয়ালা অ্যাকাউন্টের লিমিটের যোগফল, `drawn` ঠিক `liabilities.bankOverdraft`-এর সমান, `available` = `limit + (প্রতিটা লিমিটওয়ালা অ্যাকাউন্টের নিজের ব্যালেন্স যোগ)` — কোনো অ্যাকাউন্ট আজ ক্রেডিটে (ব্যালেন্স ধনাত্মক) থাকলে তার লিমিটের বেশিও এখানে ধরা পড়ে, ঠিক `payment-accounts/balances`-এর একটা অ্যাকাউন্টের `available`-এর মতো। শুধু আজকের লিমিট দিয়ে হিসাব, তাই ঐতিহাসিক তারিখের জন্য নয় — `balance-sheet`-এ এই ফিল্ড নেই।
 - **`liabilities.bankLoan`** (নতুন, ২০২৬-১২-২৪): ব্যাংক বা ব্যক্তির সক্রিয় ঋণ − শোধ করা আসল (`loans`), ব্যালেন্সশিটের `bankLoan`-এর সমান, `liabilities.total`-এ ধরা। আগে বাদ ছিল, তাই ঋণ বাকি থাকলে `netWorth`, `retained` ও `profitCheck.difference` ঠিক ততটা বেশি আসত। সুদ দেনা নয়, খরচ। `safeToMove`-এর সূত্র বদলায়নি।
 - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
 - **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
