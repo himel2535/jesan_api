@@ -116,6 +116,10 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
     await expect(
       db.productCategory.create({ data: { nameEn: 'X', nameBn: 'X' } as never }),
     ).rejects.toThrow(/without data.businessId/);
+    await expect(db.customerArea.count()).rejects.toThrow(/without where.businessId/);
+    await expect(
+      db.customerArea.create({ data: { nameEn: 'X', nameBn: 'X' } as never }),
+    ).rejects.toThrow(/without data.businessId/);
     await expect(db.supplier.updateMany({ data: { isActive: false } })).rejects.toThrow(
       /without where.businessId/,
     );

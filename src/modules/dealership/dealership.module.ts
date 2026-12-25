@@ -12,8 +12,10 @@ import {
   customerChangeHandler,
   productChangeHandler,
 } from './master-data/change-handlers';
+import { CustomerAreasService } from './master-data/customer-areas.service';
 import { CustomersService } from './master-data/customers.service';
 import {
+  CustomerAreasController,
   CustomersController,
   ProductCategoriesController,
   ProductUnitsController,
@@ -123,6 +125,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
   controllers: [
     ProductUnitsController,
     ProductCategoriesController,
+    CustomerAreasController,
     ProductsController,
     CustomersController,
     SuppliersController,
@@ -160,6 +163,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
   providers: [
     DealershipContext,
     CategoriesService,
+    CustomerAreasService,
     ProductsService,
     CustomersService,
     SuppliersService,

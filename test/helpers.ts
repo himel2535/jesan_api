@@ -250,6 +250,7 @@ export class TestData {
       'products',
       'product_categories',
       'customers',
+      'customer_areas',
       'suppliers',
       'document_counters',
     ]) {

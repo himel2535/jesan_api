@@ -129,6 +129,27 @@ try {
     created += 1;
   }
 
+  // Areas are a master-data list; create one row per distinct area, in order.
+  const areaIds = new Map();
+  let areaOrder = 0;
+  for (const name of customers.map((c) => c.area).filter(Boolean)) {
+    if (areaIds.has(name)) continue;
+    await client
+      .query(
+        `INSERT INTO customer_areas (id, business_id, name_en, name_bn, sort_order, updated_at)
+       VALUES ($1, $2, $3, $3, $4, now())
+       ON CONFLICT DO NOTHING`,
+        [uuidv7(), businessId, name, areaOrder],
+      )
+      .then((result) => (created += result.rowCount ?? 0));
+    const row = await client.query(
+      'SELECT id FROM customer_areas WHERE business_id = $1 AND name_en = $2',
+      [businessId, name],
+    );
+    areaIds.set(name, row.rows[0].id);
+    areaOrder += 10;
+  }
+
   for (const customer of customers) {
     const exists = await client.query(
       'SELECT 1 FROM customers WHERE business_id = $1 AND phone = $2',
@@ -137,7 +158,7 @@ try {
     if (exists.rowCount) continue;
     const number = await nextNumber(client, businessId, 'customer');
     await client.query(
-      `INSERT INTO customers (id, business_id, code, name_en, name_bn, phone, area,
+      `INSERT INTO customers (id, business_id, code, name_en, name_bn, phone, area_id,
                               opening_balance, current_balance, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, now())`,
       [
@@ -147,7 +168,7 @@ try {
         customer.nameEn,
         customer.nameBn,
         customer.phone,
-        customer.area,
+        customer.area ? areaIds.get(customer.area) : null,
         customer.opening,
       ],
     );

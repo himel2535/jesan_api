@@ -20,6 +20,7 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
  */
 export const BACKUP_TABLES: readonly string[] = [
   'product_categories',
+  'customer_areas',
   'products',
   'customers',
   'suppliers',
@@ -119,8 +120,16 @@ export async function readBusiness(tx: Prisma.TransactionClient, businessId: str
       where,
       select: { id: true, nameEn: true, nameBn: true },
     }),
+    areas: await tx.customerArea.findMany({
+      where,
+      select: { id: true, nameEn: true, nameBn: true, sortOrder: true },
+    }),
     products: await tx.product.findMany({ where, orderBy: { code: 'asc' } }),
-    customers: await tx.customer.findMany({ where, orderBy: { code: 'asc' } }),
+    customers: await tx.customer.findMany({
+      where,
+      orderBy: { code: 'asc' },
+      include: { area: { select: { nameEn: true, nameBn: true } } },
+    }),
     suppliers: await tx.supplier.findMany({ where, orderBy: { code: 'asc' } }),
     accounts: await tx.paymentAccount.findMany({
       where,

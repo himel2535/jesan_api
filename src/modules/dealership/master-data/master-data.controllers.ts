@@ -5,20 +5,26 @@ import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.de
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import { CategoriesService } from './categories.service';
+import { CustomerAreasService } from './customer-areas.service';
 import { CustomersService } from './customers.service';
 import {
   CreateCategoryDto,
+  CreateCustomerAreaDto,
   CreateCustomerDto,
   CreateProductDto,
   CreateSupplierDto,
+  CustomerListQueryDto,
   ListQueryDto,
   ProductListQueryDto,
   UpdateCategoryDto,
+  UpdateCustomerAreaDto,
   UpdateCustomerDto,
   UpdateProductDto,
   UpdateSupplierDto,
 } from './dto/requests';
 import {
+  AreaListResponse,
+  AreaResponse,
   CategoryListResponse,
   CategoryResponse,
   CustomerListResponse,
@@ -134,6 +140,43 @@ export class ProductsController {
   }
 }
 
+@Controller('b/:businessSlug/customer-areas')
+export class CustomerAreasController {
+  constructor(private readonly areas: CustomerAreasService) {}
+
+  @Get()
+  @RequirePermission('customer.view')
+  @SerializeWith(AreaListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
+    return this.areas.list(access, query.active, query.sort);
+  }
+
+  @Post()
+  @RequirePermission('customer.manage')
+  @SerializeWith(AreaResponse)
+  create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateCustomerAreaDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.areas.create(access, body, actorOf(auth, request));
+  }
+
+  @Patch(':id')
+  @RequirePermission('customer.manage')
+  @SerializeWith(AreaResponse)
+  update(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: UpdateCustomerAreaDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.areas.update(access, id, body, actorOf(auth, request));
+  }
+}
+
 @Controller('b/:businessSlug/customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
@@ -141,7 +184,7 @@ export class CustomersController {
   @Get()
   @RequirePermission('customer.view')
   @SerializeWith(CustomerListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: CustomerListQueryDto) {
     return this.customers.list(access, query);
   }
 

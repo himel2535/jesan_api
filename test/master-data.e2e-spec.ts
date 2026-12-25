@@ -16,10 +16,18 @@ interface ProductBody {
   isActive: boolean;
   category: { id: string; nameEn: string };
 }
+interface AreaBody {
+  id: string;
+  nameEn: string;
+  nameBn: string;
+  sortOrder: number;
+  isActive: boolean;
+}
 interface CustomerBody {
   id: string;
   code: string;
   phone: string;
+  area?: { id: string; nameEn: string; nameBn: string; sortOrder: number } | null;
   openingBalance?: string;
   currentBalance?: string;
   creditLimit?: string | null;
@@ -433,6 +441,105 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       const codes = responses.map((response) => (response.body as CustomerBody).code);
       expect(responses.every((response) => response.status === 201)).toBe(true);
       expect(new Set(codes).size).toBe(20);
+    });
+  });
+
+  describe('customer areas', () => {
+    const createArea = (nameEn: string, overrides: object = {}, as_ = 'manager') =>
+      send(t.server, 'post', path('customer-areas'), who(as_), {
+        nameEn,
+        nameBn: `${nameEn} বাংলা`,
+        ...overrides,
+      });
+
+    it('creates areas, refuses a duplicate name in any letter case, and lists them in order', async () => {
+      await createArea('Bhairab', { sortOrder: 20 }).expect(201);
+      await createArea('bhairab').expect(409);
+      await createArea('Kuliarchar', { sortOrder: 10 }).expect(201);
+      // A salesman may add an area (same permission as adding a customer).
+      await createArea('Austagram', { sortOrder: 30 }, 'salesman').expect(201);
+      // Someone who can only view customers may not.
+      await createArea('Nope', {}, 'accountant').expect(403);
+
+      // The picker/filter asks for name order: sortOrder first (10, 20, 30), then name.
+      const list = (
+        await get(t.server, path('customer-areas?sort=name'), who('salesman')).expect(200)
+      ).body as { items: AreaBody[] };
+      expect(list.items.map((item) => item.nameEn)).toEqual(['Kuliarchar', 'Bhairab', 'Austagram']);
+    });
+
+    it('lets only the owner level deactivate an area, with a reason', async () => {
+      const id = ((await createArea('Old Area').expect(201)).body as AreaBody).id;
+      await send(t.server, 'patch', path(`customer-areas/${id}`), who('manager'), {
+        isActive: false,
+        reason: 'merged',
+      }).expect(403);
+      await send(t.server, 'patch', path(`customer-areas/${id}`), who('ownerRole'), {
+        isActive: false,
+      }).expect(400);
+      const done = await send(t.server, 'patch', path(`customer-areas/${id}`), who('ownerRole'), {
+        isActive: false,
+        reason: 'no longer served',
+      }).expect(200);
+      expect((done.body as AreaBody).isActive).toBe(false);
+    });
+
+    it('attaches an area to a customer and rejects an area from another business or inactive', async () => {
+      const area = ((await createArea('Attach Area', { sortOrder: 5 }).expect(201)).body as AreaBody)
+        .id;
+      const withArea = (await createCustomer('Area Shop', { areaId: area }).expect(201))
+        .body as CustomerBody;
+      expect(withArea.area).toMatchObject({ id: area, nameEn: 'Attach Area', sortOrder: 5 });
+
+      // An area from another business is invisible: same code as a missing one.
+      const otherArea = (
+        (
+          await send(t.server, 'post', path('customer-areas', other.slug), who('otherManager'), {
+            nameEn: 'Other Area',
+            nameBn: 'অন্য',
+          }).expect(201)
+        ).body as AreaBody
+      ).id;
+      const bad = await createCustomer('Bad Area Shop', { areaId: otherArea }).expect(400);
+      expect((bad.body as { code: string }).code).toBe('AREA_NOT_FOUND_OR_INACTIVE');
+
+      const inactive = ((await createArea('Dead Area').expect(201)).body as AreaBody).id;
+      await send(t.server, 'patch', path(`customer-areas/${inactive}`), who('ownerRole'), {
+        isActive: false,
+        reason: 'closed',
+      }).expect(200);
+      await createCustomer('Dead Area Shop', { areaId: inactive }).expect(400);
+    });
+
+    it('groups the customer list by area order (lowest first), newest within an area, and filters by area', async () => {
+      const low = ((await createArea('Grp Low', { sortOrder: 1 }).expect(201)).body as AreaBody).id;
+      const high = ((await createArea('Grp High', { sortOrder: 90 }).expect(201)).body as AreaBody)
+        .id;
+      // Created oldest-first; A1 in the high area, A2 then A3 in the low area.
+      const a1 = ((await createCustomer('Grp One', { areaId: high }).expect(201)).body as CustomerBody)
+        .id;
+      const a2 = ((await createCustomer('Grp Two', { areaId: low }).expect(201)).body as CustomerBody)
+        .id;
+      const a3 = (
+        (await createCustomer('Grp Three', { areaId: low }).expect(201)).body as CustomerBody
+      ).id;
+
+      const ordered = (
+        await get(t.server, path('customers?search=Grp'), who('manager')).expect(200)
+      ).body as PageBody<CustomerBody>;
+      // Low area first (sortOrder 1), newest within it (a3 before a2), then the high area.
+      expect(ordered.items.map((item) => item.id)).toEqual([a3, a2, a1]);
+
+      const filtered = (
+        await get(t.server, path(`customers?areaId=${low}&search=Grp`), who('manager')).expect(200)
+      ).body as PageBody<CustomerBody>;
+      expect(filtered.items.map((item) => item.id)).toEqual([a3, a2]);
+
+      // `newest` ignores the area grouping.
+      const newest = (
+        await get(t.server, path('customers?sort=newest&search=Grp'), who('manager')).expect(200)
+      ).body as PageBody<CustomerBody>;
+      expect(newest.items.map((item) => item.id)).toEqual([a3, a2, a1]);
     });
   });
 

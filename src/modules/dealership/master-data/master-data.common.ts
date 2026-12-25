@@ -12,6 +12,13 @@ export const newestAdded = [{ createdAt: 'desc' as const }, { id: 'desc' as cons
 export const SORTS = ['newest', 'name'] as const;
 export type Sort = (typeof SORTS)[number];
 
+/**
+ * Customers also sort by `area`: grouped by the area's order, newest first
+ * within each area (customers with no area come last). It is the default.
+ */
+export const CUSTOMER_SORTS = ['area', 'newest', 'name'] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
+
 export interface Actor {
   userId: string;
   ip?: string | undefined;

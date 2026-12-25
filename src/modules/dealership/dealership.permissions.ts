@@ -9,6 +9,7 @@ export const DEALERSHIP_TYPE = 'dealership';
  */
 export const DEALERSHIP_TENANT_MODELS = [
   'ProductCategory',
+  'CustomerArea',
   'Product',
   'Customer',
   'Supplier',
