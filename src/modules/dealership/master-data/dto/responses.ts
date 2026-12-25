@@ -39,6 +39,27 @@ export class CategoryRefResponse {
   @Expose() nameBn!: string;
 }
 
+export class AreaResponse {
+  @Expose() id!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+  @Expose() sortOrder!: number;
+  @Expose() isActive!: boolean;
+  @Expose() createdAt!: string;
+  @Expose() updatedAt!: string;
+}
+
+export class AreaListResponse {
+  @Expose() @Type(() => AreaResponse) items!: AreaResponse[];
+}
+
+export class AreaRefResponse {
+  @Expose() id!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+  @Expose() sortOrder!: number;
+}
+
 export class ProductResponse {
   @Expose() id!: string;
   @Expose() code!: string;
@@ -68,7 +89,7 @@ export class CustomerResponse {
   @Expose() nameBn!: string | null;
   @Expose() phone!: string;
   @Expose() address!: string | null;
-  @Expose() area!: string | null;
+  @Expose() @Type(() => AreaRefResponse) area!: AreaRefResponse | null;
   @VisibleWith('customer.due.view') openingBalance!: string;
   @VisibleWith('customer.due.view') currentBalance!: string;
   @VisibleWith('customer.due.view') creditLimit!: string | null;

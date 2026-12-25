@@ -170,7 +170,10 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET    | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
 | POST   | `/b/:businessSlug/products`                                                                                                           | হ্যাঁ                 | `product.manage`                                                                                                        | 201                                               |
 | PATCH  | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`)                                                                      | 200                                               |
-| GET    | `/b/:businessSlug/customers?search=&active=&page=`                                                                                    | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/customer-areas?active=&sort=`                                                                                       | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/customer-areas`                                                                                                     | হ্যাঁ                 | `customer.manage`                                                                                                       | 201                                               |
+| PATCH  | `/b/:businessSlug/customer-areas/:id`                                                                                                 | হ্যাঁ                 | `customer.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                    | 200                                               |
+| GET    | `/b/:businessSlug/customers?search=&active=&areaId=&sort=&page=`                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | GET    | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
 | PATCH  | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`)                                | 200                                               |
@@ -822,7 +825,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 - **তালিকার query:** `page` (১ থেকে), `search` (সর্বোচ্চ ১০০ অক্ষর), `active` = `true` (ডিফল্ট) | `false` | `all`। পণ্যে বাড়তি `categoryId`। ক্যাটাগরির তালিকা ছোট, তাই পাতা নেই।
 - **অনুসন্ধান:** অংশ মিললেই হয়, বড়-ছোট হাতের অক্ষর ধরা হয় না। পণ্য: ইংরেজি নাম, বাংলা নাম, কোড। গ্রাহক: ইংরেজি নাম, বাংলা নাম, ফোন, কোড। ফোন `01712...` লিখলেও `+8801712...`-তে মেলে।
-- **সাজানো (বদল ২০২৬-১২-২৫):** শেষে যোগ করাটা সবার আগে। ফর্মের বাছাই-তালিকার জন্য `?sort=name`: ইংরেজি নাম অনুযায়ী (ক্যাটাগরি `sortOrder`, তারপর নাম; সরবরাহকারীতে প্রিন্সিপাল আগে)। `sort` চলে `products`, `customers`, `suppliers`, `product-categories`, `expense-categories` ও `investors`-এ; মান `newest` (ডিফল্ট) | `name`।
+- **সাজানো (বদল ২০২৬-১২-২৫):** শেষে যোগ করাটা সবার আগে। ফর্মের বাছাই-তালিকার জন্য `?sort=name`: ইংরেজি নাম অনুযায়ী (ক্যাটাগরি ও area `sortOrder`, তারপর নাম; সরবরাহকারীতে প্রিন্সিপাল আগে)। `sort` চলে `products`, `customers`, `suppliers`, `product-categories`, `customer-areas`, `expense-categories` ও `investors`-এ; মান `newest` (ডিফল্ট) | `name`।
+- **গ্রাহকের তালিকার সাজানো (area, ২০২৬-১২-২৫):** `GET customers`-এ `sort`-এর ডিফল্ট `area`: area-র `sortOrder` অনুযায়ী দল (যে area আগে, তার গ্রাহক আগে), area-হীন গ্রাহক শেষে, একই area-র ভেতরে নতুনটা আগে। `sort=newest` বা `sort=name` দিলে area-দল উপেক্ষা করে। `?areaId=<id>` দিলে শুধু ওই area-র গ্রাহক।
 - **সব তালিকায় একই নিয়ম (২০২৬-১২-২৫):** অর্ডার, ডেলিভারি, আদায়, কেনা, সরবরাহকারী পেমেন্ট, খরচ, কমিশন, পুঁজি, টাকা সরানো, ঋণ, স্টক, ইউজার ও ব্যাংক অ্যাকাউন্টও এন্ট্রির ক্রমে, শেষেরটা আগে; পুরনো তারিখের এন্ট্রি আজ দিলেও উপরে। ব্যতিক্রম: ছাপার তালিকা (`all=true`), স্টেটমেন্ট, খাতা, ক্যাশ বই, রিপোর্ট ও FIFO ব্যাচ তারিখের ক্রমেই।
 - **কোড:** স্বয়ংক্রিয়, বদলানো যায় না: পণ্য `P-0001`, গ্রাহক `C-00001`, সরবরাহকারী `S-001` (prefix ব্যবসার settings থেকে, যেমন অন্য ব্যবসায় `R-0001`)। একসাথে অনেক তৈরি হলেও কখনো ডুপ্লিকেট হয় না।
 - **সংবেদনশীল সংশোধন:** তৈরির পরে শুরুর বাকি, ক্রেডিট সীমা বদলানো আর নিষ্ক্রিয়/সক্রিয় করা শুধু মালিক-স্তরের (platform owner ও `owner` রোল; অনুমতি `product.deactivate`, `customer.balance.edit`, `customer.deactivate`)। পণ্যে কোনো দাম হাতে বসানো বা বদলানো যায় না। এতে body-তে `reason` (৩-৫০০ অক্ষর) বাধ্যতামূলক, আর audit log-এ আগের ও পরের মান লেখা হয়। নাম, ঠিকানা, ফোন, ক্যাটাগরির বদল `product.manage` / `customer.manage` দিয়েই চলে। ম্যানেজার সংবেদনশীল বদলের জন্য "সংশোধনের অনুরোধ" পাঠান (অংশ ১২)।
@@ -869,6 +873,36 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```
 
 `PATCH product-categories/:id`: `nameEn`, `nameBn`, `sortOrder`; নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }`। একই নাম (বড়-ছোট হাতের অক্ষর নির্বিশেষে) থাকলে 409 `A category with this name already exists`।
+
+### গ্রাহকের area (এলাকা)
+
+ক্যাটাগরির মতোই সাজানো তালিকা; গ্রাহকের area এখান থেকে বাছা হয়। `sortOrder` গ্রাহকের তালিকায় কোন area আগে দেখাবে তা ঠিক করে।
+
+`GET customer-areas?active=true&sort=name` (ফর্মের জন্য `sort=name`: `sortOrder` তারপর নাম):
+
+```json
+{
+  "items": [
+    {
+      "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb55",
+      "nameEn": "Kuliarchar",
+      "nameBn": "কুলিয়ারচর",
+      "sortOrder": 10,
+      "isActive": true,
+      "createdAt": "2026-12-25T08:38:04.236Z",
+      "updatedAt": "2026-12-25T08:38:04.236Z"
+    }
+  ]
+}
+```
+
+`POST customer-areas` (`customer.manage`; বিক্রয়কর্মীও পারেন) → 201, একই রূপের একটা area:
+
+```json
+{ "nameEn": "Bhairab", "nameBn": "ভৈরব", "sortOrder": 20 }
+```
+
+`PATCH customer-areas/:id`: `nameEn`, `nameBn`, `sortOrder`; নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }` (`customer.deactivate`, মালিক-স্তর)। একই নাম (বড়-ছোট হাতের অক্ষর নির্বিশেষে) থাকলে 409 `AREA_NAME_DUPLICATE` (`nameEn`)।
 
 ### পণ্য
 
@@ -941,7 +975,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "nameBn": "নমুনা স্টোর দুই",
       "phone": "+8801000000002",
       "address": null,
-      "area": "Sample Area",
+      "area": {
+        "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb55",
+        "nameEn": "Sample Area",
+        "nameBn": "নমুনা এলাকা",
+        "sortOrder": 0
+      },
       "openingBalance": "12500.00",
       "currentBalance": "12500.00",
       "creditLimit": null,
@@ -963,11 +1002,12 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - বাকি: ধনাত্মক = গ্রাহক আমাদের কাছে দেনা; **ঋণাত্মক = অগ্রিম** (আমরা তার কাছে দেনা)।
 - `currentBalance` সার্ভার নিজে হালনাগাদ রাখে (ডেলিভারি ও আদায়ে, অংশ ১১); সবসময় `openingBalance + deliveredAmount − collectedAmount`। frontend কখনো হিসাব করবে না।
 - `creditLimit: null` মানে কোনো সীমা নেই।
+- `area`: গ্রাহকের area, `{ id, nameEn, nameBn, sortOrder }` অবজেক্ট, বা area না থাকলে `null`। বসানো হয় `customer-areas`-এর id দিয়ে (`areaId`)।
 
-`POST customers` (ফোন বাধ্যতামূলক, ব্যবসায় unique; বিক্রয়কর্মী শুধু নাম-ফোন-ঠিকানা দিয়ে যোগ করতে পারেন):
+`POST customers` (ফোন বাধ্যতামূলক, ব্যবসায় unique; বিক্রয়কর্মী শুধু নাম-ফোন-ঠিকানা দিয়ে যোগ করতে পারেন; `areaId` ঐচ্ছিক, ওই ব্যবসার সক্রিয় area হতে হবে):
 
 ```json
-{ "nameEn": "Karim Store", "nameBn": "করিম স্টোর", "phone": "01000000099", "area": "Sample Bazar" }
+{ "nameEn": "Karim Store", "nameBn": "করিম স্টোর", "phone": "01000000099", "areaId": "01a1e8a7-f6d0-7858-ba94-86452eb3eb55" }
 ```
 
 → 201 (`"code": "C-00006"`, `"phone": "+8801000000099"`)। বাকি ও সীমাসহ (`customer.due.view` লাগে):
@@ -976,13 +1016,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 { "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500", "creditLimit": "50000" }
 ```
 
-`PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address`, `area` (`customer.manage`; `null` বা `""` দিলে খালি); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
+`PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address` (`customer.manage`; `null` বা `""` দিলে খালি), `areaId` (`null` দিলে area সরে যায়); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
 
 ```json
 { "openingBalance": "13000", "creditLimit": "50000", "reason": "opening balance was mistyped" }
 ```
 
-ত্রুটি: একই ফোন 409 `PHONE_DUPLICATE` (`phone`); ভুল ফোন 400 `PHONE_INVALID` (`phone`); বিক্রয়কর্মী বাকি পাঠালে 403 `ACCESS_DENIED`।
+ত্রুটি: একই ফোন 409 `PHONE_DUPLICATE` (`phone`); ভুল ফোন 400 `PHONE_INVALID` (`phone`); বিক্রয়কর্মী বাকি পাঠালে 403 `ACCESS_DENIED`; অজানা, অন্য ব্যবসার বা নিষ্ক্রিয় area 400 `AREA_NOT_FOUND_OR_INACTIVE` (`areaId`)।
 
 ### সরবরাহকারী
 
@@ -3829,6 +3869,9 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `PHONE_DUPLICATE`                                                                                 | 409       | `phone`                                                                  | এই ব্যবসায় একই ফোনের গ্রাহক আছে                                                                                                                       |
 | `RECORD_DUPLICATE`                                                                                | 409       | -                                                                        | অন্য কোনো একই-রকম রেকর্ড আছে                                                                                                                          |
 | `CATEGORY_NOT_FOUND_OR_INACTIVE`                                                                  | 400       | `categoryId`                                                             | পণ্যের ক্যাটাগরি নেই বা নিষ্ক্রিয়                                                                                                                       |
+| `AREA_NAME_DUPLICATE`                                                                             | 409       | `nameEn`                                                                 | এই ব্যবসায় একই নামের গ্রাহক-area আছে (ছোট-বড় হাতের অক্ষর আলাদা ধরা হয় না)                                                                              |
+| `AREA_NOT_FOUND_OR_INACTIVE`                                                                      | 400       | `areaId`                                                                 | গ্রাহকের area নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                            |
+| `AREA_NOT_FOUND`                                                                                  | 404       | -                                                                        | area নেই বা এই ব্যবসার নয় (PATCH `customer-areas/:id`)                                                                                               |
 | `UNIT_UNKNOWN`                                                                                    | 400       | `unitKey`                                                                | ব্যবসার Settings-এ এই একক নেই                                                                                                                        |
 | `PRODUCT_NOT_FOUND`                                                                               | 404       | -                                                                        | পণ্য নেই (বা অন্য ব্যবসার)                                                                                                                             |
 | `CATEGORY_NOT_FOUND`                                                                              | 404       | -                                                                        | ক্যাটাগরি নেই (বা অন্য ব্যবসার)                                                                                                                        |
@@ -3963,11 +4006,11 @@ Retry-After: 60
 | `product.manage`            | dealership |            | ✓       |            |          | পণ্য ও category বানানো, বদলানো                                                                                                 |
 | `product.cost.view`         | dealership |            | ✓       |            |          | কেনা-দাম দেখা, যেখানেই থাকুক (পণ্যের শেষ কেনা-দাম, পরে কেনার লাইন ও স্টকের মূল্য)                                                  |
 | `product.deactivate`        | dealership |            |         |            |          | পণ্য ও ক্যাটাগরি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
-| `customer.view`             | dealership |            | ✓       | ✓          | ✓        | গ্রাহকের তালিকা                                                                                                                |
-| `customer.manage`           | dealership |            | ✓       |            | ✓        | গ্রাহক যোগ ও বদল                                                                                                               |
+| `customer.view`             | dealership |            | ✓       | ✓          | ✓        | গ্রাহক ও গ্রাহক-area-র তালিকা                                                                                                  |
+| `customer.manage`           | dealership |            | ✓       |            | ✓        | গ্রাহক ও গ্রাহক-area যোগ ও বদল                                                                                                 |
 | `customer.due.view`         | dealership |            | ✓       | ✓          |          | গ্রাহকের বাকি ও ক্রেডিট সীমা দেখা                                                                                               |
 | `customer.balance.edit`     | dealership |            |         |            |          | তৈরির পরে শুরুর বাকি ও ক্রেডিট সীমা বদল (কারণসহ)                                                                                 |
-| `customer.deactivate`       | dealership |            |         |            |          | গ্রাহক নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                                  |
+| `customer.deactivate`       | dealership |            |         |            |          | গ্রাহক ও গ্রাহক-area নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                      |
 | `collection.create`         | dealership |            | ✓       | ✓          |          | টাকা আদায়ের এন্ট্রি                                                                                                             |
 | `collection.view`           | dealership |            | ✓       | ✓          |          | আদায় দেখা                                                                                                                     |
 | `collection.edit`           | dealership |            |         |            |          | আদায় সংশোধন সরাসরি বা অনুমোদন                                                                                                  |

@@ -33,6 +33,7 @@ model Business {
   auditLogs                  AuditLog[]
   documentCounters           DocumentCounter[]
   productCategories          ProductCategory[]
+  customerAreas              CustomerArea[]
   products                   Product[]
   customers                  Customer[]
   suppliers                  Supplier[]
@@ -96,10 +97,12 @@ model User {
   auditLogs AuditLog[]
 
   createdCategories        ProductCategory[]         @relation("createdCategories")
+  createdCustomerAreas     CustomerArea[]            @relation("createdCustomerAreas")
   createdProducts          Product[]                 @relation("createdProducts")
   createdCustomers         Customer[]                @relation("createdCustomers")
   createdSuppliers         Supplier[]                @relation("createdSuppliers")
   updatedCategories        ProductCategory[]         @relation("updatedCategories")
+  updatedCustomerAreas     CustomerArea[]            @relation("updatedCustomerAreas")
   updatedProducts          Product[]                 @relation("updatedProducts")
   updatedCustomers         Customer[]                @relation("updatedCustomers")
   updatedSuppliers         Supplier[]                @relation("updatedSuppliers")
@@ -331,6 +334,35 @@ model ProductCategory {
   @@map("product_categories")
 }
 
+model CustomerArea {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  nameEn     String   @map("name_en") @db.VarChar(120)
+  nameBn     String   @map("name_bn") @db.VarChar(120)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  /// Bumped on every change; a change request is stale when it no longer matches.
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator   User?      @relation("createdCustomerAreas", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?      @relation("updatedCustomerAreas", fields: [updatedBy], references: [id], onDelete: Restrict)
+  customers Customer[]
+
+  // Names are unique per business, case-insensitively (a lower(name_en) index
+  // in the migration, which Prisma cannot express here).
+  // Target of the composite foreign key from customers (same business only).
+  @@unique([businessId, id])
+  @@index([businessId, isActive, sortOrder])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("customer_areas")
+}
+
 model Product {
   id                String    @id @default(uuid(7)) @db.Uuid
   businessId        String    @map("business_id") @db.Uuid
@@ -407,7 +439,9 @@ model Customer {
   /// Required, E.164 (+8801XXXXXXXXX), unique within the business.
   phone                   String   @db.VarChar(20)
   address                 String?  @db.VarChar(255)
-  area                    String?  @db.VarChar(80)
+  /// Optional reference to a CustomerArea (same business). Controls the default
+  /// grouping of the customer list; null customers sort after all areas.
+  areaId                  String?  @map("area_id") @db.Uuid
   /// Positive: the customer owes us. Negative: an advance we owe them.
   openingBalance          Decimal  @map("opening_balance") @db.Decimal(14, 2)
   /// Kept up to date in the same transaction as every sale and collection,
@@ -430,9 +464,10 @@ model Customer {
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  creator  User?    @relation("createdCustomers", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?    @relation("updatedCustomers", fields: [updatedBy], references: [id], onDelete: Restrict)
+  business Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  area     CustomerArea? @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  creator  User?         @relation("createdCustomers", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?         @relation("updatedCustomers", fields: [updatedBy], references: [id], onDelete: Restrict)
 
   salesOrders   SalesOrder[]
   deliveries    Delivery[]
@@ -446,6 +481,8 @@ model Customer {
   @@index([businessId, isActive, nameEn, id])
   @@index([businessId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([businessId, currentBalance])
+  // Default list order groups by area and filters by area.
+  @@index([businessId, areaId])
   @@index([createdBy])
   @@index([updatedBy])
   // Trigram indexes for "contains" search (pg_trgm, created in the migration).

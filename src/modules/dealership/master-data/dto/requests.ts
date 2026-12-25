@@ -20,7 +20,7 @@ import {
   SIGNED_MONEY_MESSAGE,
   SIGNED_MONEY_PATTERN,
 } from '../../../../core/common/money';
-import { SORTS, type Sort } from '../master-data.common';
+import { CUSTOMER_SORTS, SORTS, type CustomerSort, type Sort } from '../master-data.common';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -53,6 +53,37 @@ export class ProductListQueryDto extends ListQueryDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+}
+
+/**
+ * Customers add an area filter and an `area` sort (the default, grouped by area
+ * order). It cannot extend ListQueryDto because its `sort` set is wider.
+ */
+export class CustomerListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  active: 'true' | 'false' | 'all' = 'true';
+
+  @IsOptional()
+  @IsUUID()
+  areaId?: string;
+
+  /** Grouped by area order by default; `newest` or `name` to override. */
+  @IsOptional()
+  @IsIn(CUSTOMER_SORTS)
+  sort: CustomerSort = 'area';
 }
 
 /** Required when a change has financial weight (prices, balances, deactivation). */
@@ -110,6 +141,11 @@ export class UpdateCategoryDto extends WithReason {
   @IsBoolean()
   isActive?: boolean;
 }
+
+/** Customer areas are a simple ordered list, like product categories. */
+export class CreateCustomerAreaDto extends CreateCategoryDto {}
+
+export class UpdateCustomerAreaDto extends UpdateCategoryDto {}
 
 export class CreateProductDto {
   @IsUUID()
@@ -189,11 +225,10 @@ export class CreateCustomerDto {
   @MaxLength(255)
   address?: string;
 
+  /** Optional CustomerArea id (same business). */
   @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(80)
-  area?: string;
+  @IsUUID()
+  areaId?: string;
 
   /** Needs customer.due.view. Negative means an advance. Defaults to "0". */
   @IsOptional()
@@ -235,11 +270,10 @@ export class UpdateCustomerDto extends WithReason {
   @MaxLength(255)
   address?: string | null;
 
+  /** null clears the area. */
   @ValidateIf((_object, value) => value !== null && value !== undefined)
-  @Transform(trim)
-  @IsString()
-  @MaxLength(80)
-  area?: string | null;
+  @IsUUID()
+  areaId?: string | null;
 
   @IsOptional()
   @IsString()

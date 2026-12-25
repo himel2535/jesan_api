@@ -10,7 +10,7 @@ import {
   DocumentCounterService,
   formatCode,
 } from '../../../core/numbering/document-counter.service';
-import { CreateCustomerDto, ListQueryDto, UpdateCustomerDto } from './dto/requests';
+import { CreateCustomerDto, CustomerListQueryDto, UpdateCustomerDto } from './dto/requests';
 import { DealershipContext } from './master-data.context';
 import {
   Actor,
@@ -34,7 +34,10 @@ const select = {
   nameBn: true,
   phone: true,
   address: true,
-  area: true,
+  areaId: true,
+  // Same query, no N+1: the area name comes with every customer (same business,
+  // guaranteed by the composite foreign key).
+  area: { select: { id: true, nameEn: true, nameBn: true, sortOrder: true } },
   openingBalance: true,
   currentBalance: true,
   creditLimit: true,
@@ -81,6 +84,9 @@ function phoneOrThrow(value: string): string {
 const emptyToNull = (value: string | null | undefined): string | null | undefined =>
   value === '' ? null : value;
 
+const areaUnavailable = () =>
+  badRequest('AREA_NOT_FOUND_OR_INACTIVE', 'Area not found or inactive', 'areaId');
+
 @Injectable()
 export class CustomersService {
   constructor(
@@ -90,11 +96,30 @@ export class CustomersService {
     private readonly context: DealershipContext,
   ) {}
 
-  /** Search matches name (English or Bangla), phone and code. */
-  async list(access: BusinessAccess, query: ListQueryDto): Promise<Page<unknown>> {
+  /**
+   * Search matches name (English or Bangla), phone and code. The default sort
+   * (`area`) groups by the area's order, newest first within each area and
+   * area-less customers last; `name` and `newest` override it. `areaId` filters.
+   */
+  /** An area, when given, must belong to this business and be active. */
+  private async assertAreaUsable(
+    db: ReturnType<PrismaService['forBusiness']>,
+    areaId: string,
+  ): Promise<void> {
+    const area = await db.customerArea.findUnique({
+      where: { id: areaId },
+      select: { isActive: true },
+    });
+    if (!area?.isActive) {
+      throw areaUnavailable();
+    }
+  }
+
+  async list(access: BusinessAccess, query: CustomerListQueryDto): Promise<Page<unknown>> {
     const db = this.prisma.forBusiness(access.businessId);
     const where: Prisma.CustomerWhereInput = {
       ...activeFilter(query.active),
+      ...(query.areaId ? { areaId: query.areaId } : {}),
       ...(query.search
         ? {
             OR: [
@@ -106,10 +131,23 @@ export class CustomersService {
           }
         : {}),
     };
+    const orderBy: Prisma.CustomerOrderByWithRelationInput[] =
+      query.sort === 'name'
+        ? [{ nameEn: 'asc' }, { id: 'asc' }]
+        : query.sort === 'newest'
+          ? newestAdded
+          : // area: the area's order, then keep one area's rows together even if
+            // two areas share a number, then newest first within the area.
+            [
+              { area: { sortOrder: 'asc' } },
+              { areaId: 'asc' },
+              { createdAt: 'desc' },
+              { id: 'desc' },
+            ];
     const [rows, total] = await Promise.all([
       db.customer.findMany({
         where,
-        orderBy: query.sort === 'name' ? [{ nameEn: 'asc' }, { id: 'asc' }] : newestAdded,
+        orderBy,
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select,
@@ -134,6 +172,9 @@ export class CustomersService {
     const phone = phoneOrThrow(dto.phone);
     const opening = toDecimal(dto.openingBalance ?? '0');
     const db = this.prisma.forBusiness(access.businessId);
+    if (dto.areaId) {
+      await this.assertAreaUsable(db, dto.areaId);
+    }
     const config = await this.context.config(access.businessId);
 
     try {
@@ -147,7 +188,7 @@ export class CustomersService {
             nameBn: emptyToNull(dto.nameBn) ?? null,
             phone,
             address: emptyToNull(dto.address) ?? null,
-            area: emptyToNull(dto.area) ?? null,
+            areaId: dto.areaId ?? null,
             openingBalance: opening,
             currentBalance: opening,
             creditLimit: dto.creditLimit ? toDecimal(dto.creditLimit) : null,
@@ -199,18 +240,24 @@ export class CustomersService {
         : dto.creditLimit === null
           ? null
           : toDecimal(dto.creditLimit).toFixed(2);
-    const changes = diff(toResponse(current), {
-      nameEn: dto.nameEn,
-      nameBn: emptyToNull(dto.nameBn),
-      phone,
-      address: emptyToNull(dto.address),
-      area: emptyToNull(dto.area),
-      openingBalance: dto.openingBalance && toDecimal(dto.openingBalance).toFixed(2),
-      creditLimit,
-      isActive: dto.isActive,
-    });
+    const changes = diff(
+      { ...toResponse(current), areaId: current.areaId },
+      {
+        nameEn: dto.nameEn,
+        nameBn: emptyToNull(dto.nameBn),
+        phone,
+        address: emptyToNull(dto.address),
+        areaId: dto.areaId,
+        openingBalance: dto.openingBalance && toDecimal(dto.openingBalance).toFixed(2),
+        creditLimit,
+        isActive: dto.isActive,
+      },
+    );
     if (Object.keys(changes).length === 0) {
       throw badRequest('NOTHING_TO_CHANGE', 'Nothing to change');
+    }
+    if ('areaId' in changes && dto.areaId) {
+      await this.assertAreaUsable(db, dto.areaId);
     }
 
     let reason: string | undefined;
@@ -241,7 +288,7 @@ export class CustomersService {
             nameBn: emptyToNull(dto.nameBn),
             phone,
             address: emptyToNull(dto.address),
-            area: emptyToNull(dto.area),
+            areaId: dto.areaId,
             openingBalance:
               dto.openingBalance === undefined ? undefined : toDecimal(dto.openingBalance),
             // Atomic: never read-modify-write a balance in JavaScript.

@@ -1144,3 +1144,14 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **তালিকা এন্ট্রির ক্রমে (`id`/`createdAt` উল্টো), তারিখে নয়:** মালিকের কথা "শেষে যেটা যোগ হবে সেটা আগে"। ছাপা, স্টেটমেন্ট, খাতা, ক্যাশ বই, রিপোর্ট ও FIFO ব্যাচ তারিখের ক্রমেই। বাছাই-তালিকার জন্য `?sort=name`।
 - **Index:** লেনদেনের টেবিলে নতুন লাগেনি (`id` UUID v7, বিদ্যমান index উল্টো পড়ে): ১ লাখ কেনায় প্রথম পাতা < ০.১ ms, সবচেয়ে পুরনো সপ্তাহের ফিল্টার ~৮ ms। `products`, `customers`, `suppliers`-এ `(business_id, created_at desc, id desc)`।
 - **ভার্সন:** নতুন প্যাকেজ নেই।
+
+## ২০২৬-১২-২৫: গ্রাহকের area বাছাই-যোগ্য তালিকা, ক্রম ও ফিল্টার (মালিকের অনুমোদিত প্ল্যান)
+
+- **`area` ফ্রি-টেক্সট → `CustomerArea` টেবিল:** গ্রাহকের `area` (VarChar) বাদ, নতুন business-scoped `customer_areas` (`ProductCategory`-র হুবহু ধরন: `nameEn`, `nameBn`, `sortOrder`, `isActive`, `version`)। `customers.area_id` composite FK `(business_id, area_id) → customer_areas(business_id, id)` RESTRICT — অন্য ব্যবসার area বসানো যায় না।
+- **পুরোনো ডেটা রক্ষা (migration `20261225183201_customer_area`):** প্রতি ব্যবসার distinct (trim, case-insensitive) area লেখা থেকে `customer_areas` সারি (sortOrder নামের অক্ষরক্রমে ০,১০,২০…), customer-দের `area_id` ম্যাপ, তারপর পুরোনো কলাম drop — এক migration-এ, ক্রম: table → add column → backfill → drop old।
+- **নাম case-insensitive unique:** `(business_id, lower(name_en))` raw index (Prisma schema-য় প্রকাশযোগ্য নয়, তাই migration-এ হাতে) + নাম খালি নয় CHECK — ক্যাটাগরির মতোই। ডুপ্লিকেট → 409 `AREA_NAME_DUPLICATE`।
+- **গ্রাহক তালিকার ডিফল্ট সাজানো `area`:** `area.sortOrder` অনুযায়ী দল (যে area আগে, তার গ্রাহক আগে), `areaId` দিয়ে একই area-র সারি একসাথে (দুই area-র একই নম্বর হলেও), ভেতরে `createdAt desc, id desc` (নতুন আগে), area-হীন শেষে। `sort=newest|name` ডিফল্ট দল উপেক্ষা করে। মালিকের কথা অনুযায়ী এটি "প্রতিটা তালিকা newest-first"-এর অনুমোদিত ব্যতিক্রম (শুধু গ্রাহকে)।
+- **ফিল্টার:** `GET customers?areaId=<id>` — শুধু ওই area-র গ্রাহক (ভৈরব/কুলিয়ারচর)। Index `(business_id, area_id)`; area টেবিল ছোট, পাতা ১০ সারি, তাই relation-sort সস্তা।
+- **অনুমতি:** area তালিকা `customer.view`, যোগ/বদল `customer.manage` (বিক্রয়কর্মীও — ইনলাইন তৈরির জন্য), নিষ্ক্রিয় `customer.deactivate` + কারণ (মালিক-স্তর) — কোনো নতুন অনুমতি নয়।
+- **ব্যাকআপ:** `customer_areas` ব্যাকআপে পড়া হয় (master data) ও backup login-এ SELECT অধিকার; গ্রাহকের ঠিকানায় area নাম inline থাকে।
+- **ভার্সন:** নতুন প্যাকেজ নেই।

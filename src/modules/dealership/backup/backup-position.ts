@@ -238,7 +238,7 @@ export function positionSheets(
       {
         header: say('Address', 'ঠিকানা'),
         kind: 'text',
-        value: (row) => [row.address, row.area].filter(Boolean).join(', '),
+        value: (row) => [row.address, row.area ? words.name(row.area) : null].filter(Boolean).join(', '),
       },
       {
         header: say('Opening', 'শুরুর বাকি'),
