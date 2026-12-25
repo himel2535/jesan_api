@@ -32,6 +32,8 @@ interface SupplierBody {
   openingBalance?: string;
   currentBalance?: string;
   creditLimit?: string | null;
+  availableCredit?: string | null;
+  creditUsagePercent?: string | null;
   isActive: boolean;
 }
 interface PageBody<T> {
