@@ -563,9 +563,8 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       expect(advance.availableCredit).toBe('105000.00');
       expect(advance.creditUsagePercent).toBe('0.0');
 
-      const noCeiling = (
-        await createSupplier('Cash Only', { creditLimit: '0' }).expect(201)
-      ).body as SupplierBody;
+      const noCeiling = (await createSupplier('Cash Only', { creditLimit: '0' }).expect(201))
+        .body as SupplierBody;
       // A 0 limit means the business may not owe anything; the share has no useful figure.
       expect(noCeiling.creditLimit).toBe('0.00');
       expect(noCeiling.availableCredit).toBe('0.00');
