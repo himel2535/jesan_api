@@ -1162,3 +1162,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **হিসাব:** `availableCredit = creditLimit − currentBalance` (অগ্রিম ধনাত্মক ঘর বাড়ায়, over-limit হলে ঋণাত্মক); `creditUsagePercent = max(0, currentBalance) / creditLimit × 100`, এক দশমিক, কখনো শূন্যের নিচে না, over-limit হলে ১০০-র উপরেও দেখানো হয় যেন মালিক ভুল এন্ট্রি দেখতে পান। `creditLimit = null` বা `0` হলে `creditUsagePercent = null` (০/০-র অর্থ নেই)। `creditLimit = 0` হলে `availableCredit = -currentBalance` আসে (ব্যবসার ঐ সরবরাহকারীতে বাকিই নিষিদ্ধ)।
 - **হিসাবের নিয়ম বদলায় না:** Balance Sheet, Fund Position ও Combined Report-এ সরবরাহকারীর বাকি আগের মতোই Liability (positive) বা Asset (advance)। `creditLimit` ও `availableCredit` কোনো ব্যালেন্সশিটের ঘর নয়, শুধু সরবরাহকারী-ভিত্তিক তথ্য।
 - **কেন API-তে হিসাব হবে, ব্রাউজারে নয়:** টাকার হিসাব সবসময় সার্ভারে — `web/CLAUDE.md`-এ "টাকার হিসাব ব্রাউজারে নয়"; derived ঘরও একই নিয়মে, যাতে print, API consumer ও mobile একই সংখ্যা দেখে।
+
+## ২০২৬-১২-২৫ (৩): `fund/position`-এ `bankOverdraftDetail` (মালিক অনুমোদিত)
+
+- **jesan_web-এর Fund & Capital পেজে CC/OD লিমিট/নেওয়া/বাকির ভাঙন দেখানোর জন্য** `GET fund/position`-এর জবাবে নতুন ফিল্ড `bankOverdraftDetail: { limit, drawn, available } | null`। কোনো অ্যাকাউন্টে লিমিট না থাকলে `null`; `drawn` ঠিক `liabilities.bankOverdraft`-এর সমান, `available` একটা অ্যাকাউন্টের নিজের `available`-এর মতোই (limit + ব্যালেন্স, ক্রেডিটে থাকলে লিমিটের বেশিও ধরে)।
+- **Balance Sheet-এ যোগ করিনি:** ওটা যেকোনো পুরনো তারিখ দেখাতে পারে, কিন্তু লিমিটের কোনো ইতিহাস রাখা হয় না (শুধু আজকের লিমিট জানা যায়), তাই পুরনো তারিখে এই ভাঙন ভুল দেখাতে পারত। `fund/position` শুধু আজকের অবস্থান দেখায়, তাই সমস্যা নেই।
+- কোনো migration লাগেনি — ডেটা এমনিতেই `overdraftLimits()`/`bankOverdraft`-এর হিসাবে পড়া হয়।

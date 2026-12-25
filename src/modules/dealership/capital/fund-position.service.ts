@@ -241,6 +241,20 @@ export class FundPositionService {
       .filter((held) => held.lessThan(0))
       .reduce((total, held) => total.sub(held), ZERO);
     const heldMoney = balance.total.add(bankOverdraft);
+    // What is left of every CC/OD limit (same "available" as a single account's: held + limit,
+    // so an account currently in credit counts past its own limit too), for the line under
+    // `liabilities.bankOverdraft`; `null` when no account on the business has a limit.
+    const totalLimit = [...limits.values()].reduce((total, limit) => total.add(limit), ZERO);
+    const bankOverdraftDetail =
+      limits.size === 0
+        ? null
+        : {
+            limit: moneyString(totalLimit),
+            drawn: moneyString(bankOverdraft),
+            available: moneyString(
+              totalLimit.add([...limited.values()].reduce((total, held) => total.add(held), ZERO)),
+            ),
+          };
     const assetsTotal = heldMoney
       .add(stockValue)
       .add(customerReceivable)
@@ -317,6 +331,7 @@ export class FundPositionService {
         bankOverdraft: moneyString(bankOverdraft),
         total: moneyString(liabilitiesTotal),
       },
+      bankOverdraftDetail,
       netWorth: moneyString(netWorth),
       retained: moneyString(retained),
       safeToMove: moneyString(max0(balance.total.sub(supplierPayable))),

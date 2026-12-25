@@ -11,6 +11,7 @@ exports[`capital and fund page > a business with nothing in it 1`] = `
     "supplierAdvance": "0.00",
     "total": "0.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "0.00",
     "net": "0.00",
@@ -102,6 +103,7 @@ exports[`capital and fund page > on the first minutes of a fiscal year in Dhaka,
     "supplierAdvance": "64200.00",
     "total": "2426803.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "1120000.00",
     "net": "1127000.00",
@@ -221,6 +223,7 @@ exports[`capital and fund page > where the neighbour stands > position 1`] = `
     "supplierAdvance": "0.00",
     "total": "161000.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "0.00",
     "net": "-19000.00",
@@ -309,6 +312,7 @@ exports[`capital and fund page > where the neighbour stands > with the check 1`]
     "supplierAdvance": "0.00",
     "total": "161000.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "0.00",
     "net": "-19000.00",
@@ -421,6 +425,7 @@ exports[`capital and fund page > where the shop stands > position 1`] = `
     "supplierAdvance": "64200.00",
     "total": "2426803.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "1120000.00",
     "net": "1127000.00",
@@ -516,6 +521,7 @@ exports[`capital and fund page > where the shop stands > with the check 1`] = `
     "supplierAdvance": "64200.00",
     "total": "2426803.00",
   },
+  "bankOverdraftDetail": null,
   "capital": {
     "invested": "1120000.00",
     "net": "1127000.00",
