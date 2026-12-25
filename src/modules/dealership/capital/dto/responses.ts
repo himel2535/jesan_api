@@ -170,6 +170,8 @@ class LiabilitiesBlock {
   @Expose() interBusinessPayable!: string;
   /** What is still owed to banks and people: loans less the principal paid back. */
   @Expose() bankLoan!: string;
+  /** Drawn on the CC/OD limits of bank accounts. */
+  @Expose() bankOverdraft!: string;
   @Expose() total!: string;
 }
 

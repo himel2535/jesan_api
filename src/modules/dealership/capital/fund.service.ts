@@ -28,6 +28,20 @@ export function fundInsufficient(method?: string | null): ConflictException {
   return new ConflictException(method ? { ...body, details: { method } } : body);
 }
 
+/**
+ * The 409 when a payment would take a bank account past its CC/OD limit. Like
+ * `fundInsufficient` it says nothing of the balance or the limit.
+ */
+export function accountLimitInsufficient(): ConflictException {
+  return new ConflictException(
+    errorBody(
+      HttpStatus.CONFLICT,
+      'ACCOUNT_LIMIT_INSUFFICIENT',
+      'The balance and limit of this bank account are not enough for this',
+    ),
+  );
+}
+
 export interface FundBalance {
   /** What the business holds right now: `ledgerNet` + `openingMonthsNet`. */
   total: Prisma.Decimal;
@@ -147,6 +161,10 @@ export class FundService {
    * above zero. Call it in the transaction that records the money leaving (or that takes money
    * in away, as voiding an investment does), before the row is written.
    *
+   * A bank account with a CC/OD limit set (2026-12-25) is always checked, whether the control is
+   * on or off and whoever pays: it may go below zero by its limit and no further (409
+   * `ACCOUNT_LIMIT_INSUFFICIENT`).
+   *
    * The error names the pocket and nothing else: no balance, so a person who may not see the
    * cash book learns nothing from being stopped.
    */
@@ -158,14 +176,39 @@ export class FundService {
     accountId?: string | null,
   ): Promise<void> {
     if (!amount.greaterThan(0)) return;
-    if ((await this.mode(businessId)) !== 'block') return;
+    const blocking = (await this.mode(businessId)) === 'block';
+    if (!blocking && !accountId) return;
+    const limits = await this.overdraftLimits(tx, businessId);
+    const limit = accountId ? limits.get(accountId) : undefined;
+    if (!blocking && !limit) return;
     await this.lock(tx, businessId);
+    const pockets = await this.pockets(tx, businessId);
     const pocket = accountId ?? method;
     if (pocket) {
-      const held = (await this.pockets(tx, businessId)).get(pocket) ?? ZERO;
-      if (held.lessThan(amount)) throw fundInsufficient(method);
+      const held = pockets.get(pocket) ?? ZERO;
+      if (limit) {
+        if (held.add(limit).lessThan(amount)) throw accountLimitInsufficient();
+      } else if (held.lessThan(amount)) {
+        throw fundInsufficient(method);
+      }
     }
-    const { total } = await this.balance(tx, businessId);
+    if (!blocking) return;
+    // Money drawn on a bank's limit is owed to the bank, not missing from the other pockets, so
+    // it never stops a payment those pockets can make; what is left of a limit can be spent.
+    let { total } = await this.balance(tx, businessId);
+    for (const [id, room] of limits) {
+      const drawn = (pockets.get(id) ?? ZERO).negated();
+      total = total.add(Prisma.Decimal.max(room, drawn));
+    }
     if (total.lessThan(amount)) throw fundInsufficient();
+  }
+
+  /** The bank accounts with a CC/OD limit, by id. */
+  async overdraftLimits(db: Db, businessId: string): Promise<Map<string, Prisma.Decimal>> {
+    const rows = await db.paymentAccount.findMany({
+      where: { businessId, overdraftLimit: { not: null } },
+      select: { id: true, overdraftLimit: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.overdraftLimit ?? ZERO]));
   }
 }

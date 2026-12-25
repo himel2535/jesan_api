@@ -15,6 +15,8 @@ class LiabilitiesResponse {
   @Expose() customerAdvance!: string;
   @Expose() interBusinessPayable!: string;
   @Expose() bankLoan!: string;
+  /** Drawn on the CC/OD limits of bank accounts. */
+  @Expose() bankOverdraft!: string;
   @Expose() total!: string;
 }
 

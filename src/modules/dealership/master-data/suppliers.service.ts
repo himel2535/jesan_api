@@ -17,6 +17,7 @@ import {
   Page,
   activeFilter,
   diff,
+  newestAdded,
   notFound,
   requirePermission,
   requireReason,
@@ -90,7 +91,10 @@ export class SuppliersService {
     const [items, total] = await Promise.all([
       db.supplier.findMany({
         where,
-        orderBy: [{ isPrincipal: 'desc' }, { nameEn: 'asc' }, { id: 'asc' }],
+        orderBy:
+          query.sort === 'name'
+            ? [{ isPrincipal: 'desc' }, { nameEn: 'asc' }, { id: 'asc' }]
+            : newestAdded,
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select,

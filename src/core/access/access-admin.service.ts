@@ -159,7 +159,7 @@ export class AccessAdminService {
     const [rows, total] = await Promise.all([
       db.userBusinessAccess.findMany({
         where,
-        orderBy: { id: 'asc' },
+        orderBy: { id: 'desc' },
         skip: (page - 1) * USERS_PAGE_SIZE,
         take: USERS_PAGE_SIZE,
         select: {

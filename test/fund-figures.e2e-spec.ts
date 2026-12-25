@@ -140,6 +140,7 @@ describe.skipIf(!hasDatabase)('capital and fund page', () => {
       'loan_repayments',
       'loans',
       'opening_balances',
+      'payment_accounts',
       'products',
       'suppliers',
       'suppliers',

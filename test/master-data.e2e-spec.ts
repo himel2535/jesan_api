@@ -144,7 +144,7 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       const list = await get(t.server, path('product-categories'), who('salesman')).expect(200);
       expect(
         (list.body as { items: { nameEn: string }[] }).items.map((item) => item.nameEn),
-      ).toEqual(['OPC', 'PCC']);
+      ).toEqual(['PCC', 'OPC']);
       await send(t.server, 'post', path('product-categories'), who('salesman'), {
         nameEn: 'Z',
         nameBn: 'Z',
@@ -284,7 +284,7 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       const page = first.body as PageBody<ProductBody>;
       expect(page.items).toHaveLength(10);
       expect(page.total).toBe(12);
-      expect(page.items[0]?.nameEn).toBe('Paged Item 00');
+      expect(page.items[0]?.nameEn).toBe('Paged Item 11');
       const second = await get(
         t.server,
         path('products?search=paged%20item&page=2'),

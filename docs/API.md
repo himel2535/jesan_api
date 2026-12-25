@@ -643,7 +643,7 @@ Response 200 (কী যোগ হলো, কী বাদ গেল):
 
 ### `GET users?page=1`: ব্যবসার ইউজার
 
-প্রতি পাতায় ১০ জন; `page` ১ থেকে শুরু। ক্রম: ইউজারকে এই ব্যবসায় যোগ করার ক্রমে।
+প্রতি পাতায় ১০ জন; `page` ১ থেকে শুরু। ক্রম: এই ব্যবসায় শেষে যোগ করা ইউজার আগে।
 
 ```json
 {
@@ -822,7 +822,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 - **তালিকার query:** `page` (১ থেকে), `search` (সর্বোচ্চ ১০০ অক্ষর), `active` = `true` (ডিফল্ট) | `false` | `all`। পণ্যে বাড়তি `categoryId`। ক্যাটাগরির তালিকা ছোট, তাই পাতা নেই।
 - **অনুসন্ধান:** অংশ মিললেই হয়, বড়-ছোট হাতের অক্ষর ধরা হয় না। পণ্য: ইংরেজি নাম, বাংলা নাম, কোড। গ্রাহক: ইংরেজি নাম, বাংলা নাম, ফোন, কোড। ফোন `01712...` লিখলেও `+8801712...`-তে মেলে।
-- **সাজানো:** ইংরেজি নাম অনুযায়ী (ক্যাটাগরি `sortOrder` অনুযায়ী; সরবরাহকারীতে প্রিন্সিপাল আগে)।
+- **সাজানো (বদল ২০২৬-১২-২৫):** শেষে যোগ করাটা সবার আগে। ফর্মের বাছাই-তালিকার জন্য `?sort=name`: ইংরেজি নাম অনুযায়ী (ক্যাটাগরি `sortOrder`, তারপর নাম; সরবরাহকারীতে প্রিন্সিপাল আগে)। `sort` চলে `products`, `customers`, `suppliers`, `product-categories`, `expense-categories` ও `investors`-এ; মান `newest` (ডিফল্ট) | `name`।
+- **সব তালিকায় একই নিয়ম (২০২৬-১২-২৫):** অর্ডার, ডেলিভারি, আদায়, কেনা, সরবরাহকারী পেমেন্ট, খরচ, কমিশন, পুঁজি, টাকা সরানো, ঋণ, স্টক, ইউজার ও ব্যাংক অ্যাকাউন্টও এন্ট্রির ক্রমে, শেষেরটা আগে; পুরনো তারিখের এন্ট্রি আজ দিলেও উপরে। ব্যতিক্রম: ছাপার তালিকা (`all=true`), স্টেটমেন্ট, খাতা, ক্যাশ বই, রিপোর্ট ও FIFO ব্যাচ তারিখের ক্রমেই।
 - **কোড:** স্বয়ংক্রিয়, বদলানো যায় না: পণ্য `P-0001`, গ্রাহক `C-00001`, সরবরাহকারী `S-001` (prefix ব্যবসার settings থেকে, যেমন অন্য ব্যবসায় `R-0001`)। একসাথে অনেক তৈরি হলেও কখনো ডুপ্লিকেট হয় না।
 - **সংবেদনশীল সংশোধন:** তৈরির পরে শুরুর বাকি, ক্রেডিট সীমা বদলানো আর নিষ্ক্রিয়/সক্রিয় করা শুধু মালিক-স্তরের (platform owner ও `owner` রোল; অনুমতি `product.deactivate`, `customer.balance.edit`, `customer.deactivate`)। পণ্যে কোনো দাম হাতে বসানো বা বদলানো যায় না। এতে body-তে `reason` (৩-৫০০ অক্ষর) বাধ্যতামূলক, আর audit log-এ আগের ও পরের মান লেখা হয়। নাম, ঠিকানা, ফোন, ক্যাটাগরির বদল `product.manage` / `customer.manage` দিয়েই চলে। ম্যানেজার সংবেদনশীল বদলের জন্য "সংশোধনের অনুরোধ" পাঠান (অংশ ১২)।
 - **PATCH:** শুধু যা বদলাবেন সেটা পাঠান। আগের মানের সমান মান পাঠালে সেটা বদল ধরা হয় না (অনুমতিও লাগে না)। কিছুই না বদলালে 400 `Nothing to change`।
@@ -1167,7 +1168,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### `GET purchases?from=&to=&supplierId=&productId=&status=&page=`
 
-অনুমতি: `purchase.view`। ১০টা করে, কেনার তারিখ অনুযায়ী নতুন আগে।
+অনুমতি: `purchase.view`। ১০টা করে, শেষে এন্ট্রি করা কেনা আগে।
 
 - `from`/`to` কেনার তারিখ, দুটোই অন্তর্ভুক্ত।
 - `productId` দিলে শুধু সেই পণ্যের লাইন আছে এমন কেনা আসে।
@@ -1423,7 +1424,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### `GET stock?search=&categoryId=&active=&page=`
 
-অনুমতি: `stock.view`। পণ্য ধরে বর্তমান স্টক, ১০টা করে, নাম অনুযায়ী। অনুসন্ধান নাম (ইংরেজি/বাংলা) ও কোডে।
+অনুমতি: `stock.view`। পণ্য ধরে বর্তমান স্টক, ১০টা করে, শেষে যোগ করা পণ্য আগে। অনুসন্ধান নাম (ইংরেজি/বাংলা) ও কোডে।
 
 ```json
 {
@@ -1619,7 +1620,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 কমিশনের কোনো scheme, target বা হিসাব নেই। মালিক শুধু লেখেন **কত টাকা পেলেন**, **কবে**, আর **কী কারণে** (মুক্ত লেখা)। প্রতিটা entry একই transaction-এ খাতায় (`ledger`) একটা `in` / `commission_receipt` সারি (method ছাড়া) বসায়; নিট মুনাফা (`finance-summary`) এই পাওয়া টাকাই যোগ করে। Delete নেই।
 
-**`GET commission-entries?page=`** — `commission.view`। `receivedDate` নতুন আগে, পাতায় ১০টা:
+**`GET commission-entries?page=`** — `commission.view`। শেষে এন্ট্রি করাটা আগে, পাতায় ১০টা:
 
 ```json
 {
@@ -1802,7 +1803,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 - `sale.view.all` (ম্যানেজার) সব অর্ডার দেখেন; `sale.view.own` (বিক্রয়কর্মী) শুধু নিজের তৈরি অর্ডার। অন্যের অর্ডার বা অন্য ব্যবসার id হলে 404 `ORDER_NOT_FOUND`।
 - `status` হয় `open` (pending বা partial), `pending`, `partial`, `delivered` বা `void`।
-- ১০টা করে, অর্ডারের তারিখ অনুযায়ী নতুন আগে।
+- ১০টা করে, শেষে এন্ট্রি করা অর্ডার আগে।
 - তালিকায় `items`, `deliveries`, `note` থাকে না।
 
 ### `GET orders/summary`: বিক্রি পাতার কার্ড
@@ -1923,7 +1924,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### `GET deliveries?orderId=&customerId=&status=&from=&to=&page=` ও `GET deliveries/:id`
 
-অনুমতি: `delivery.view` (ম্যানেজার)। ১০টা করে, ডেলিভারির তারিখ অনুযায়ী নতুন আগে। তালিকায় `items` থাকে না। অন্য ব্যবসার id হলে 404 `DELIVERY_NOT_FOUND`।
+অনুমতি: `delivery.view` (ম্যানেজার)। ১০টা করে, শেষে এন্ট্রি করা ডেলিভারি আগে। তালিকায় `items` থাকে না। অন্য ব্যবসার id হলে 404 `DELIVERY_NOT_FOUND`।
 
 ### `POST collections`: আদায়
 
@@ -3322,7 +3323,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 
 - **`POST investors`** (`capital.manage`, `Idempotency-Key` ঐচ্ছিক; একই key আবার দিলে 200 ও আগেরটাই): `{ "name" (১–১২০), "phone"? (01XXXXXXXXX বা +8801XXXXXXXXX; ব্যবসার ভেতরে unique), "address"? (২৫৫), "note"? (৫০০) }`। সাড়া 201: investor (নিচে)। কোড `INV-0001` (প্রতি ব্যবসায় আলাদা গোনা)।
 - **`GET investors?search=&active=true|false|all&page=`** (`capital.view`): `{ items, summary, page, pageSize, total }`, পাতায় ১০ সারি। `search` নাম, কোড বা ফোন মেলায় (ব্যবসা-সারির বেলায় ব্যবসার নাম)। `active` ডিফল্ট `true` (নিষ্ক্রিয়রা লুকানো; `all` বা `false` দিলে দেখা যায়; ব্যবসা-সারি `false`-এ আসে না)।
-  - **ক্রম:** আগে রেকর্ড-করা investor (নামের ক্রমে), তারপর ব্যবসা-সারি (ব্যবসার নামের ক্রমে)।
+  - **ক্রম:** আগে রেকর্ড-করা investor (শেষে যোগ করাটা আগে; `?sort=name` দিলে নামের ক্রমে), তারপর ব্যবসা-সারি (ব্যবসার নামের ক্রমে)।
   - **সারি (`type: "person"`):** `{ type, id, code, name, business: null, phone, address, note, isActive, version, timesInvested, totalInvested, timesWithdrawn, totalWithdrawn, net, capitalNet: null, loanNet: null, lastEntryDate, createdAt }`। সংখ্যাগুলো শুধু **সক্রিয়** পুঁজি-এন্ট্রি থেকে (বাতিল গোনা হয় না): `timesInvested`/`totalInvested` = `investment`, `timesWithdrawn`/`totalWithdrawn` = `withdrawal`, `net` = দেওয়া − তোলা (ঋণাত্মক হতে পারে; আটকানো হয় না)।
   - **সারি (`type: "business"`):** অন্য যে ব্যবসা এই ব্যবসায় টাকা পাঠিয়েছে, `fund_transfers` থেকে সরাসরি পড়া (আলাদা কিছু লেখা বা সংরক্ষণ হয় না): `id`/`code`/`version`/`createdAt` null, `business: { slug, nameEn, nameBn }`, `name` = ব্যবসার ইংরেজি নাম। **দেওয়া** = সেই ব্যবসা থেকে আসা `capital` ও `loan`; **ফেরত/তোলা** = তাকে যাওয়া `capital` ও `repayment`। `capitalNet` = আসা capital − যাওয়া capital; `loanNet` = আসা loan − শোধ; `net` = দুটোর যোগ। এই ব্যবসা যে ধার দিয়েছে বা যে শোধ পেয়েছে (উল্টো দিক) এখানে গোনা হয় না। বাতিল সরানো গোনা হয় না।
   - **`summary`** (ফিল্টার/পাতা নির্বিশেষে সবকিছুর যোগ, নিষ্ক্রিয় investor-সহ): `{ investorCount, businessCount, totalInvested, totalWithdrawn, net, capitalNet, loanNet }`। `capitalNet` সবসময় `fund/position`-এর `capital.net`-এর সমান।
@@ -3387,6 +3388,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
     "customerAdvance": "0.00",
     "interBusinessPayable": "0.00",
     "bankLoan": "0.00",
+    "bankOverdraft": "0.00",
     "total": "300000.00"
   },
   "netWorth": "2100000.00",
@@ -3409,6 +3411,7 @@ netProfit − bridge.creditSales − bridge.stockBuildUp − bridge.manualNet + 
 - `fund.total` ক্যাশ বইয়ের closing balance-এর হুবহু সমান (একই খাতা, একই টাইপ-করা-মাস)। `byMethod`-এ method না থাকা সারি `"unassigned"`।
 - **`byMethod[].available`** (নতুন ২০২৬-১২-২১): ওই পদ্ধতির "থলিতে" এখন খরচ করার মতো কত আছে; ফান্ড-নিয়ন্ত্রণ ঠিক এই সংখ্যার সাথেই মেলায়। `net`-এর সাথে পার্থক্য শুধু প্রথম নগদ পদ্ধতিতে (`cashMethodKeys[0]`): পদ্ধতিহীন টাকা (কমিশন রসিদ) আর টাইপ-করা মাসের টাকা সেই থলিতে যোগ হয়; `unassigned` সারির `available` সবসময় `"0.00"`। ব্যবসার প্রতিটা পদ্ধতি সারিতে আসে, টাকা না থাকলেও (`available: "0.00"`)।
 - `netWorth` = `assets.total − liabilities.total`; `retained` = `netWorth − capital.net` (ব্যবসা যা আয় করে রেখেছে; ঋণাত্মক = ক্ষতি)। `safeToMove` = ফান্ড − সরবরাহকারীর দেনা (০-র নিচে নয়)।
+- **`liabilities.bankOverdraft`** (নতুন, ২০২৬-১২-২৫): CC/OD লিমিটওয়ালা ব্যাংক অ্যাকাউন্টের শূন্যের নিচের অংশ, ব্যালেন্সশিটের `bankOverdraft`-এর সমান। `assets.fund` = `fund.total + bankOverdraft` (হাতে থাকা টাকা), তাই `netWorth` ও `retained` বদলায় না; `fund.total` আগের মতোই ক্যাশ বইয়ের closing।
 - **`liabilities.bankLoan`** (নতুন, ২০২৬-১২-২৪): ব্যাংক বা ব্যক্তির সক্রিয় ঋণ − শোধ করা আসল (`loans`), ব্যালেন্সশিটের `bankLoan`-এর সমান, `liabilities.total`-এ ধরা। আগে বাদ ছিল, তাই ঋণ বাকি থাকলে `netWorth`, `retained` ও `profitCheck.difference` ঠিক ততটা বেশি আসত। সুদ দেনা নয়, খরচ। `safeToMove`-এর সূত্র বদলায়নি।
 - `profitCheck` (`check=false` দিলে `null`, ধীর অংশ বাদ): `retained` আর রিপোর্টের নিট লাভের হিসাব মেলার পরীক্ষা। `difference` ≠ 0 মানে হাতে মজুদ সমন্বয়, অজানা-দামের বস্তা বা অন্য কোনো গরমিল — লুকানো হয় না, দেখানো হয়।
 - **`GET fund/inter-business`** (`capital.view`): অন্য ব্যবসার সাথে ঋণের হিসাব: `{ items: [{ counterpart: { slug, nameEn, nameBn }, lent, repaidToUs, borrowed, repaidByUs, net }], receivable, payable }`। `net` ধনাত্মক = সে আমাদের দেবে; ঋণাত্মক = আমরা তাকে দেব।
@@ -3574,18 +3577,21 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 - অ্যাকাউন্টের নিজের কোনো ব্যালেন্স বা শুরুর ব্যালেন্স নেই: ব্যালেন্স = যে খাতার লাইনগুলোতে ওই অ্যাকাউন্ট আছে তাদের যোগফল। অ্যাকাউন্ট খোলার আগের টাকা "অনির্ধারিত" থাকে, `POST method-transfers` (`fromAccountId` ছাড়া, `toAccountId` সহ; `fromMethod`=`toMethod` চলবে) দিয়ে ভাগ করা হয়।
 - ফান্ড-আটকানো চালু থাকলে (`fundControl: block`) চেক হয় অ্যাকাউন্ট-পিছু; অ্যাকাউন্ট ছাড়া টাকার থলি আগের মতো পদ্ধতি-পিছু। `fund/position`-এর `byMethod[].available` এখন শুধু অ্যাকাউন্টের বাইরের টাকা।
 - কিছুই মোছা নয়, নিষ্ক্রিয়। নিষ্ক্রিয় অ্যাকাউন্টের পুরনো লেনদেন থাকে, নতুন লেনদেন নয়।
+- **ধরন (`accountType`, নতুন ২০২৬-১২-২৫):** `current` | `savings` | `snd` (SND/STD) | `cc` (ক্যাশ ক্রেডিট) | `od` (OD/SOD) | `other`। নতুন ব্যাংক অ্যাকাউন্টে বাধ্যতামূলক; আগে খোলা অ্যাকাউন্টে `null` থাকতে পারে। মোবাইল অ্যাকাউন্টে সবসময় `null` (পাঠালে বাদ যায়)।
+- **CC/OD লিমিট (`overdraftLimit`, নতুন ২০২৬-১২-২৫):** ব্যাংক অ্যাকাউন্ট শূন্যের কত নিচে নামতে পারে। বসানো থাকলে ওই অ্যাকাউন্ট থেকে টাকা বের হওয়ার প্রতিটা পথে (কেনা, খরচ, পুঁজি তোলা, সরানো, ঋণ শোধ, হাতের এন্ট্রি, টাকা-ঢোকা এন্ট্রি বাতিলের যেগুলো ফান্ড যাচাই করে) `ব্যালেন্স + লিমিট`-এর বেশি হলে 409 `ACCOUNT_LIMIT_INSUFFICIENT`, `fundControl` চালু-বন্ধ যা-ই হোক, মালিকসহ সবার জন্য। সংশোধনে শুধু বাড়তি অংশ গোনা হয়। `null` = লিমিট নেই (আগের নিয়ম: শুধু `fundControl`); `"0"` = শূন্যের নিচে নামবে না। মোবাইল অ্যাকাউন্টে নেই।
+- `fundControl: block`-এ লিমিট থেকে নেওয়া টাকা অন্য থলির খরচ আটকায় না।
 
 ### Endpoint
 
-**`GET payment-accounts`** → `{ items: Account[], channels: string[] }` (সর্বোচ্চ ১০০, পাতাভাগ নেই: এটা বাছাইয়ের তালিকা)। `Account`: `id`, `channel`, `bankName`, `branchName`, `accountName`, `numberLast4`, `note`, `isActive`, `version`, `createdAt`; `accountNumber` শুধু `payment.account.manage` থাকলে।
+**`GET payment-accounts`** → `{ items: Account[], channels: string[] }` (সর্বোচ্চ ১০০, পাতাভাগ নেই: এটা বাছাইয়ের তালিকা)। `Account`: `id`, `channel`, `bankName`, `branchName`, `accountType`, `accountName`, `numberLast4`, `note`, `isActive`, `version`, `createdAt`; `accountNumber` ও `overdraftLimit` (টাকা বা `null`) শুধু `payment.account.manage` থাকলে। ক্রম: সক্রিয়গুলো আগে, তার ভেতরে শেষে যোগ করাটা আগে।
 
-**`POST payment-accounts`** (`Idempotency-Key` বাধ্যতামূলক): `{ channel, bankName?, branchName?, accountNumber, accountName, note? }`। `bank`-এ `bankName` ও `branchName` বাধ্যতামূলক; `accountNumber` ৪-৪০ অক্ষর (`A-Z 0-9` ফাঁক `-`)।
+**`POST payment-accounts`** (`Idempotency-Key` বাধ্যতামূলক): `{ channel, bankName?, branchName?, accountType?, overdraftLimit?, accountNumber, accountName, note? }`। `bank`-এ `bankName`, `branchName` ও `accountType` বাধ্যতামূলক; `overdraftLimit` পূর্ণ টাকা (স্ট্রিং), ঐচ্ছিক; `accountNumber` ৪-৪০ অক্ষর (`A-Z 0-9` ফাঁক `-`)।
 
-**`PATCH payment-accounts/:id`**: শুধু বদলানো ঘর: `bankName`, `branchName`, `accountNumber`, `accountName`, `note`, `isActive`, `reason`। নম্বর বা `isActive` বদলালে `reason` বাধ্যতামূলক। `channel` বদলায় না।
+**`PATCH payment-accounts/:id`**: শুধু বদলানো ঘর: `bankName`, `branchName`, `accountNumber`, `accountName`, `accountType`, `overdraftLimit` (`null` = লিমিট তুলে দেওয়া), `note`, `isActive`, `reason`। নম্বর, লিমিট বা `isActive` বদলালে `reason` বাধ্যতামূলক। `channel` বদলায় না।
 
-**`GET payment-accounts/balances`** → `{ accounts: [Account-এর পরিচয় + isActive, balance], others: [{ method, balance, unassigned }], total }`। `others` = অ্যাকাউন্টের বাইরের থলি (নগদ সবসময় থাকে, বাকিগুলো শূন্য না হলে); `unassigned: true` মানে ওই পদ্ধতির অ্যাকাউন্ট আছে অথচ এই টাকা কোনোটায় নেই। `total` = ক্যাশ বইয়ের closing।
+**`GET payment-accounts/balances`** → `{ accounts: [Account-এর পরিচয় + branchName, accountType, isActive, balance, overdraftLimit, available], others: [{ method, balance, unassigned }], total }`। `others` = অ্যাকাউন্টের বাইরের থলি (নগদ সবসময় থাকে, বাকিগুলো শূন্য না হলে); `unassigned: true` মানে ওই পদ্ধতির অ্যাকাউন্ট আছে অথচ এই টাকা কোনোটায় নেই। `total` = ক্যাশ বইয়ের closing। `available` = `balance + overdraftLimit` (আর কত খরচ করা যাবে); লিমিট না থাকলে `null`।
 
-**`GET payment-accounts/:id/statement?from=&to=&page=`** → `{ account, from, to, openingBalance, totalIn, totalOut, closingBalance, items (accounts/ledger-এর সারি), page, pageSize, total }`। `from`/`to` না দিলে চলতি মাস।
+**`GET payment-accounts/:id/statement?from=&to=&page=`** → `{ account, from, to, openingBalance, totalIn, totalOut, closingBalance, items (accounts/ledger-এর সারি), page, pageSize, total }`। `from`/`to` না দিলে চলতি মাস। `account` = `balances`-এর সারির মতো একই ঘর, সময়সীমা যা-ই হোক এখনকার অবস্থা।
 
 ### লেনদেনে নতুন ঘর
 
@@ -3617,6 +3623,8 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 | `PAYMENT_ACCOUNT_TOO_LARGE`                   | 409    | —                                                                     | ১০০-র বেশি অ্যাকাউন্ট                      |
 | `CHANNEL_UNKNOWN`                             | 400    | `channel`                                                             | ব্যবসা ওই ধরনের টাকা নেয় না               |
 | `BANK_NAME_REQUIRED` / `BRANCH_NAME_REQUIRED` | 400    | `bankName` / `branchName`                                             | ব্যাংক অ্যাকাউন্টে খালি                     |
+| `ACCOUNT_TYPE_REQUIRED` | 400 | `accountType` | নতুন ব্যাংক অ্যাকাউন্টে ধরন নেই (২০২৬-১২-২৫) |
+| `ACCOUNT_LIMIT_INSUFFICIENT` | 409 | — | ব্যাংক অ্যাকাউন্টের ব্যালেন্স ও CC/OD লিমিট মিলিয়েও যথেষ্ট নয়; কোনো অঙ্ক সাড়ায় আসে না (২০২৬-১২-২৫) |
 | `TO_ACCOUNT_INVALID`                          | 400    | `toAccountId`                                                         | একই অ্যাকাউন্টে সরানো                      |
 | `COMMISSION_METHOD_UNKNOWN`                   | 400    | `method`                                                              | ব্যবসার পদ্ধতি নয়                          |
 
@@ -3659,6 +3667,7 @@ business-এর হিসাব নতুন করে পরীক্ষার 
     "customerAdvance": "0.00",
     "interBusinessPayable": "0.00",
     "bankLoan": "0.00",
+    "bankOverdraft": "0.00",
     "total": "200000.00"
   },
   "equity": { "capital": "1000000.00", "retained": "40000.00", "total": "1040000.00" },
@@ -3670,7 +3679,7 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 - `assets.total = liabilitiesAndEquity` সবসময়, কারণ `retained` = সম্পদ − দায় − পুঁজি। আসল যাচাই `check`: `retained` রিপোর্টের নিট লাভের সাথে মেলে কি না (ফান্ড পাতার `profitCheck`-এর একই নিয়ম)।
 - টাকা, বাকি, দেনা, পুঁজি ও ঋণ এখন সক্রিয় রেকর্ড থেকে, প্রতিটা নিজের তারিখে; তাই বাতিল বা সংশোধন আগের দিনগুলোতেও প্রতিফলিত হয়। স্টক FIFO মূল্য, যেখানে পরের সংশোধন সেই দিনেই বসে; তাই পরে সংশোধিত পুরনো তারিখে `difference` আসতে পারে।
-- `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`।
+- `cash` = `cashMethodKeys`-এর ও পদ্ধতিহীন টাকা (কোনো অ্যাকাউন্টে নয়) + টাইপ-করা আগের মাস; বাকি সব `bankMobile`। **`bankOverdraft`** (নতুন ২০২৬-১২-২৫): এখন CC/OD লিমিট বসানো আছে এমন ব্যাংক অ্যাকাউন্টের ওই দিনের শূন্যের নিচের অংশ, দেনা হিসেবে; `bankMobile`-এ তা কাটা হয় না।
 - **`GET balance-sheet/transactions?list=in|out|sales|purchases&group=&from=&to=&page=&all=`** → `{ from, to, items: [{ id, date, type, party, reference, amount }], page, pageSize, total, totalAmount }`। না দিলে চলতি মাস। `in`/`out` = খাতার টাকা (পদ্ধতি-বদল বাদে); `group` (`all` ডিফল্ট, `collections`, `expenses`, `commission`, `supplier_payments` (কেনার সময়ের নগদসহ), `loans`, `capital`) শুধু এ দুটোয় খাটে। `sales` = ডেলিভারি, `purchases` = কেনা (টাকা দেওয়া হোক বা না হোক)। টাইপ-করা আগের মাস তালিকায় আসে না। `totalAmount` সব পাতার যোগফল।
 - **`GET balance-sheet/totals?from=&to=`** (২০২৬-১২-২৪) → `{ from, to, salesAmount, purchasesAmount }`: ওই সময়ের সক্রিয় ডেলিভারি ও কেনার মোট, হুবহু `transactions?list=sales` ও `list=purchases`-এর `totalAmount`, সারি ছাড়া। না দিলে চলতি মাস। অনুমতি ও ত্রুটি `transactions`-এর মতোই (`capital.view`; `FROM_INVALID`, `TO_INVALID`)।
 

@@ -255,7 +255,7 @@ export class MethodTransfersService {
     const [rows, total] = await Promise.all([
       db.methodTransfer.findMany({
         where,
-        orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
+        orderBy: isPrint(query) ? [{ entryDate: 'desc' }, { id: 'desc' }] : { id: 'desc' },
         ...rowWindow(query),
         select,
       }),

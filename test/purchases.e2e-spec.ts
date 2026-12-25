@@ -715,7 +715,8 @@ describe.skipIf(!hasDatabase)('purchases', () => {
       const page = first.body as { items: PurchaseBody[]; total: number; pageSize: number };
       expect(page.total).toBe(12);
       expect(page.items).toHaveLength(10);
-      expect(page.items[0]?.purchaseDate).toBe(TODAY);
+      // The last one entered, though it is dated before the others.
+      expect(page.items[0]?.purchaseDate).toBe(addDays(TODAY, -11));
       expect(page.items[0]).not.toHaveProperty('items');
       const second = await get(
         t.server,

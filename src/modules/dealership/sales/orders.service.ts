@@ -325,7 +325,7 @@ export class OrdersService {
     const [rows, total] = await Promise.all([
       db.salesOrder.findMany({
         where,
-        orderBy: [{ orderDate: 'desc' }, { id: 'desc' }],
+        orderBy: { id: 'desc' },
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: listSelect,

@@ -530,7 +530,7 @@ export class DeliveriesService {
     const [rows, total] = await Promise.all([
       db.delivery.findMany({
         where,
-        orderBy: [{ deliveryDate: 'desc' }, { id: 'desc' }],
+        orderBy: isPrint(query) ? [{ deliveryDate: 'desc' }, { id: 'desc' }] : { id: 'desc' },
         ...rowWindow(query),
         select: listSelect,
       }),

@@ -6,8 +6,10 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/requests';
 import {
   Actor,
+  Sort,
   activeFilter,
   diff,
+  newestAdded,
   notFound,
   requirePermission,
   requireReason,
@@ -54,10 +56,10 @@ export class CategoriesService {
   ) {}
 
   /** Categories are few, so the list is not paged. */
-  async list(access: BusinessAccess, active: 'true' | 'false' | 'all') {
+  async list(access: BusinessAccess, active: 'true' | 'false' | 'all', sort: Sort) {
     const rows = await this.prisma.forBusiness(access.businessId).productCategory.findMany({
       where: activeFilter(active),
-      orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
+      orderBy: sort === 'name' ? [{ sortOrder: 'asc' }, { nameEn: 'asc' }] : newestAdded,
       select,
     });
     return { items: rows.map(toResponse) };

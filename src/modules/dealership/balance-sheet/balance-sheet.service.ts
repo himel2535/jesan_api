@@ -110,6 +110,8 @@ interface Position {
     side: string;
     _sum: { amount: Prisma.Decimal | null };
   }[];
+  /** Bank accounts with a CC/OD limit: below zero they are a debt to the bank. */
+  overdraftAccounts: ReadonlySet<string>;
   borrowed: Prisma.Decimal;
   repaid: Prisma.Decimal;
   /** Records dated before `ALL_TIME_FROM`: money the business holds, but in no report's profit. */
@@ -129,6 +131,7 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
     .sub(typed.expense);
   let cash = openingMonthsNet;
   let bankMobile = ZERO;
+  const byAccount = new Map([...position.overdraftAccounts].map((id) => [id, ZERO]));
   for (const row of ledger) {
     const amount = row._sum.amount ?? ZERO;
     const signed = row.direction === 'in' ? amount : amount.negated();
@@ -136,7 +139,12 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
       !row.accountId && (row.method === null || config.cashMethodKeys.includes(row.method));
     if (isCash) cash = cash.add(signed);
     else bankMobile = bankMobile.add(signed);
+    const held = row.accountId ? byAccount.get(row.accountId) : undefined;
+    if (row.accountId && held) byAccount.set(row.accountId, held.add(signed));
   }
+  // What is drawn on a CC/OD limit is owed to the bank, never netted off the other accounts.
+  const bankOverdraft = sides(byAccount.values()).negative;
+  bankMobile = bankMobile.add(bankOverdraft);
 
   const byCustomer = new Map(customers.map((row) => [row.id, row.openingBalance]));
   for (const row of delivered) {
@@ -205,6 +213,7 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
     receivables.negative,
     interBusiness.negative,
     bankLoan,
+    bankOverdraft,
   ]);
   const equityTotal = assetsTotal.sub(liabilitiesTotal);
   const retained = equityTotal.sub(capitalNet);
@@ -251,6 +260,7 @@ function snapshotOf(config: DealershipConfig, date: string, position: Position) 
       customerAdvance: moneyString(receivables.negative),
       interBusinessPayable: moneyString(interBusiness.negative),
       bankLoan: moneyString(bankLoan),
+      bankOverdraft: moneyString(bankOverdraft),
       total: moneyString(liabilitiesTotal),
     },
     equity: {
@@ -497,6 +507,7 @@ export class BalanceSheetService {
       transfersByDay,
       loansByDay,
       repaymentsByDay,
+      overdraftAccounts,
     ] = await Promise.all([
       this.dashboard.costsAt(access, ALL_TIME_FROM, days),
       Promise.all(stretches.map((dates) => this.movedIn(db, dates))),
@@ -531,6 +542,10 @@ export class BalanceSheetService {
         where: { status: active, entryDate: last },
         _sum: { principal: true },
       }),
+      db.paymentAccount.findMany({
+        where: { overdraftLimit: { not: null } },
+        select: { id: true },
+      }),
     ]);
     return days.map((date, at) => {
       const spent = costs[at];
@@ -549,6 +564,7 @@ export class BalanceSheetService {
         paid: soFar.flatMap((part) => part.paid),
         capital: until(capitalByDay),
         transfers: until(transfersByDay),
+        overdraftAccounts: new Set(overdraftAccounts.map((row) => row.id)),
         borrowed: sum(until(loansByDay).map((row) => row._sum.amount ?? ZERO)),
         early: { ledger: earlyLedger, sales: earlySales._sum.totalAmount ?? ZERO },
         repaid: sum(until(repaymentsByDay).map((row) => row._sum.principal ?? ZERO)),

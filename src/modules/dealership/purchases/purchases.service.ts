@@ -451,7 +451,7 @@ export class PurchasesService {
     const [rows, total] = await Promise.all([
       db.purchase.findMany({
         where,
-        orderBy: [{ purchaseDate: 'desc' }, { id: 'desc' }],
+        orderBy: isPrint(query) ? [{ purchaseDate: 'desc' }, { id: 'desc' }] : { id: 'desc' },
         ...rowWindow(query),
         select: listSelect,
       }),

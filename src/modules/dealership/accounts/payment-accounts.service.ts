@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { AuditService } from '../../../core/audit/audit.service';
 import { toDbDate } from '../../../core/common/business-time';
-import { moneyString } from '../../../core/common/money';
+import { moneyString, moneyStringOrNull, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, conflict, notFoundError } from '../../../core/errors';
@@ -49,6 +49,8 @@ const select = {
   branchName: true,
   accountNumber: true,
   accountName: true,
+  accountType: true,
+  overdraftLimit: true,
   note: true,
   isActive: true,
   version: true,
@@ -62,6 +64,8 @@ function toResponse(row: Row) {
     ...accountRef(row),
     accountNumber: row.accountNumber,
     branchName: row.branchName,
+    accountType: row.accountType,
+    overdraftLimit: moneyStringOrNull(row.overdraftLimit),
     note: row.note,
     isActive: row.isActive,
     version: row.version,
@@ -69,7 +73,21 @@ function toResponse(row: Row) {
   };
 }
 
-const order = [{ isActive: 'desc' }, { channel: 'asc' }, { createdAt: 'asc' }] as const;
+/** What an account holds, and with a CC/OD limit what can still be paid out of it. */
+function toBalance(row: Row, balance: Prisma.Decimal) {
+  return {
+    ...accountRef(row),
+    branchName: row.branchName,
+    accountType: row.accountType,
+    isActive: row.isActive,
+    balance: moneyString(balance),
+    overdraftLimit: moneyStringOrNull(row.overdraftLimit),
+    available: row.overdraftLimit ? moneyString(balance.add(row.overdraftLimit)) : null,
+  };
+}
+
+/** Accounts in use first, the last one added on top. */
+const order = [{ isActive: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] as const;
 
 /**
  * A business's bank and mobile-banking accounts, what each holds and its statement
@@ -117,6 +135,10 @@ export class PaymentAccountsService {
     if (bank && !dto.branchName) {
       throw badRequest('BRANCH_NAME_REQUIRED', 'A bank account needs the branch', 'branchName');
     }
+    if (bank && !dto.accountType) {
+      throw badRequest('ACCOUNT_TYPE_REQUIRED', 'A bank account needs its type', 'accountType');
+    }
+    const overdraftLimit = bank && dto.overdraftLimit ? toDecimal(dto.overdraftLimit) : null;
     if ((await db.paymentAccount.count()) >= MAX_ACCOUNTS) {
       throw conflict('PAYMENT_ACCOUNT_TOO_LARGE', 'No more accounts can be added');
     }
@@ -131,6 +153,8 @@ export class PaymentAccountsService {
             branchName: bank ? (dto.branchName ?? null) : null,
             accountNumber: dto.accountNumber,
             accountName: dto.accountName,
+            accountType: bank ? (dto.accountType ?? null) : null,
+            overdraftLimit,
             note: dto.note || null,
             idempotencyKey,
             createdBy: actor.userId,
@@ -147,6 +171,8 @@ export class PaymentAccountsService {
             changes: {
               channel: dto.channel,
               bankName: bank ? (dto.bankName ?? null) : null,
+              accountType: bank ? (dto.accountType ?? null) : null,
+              overdraftLimit: moneyStringOrNull(overdraftLimit),
               accountNumberLast4: dto.accountNumber.slice(-4),
             },
             ip: actor.ip ?? null,
@@ -168,14 +194,23 @@ export class PaymentAccountsService {
 
   async update(access: BusinessAccess, id: string, dto: UpdatePaymentAccountDto, actor: Actor) {
     const db = this.prisma.forBusiness(access.businessId);
-    const current = await db.paymentAccount.findUnique({ where: { id }, select });
-    if (!current) throw notFound();
+    const row = await db.paymentAccount.findUnique({ where: { id }, select });
+    if (!row) throw notFound();
+    // Money is compared and logged as a fixed string.
+    const current = { ...row, overdraftLimit: moneyStringOrNull(row.overdraftLimit) };
     const bank = current.channel === 'bank';
     const next = {
       bankName: bank ? (dto.bankName ?? current.bankName) : null,
       branchName: bank ? (dto.branchName ?? current.branchName) : null,
       accountNumber: dto.accountNumber ?? current.accountNumber,
       accountName: dto.accountName ?? current.accountName,
+      accountType: bank ? (dto.accountType ?? current.accountType) : null,
+      overdraftLimit:
+        !bank || dto.overdraftLimit === null
+          ? null
+          : dto.overdraftLimit === undefined
+            ? current.overdraftLimit
+            : moneyString(toDecimal(dto.overdraftLimit)),
       note: dto.note === undefined ? current.note : dto.note || null,
       isActive: dto.isActive ?? current.isActive,
     };
@@ -188,9 +223,11 @@ export class PaymentAccountsService {
     const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
       (key) => next[key] !== current[key],
     );
-    if (changed.length === 0) return toResponse(current);
+    if (changed.length === 0) return toResponse(row);
     const reason =
-      changed.includes('accountNumber') || changed.includes('isActive')
+      changed.includes('accountNumber') ||
+      changed.includes('isActive') ||
+      changed.includes('overdraftLimit')
         ? requireReason(dto.reason)
         : (dto.reason ?? null);
 
@@ -241,12 +278,7 @@ export class PaymentAccountsService {
     ]);
     const ids = new Set(rows.map((row) => row.id));
     const open = new Set(rows.filter((row) => row.isActive).map((row) => row.channel));
-    const accounts = rows.map((row) => ({
-      ...accountRef(row),
-      branchName: row.branchName,
-      isActive: row.isActive,
-      balance: moneyString(pockets.get(row.id) ?? ZERO),
-    }));
+    const accounts = rows.map((row) => toBalance(row, pockets.get(row.id) ?? ZERO));
     const others = [...pockets]
       .filter(([key]) => !ids.has(key))
       .map(([method, balance]) => {
@@ -270,7 +302,7 @@ export class PaymentAccountsService {
       status: 'active',
       entryDate: { gte: toDbDate(from), lte: toDbDate(to) },
     } as const;
-    const [before, during, rows, total] = await Promise.all([
+    const [before, during, rows, total, now] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['direction'],
         where: { accountId: id, status: 'active', entryDate: { lt: toDbDate(from) } },
@@ -290,6 +322,11 @@ export class PaymentAccountsService {
         select: ledgerEntrySelect,
       }),
       db.businessLedgerEntry.count({ where: inRange }),
+      db.businessLedgerEntry.groupBy({
+        by: ['direction'],
+        where: { accountId: id, status: 'active' },
+        _sum: { amount: true },
+      }),
     ]);
     const sum = (groups: typeof before, direction: string) =>
       groups.find((row) => row.direction === direction)?._sum.amount ?? ZERO;
@@ -304,7 +341,7 @@ export class PaymentAccountsService {
       return { ...toLedgerEntry(row), balanceAfter: moneyString(running) };
     });
     return {
-      account: accountRef(account),
+      account: toBalance(account, sum(now, 'in').sub(sum(now, 'out'))),
       from,
       to,
       openingBalance: moneyString(opening),

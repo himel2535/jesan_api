@@ -123,6 +123,22 @@ describe.skipIf(!hasDatabase)('the full backup', () => {
     books = new PageBooks(await createTestApp());
     await books.open();
     await books.openMoney();
+    // A CC account the bank is owed on: drawn and put into the till.
+    const { id: fromAccountId } = await books.write('post', 'payment-accounts', {
+      channel: 'bank',
+      bankName: 'Credit Bank',
+      branchName: 'Main',
+      accountNumber: '00-CC-31',
+      accountName: 'Shop CC',
+      accountType: 'cc',
+      overdraftLimit: '50000',
+    });
+    await books.write('post', 'method-transfers', {
+      fromMethod: 'bank',
+      fromAccountId,
+      toMethod: 'cash',
+      amount: '20000',
+    });
     owner = await books.data.createUser({ name: 'The owner', isPlatformOwner: true });
     staff = await books.data.createUser();
     await books.data.giveAccess(books.data.userIds.at(-1) as string, books.shop.id, 'manager');
@@ -198,6 +214,7 @@ describe.skipIf(!hasDatabase)('the full backup', () => {
       liabilities['customerAdvance'],
       liabilities['interBusinessPayable'],
       liabilities['bankLoan'],
+      liabilities['bankOverdraft'],
       liabilities['total'],
       equity['total'],
       equity['capital'],
@@ -205,6 +222,14 @@ describe.skipIf(!hasDatabase)('the full backup', () => {
     ]);
     // The books of this shop have something on every kind of line but one side of the loans.
     expect(amounts.filter((amount) => amount === '0.00').length).toBeLessThan(3);
+  });
+
+  it('lists each account with its type and limit', () => {
+    const accounts = column('Money, place by place', 'Where');
+    const at = accounts.indexOf('Credit Bank 00-CC-31');
+    expect(column('Money, place by place', 'Account type')[at]).toBe('CC (cash credit)');
+    expect(Number(column('Money, place by place', 'CC/OD limit')[at])).toBe(50000);
+    expect(Number(column('Money, place by place', 'Balance')[at])).toBe(-20000);
   });
 
   it('ends every ledger on the balance of its account', () => {

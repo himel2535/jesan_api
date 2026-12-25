@@ -6,7 +6,7 @@ import { moneyStringOrNull, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, errorBody, notFoundError } from '../../../core/errors';
-import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { Actor, PAGE_SIZE, newestAdded } from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { fitsUnit } from '../purchases/purchases.service';
 import { MovementQueryDto, StockAdjustmentDto, StockListQueryDto } from './dto/requests';
@@ -73,7 +73,7 @@ export class StockService {
     const [rows, total] = await Promise.all([
       db.product.findMany({
         where,
-        orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
+        orderBy: newestAdded,
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: itemSelect,

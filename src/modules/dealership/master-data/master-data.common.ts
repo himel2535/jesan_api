@@ -5,6 +5,13 @@ import { badRequest, codeSubject, conflict, notFoundError } from '../../../core/
 
 export const PAGE_SIZE = 10;
 
+/** The last one added on top: the order of every list (2026-12-25). */
+export const newestAdded = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+
+/** `?sort=name`: the lists people choose from in a form stay in name order. */
+export const SORTS = ['newest', 'name'] as const;
+export type Sort = (typeof SORTS)[number];
+
 export interface Actor {
   userId: string;
   ip?: string | undefined;

@@ -12,6 +12,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+import { SORTS, type Sort } from '../../master-data/master-data.common';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
 import { PrintFlag } from '../../reports/report-window';
 
@@ -34,6 +35,11 @@ export class ExpenseCategoryListQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   active: 'true' | 'false' | 'all' = 'true';
+
+  /** The last one added first; `name` (by `sortOrder`, then name) for the lists of a form. */
+  @IsOptional()
+  @IsIn(SORTS)
+  sort: Sort = 'newest';
 }
 
 export class CreateExpenseCategoryDto {

@@ -226,7 +226,7 @@ export class ExpensesService {
     const [rows, total] = await Promise.all([
       db.expense.findMany({
         where,
-        orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
+        orderBy: isPrint(query) ? [{ expenseDate: 'desc' }, { id: 'desc' }] : { id: 'desc' },
         ...rowWindow(query),
         select,
       }),

@@ -5,8 +5,10 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest } from '../../../core/errors';
 import {
   Actor,
+  Sort,
   activeFilter,
   diff,
+  newestAdded,
   notFound,
   requireReason,
   rethrowUnique,
@@ -66,10 +68,10 @@ export class ExpenseCategoriesService {
   ) {}
 
   /** Expense kinds are few, so the list is not paged (as with product categories). */
-  async list(access: BusinessAccess, active: 'true' | 'false' | 'all') {
+  async list(access: BusinessAccess, active: 'true' | 'false' | 'all', sort: Sort) {
     const rows = await this.prisma.forBusiness(access.businessId).expenseCategory.findMany({
       where: activeFilter(active),
-      orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
+      orderBy: sort === 'name' ? [{ sortOrder: 'asc' }, { nameEn: 'asc' }] : newestAdded,
       select,
     });
     return { items: rows.map(toResponse) };

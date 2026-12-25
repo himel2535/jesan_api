@@ -264,7 +264,7 @@ export class CollectionsService {
     const [rows, total] = await Promise.all([
       db.collection.findMany({
         where,
-        orderBy: [{ collectionDate: 'desc' }, { id: 'desc' }],
+        orderBy: isPrint(query) ? [{ collectionDate: 'desc' }, { id: 'desc' }] : { id: 'desc' },
         ...rowWindow(query),
         select: listSelect,
       }),
