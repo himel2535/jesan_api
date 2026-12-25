@@ -492,7 +492,7 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       await createSupplier('No Permission', {}, 'salesman').expect(403);
     });
 
-    it('stores credit limit and opening balance (both informational), visible only with supplier.due.view', async () => {
+    it('stores credit limit and opening balance, visible only with supplier.due.view', async () => {
       const created = (
         await createSupplier('BSRM Steel', {
           creditLimit: '500000',
@@ -502,6 +502,10 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       expect(created.creditLimit).toBe('500000.00');
       expect(created.openingBalance).toBe('20000.00');
       expect(created.currentBalance).toBe('20000.00');
+      // The ledger balance is already positive from the opening, so what the business may still
+      // put on this supplier's tab is the limit less that opening.
+      expect(created.availableCredit).toBe('480000.00');
+      expect(created.creditUsagePercent).toBe('4.0');
 
       // supplier.view without supplier.due.view: grant it to the salesman just for this check.
       const matrix = await get(t.server, path('roles/permissions'), who('owner')).expect(200);
@@ -517,7 +521,13 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
         path(`suppliers/${created.id}`),
         who('salesman'),
       ).expect(200);
-      for (const field of ['openingBalance', 'currentBalance', 'creditLimit']) {
+      for (const field of [
+        'openingBalance',
+        'currentBalance',
+        'creditLimit',
+        'availableCredit',
+        'creditUsagePercent',
+      ]) {
         expect(asSalesman.body).not.toHaveProperty(field);
       }
       await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
@@ -529,6 +539,37 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
         200,
       );
       expect((asManager.body as SupplierBody).creditLimit).toBe('500000.00');
+      expect((asManager.body as SupplierBody).availableCredit).toBe('480000.00');
+    });
+
+    it('derives availableCredit and creditUsagePercent across the usual supplier shapes', async () => {
+      const unlimited = (await createSupplier('No Limit').expect(201)).body as SupplierBody;
+      expect(unlimited.creditLimit).toBeNull();
+      expect(unlimited.availableCredit).toBeNull();
+      expect(unlimited.creditUsagePercent).toBeNull();
+
+      const unused = (await createSupplier('Fresh', { creditLimit: '100000' }).expect(201))
+        .body as SupplierBody;
+      expect(unused.availableCredit).toBe('100000.00');
+      expect(unused.creditUsagePercent).toBe('0.0');
+
+      const advance = (
+        await createSupplier('Paid Ahead', {
+          creditLimit: '100000',
+          openingBalance: '-5000',
+        }).expect(201)
+      ).body as SupplierBody;
+      // The advance adds to the room on the tab; a share of a credit that is not used is 0.
+      expect(advance.availableCredit).toBe('105000.00');
+      expect(advance.creditUsagePercent).toBe('0.0');
+
+      const noCeiling = (
+        await createSupplier('Cash Only', { creditLimit: '0' }).expect(201)
+      ).body as SupplierBody;
+      // A 0 limit means the business may not owe anything; the share has no useful figure.
+      expect(noCeiling.creditLimit).toBe('0.00');
+      expect(noCeiling.availableCredit).toBe('0.00');
+      expect(noCeiling.creditUsagePercent).toBeNull();
     });
 
     it('keeps balance changes and deactivation for the owner level', async () => {

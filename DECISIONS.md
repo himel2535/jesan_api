@@ -1144,3 +1144,10 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **তালিকা এন্ট্রির ক্রমে (`id`/`createdAt` উল্টো), তারিখে নয়:** মালিকের কথা "শেষে যেটা যোগ হবে সেটা আগে"। ছাপা, স্টেটমেন্ট, খাতা, ক্যাশ বই, রিপোর্ট ও FIFO ব্যাচ তারিখের ক্রমেই। বাছাই-তালিকার জন্য `?sort=name`।
 - **Index:** লেনদেনের টেবিলে নতুন লাগেনি (`id` UUID v7, বিদ্যমান index উল্টো পড়ে): ১ লাখ কেনায় প্রথম পাতা < ০.১ ms, সবচেয়ে পুরনো সপ্তাহের ফিল্টার ~৮ ms। `products`, `customers`, `suppliers`-এ `(business_id, created_at desc, id desc)`।
 - **ভার্সন:** নতুন প্যাকেজ নেই।
+
+## ২০২৬-১২-২৫ (২): সরবরাহকারীর উত্তরে `availableCredit` ও `creditUsagePercent` (KPI কার্ড, মালিকের নির্দেশ)
+
+- **কী:** `SupplierResponse`-এ দুটো নতুন derived ঘর, UI-তে Supplier Details পাতার "ক্রেডিট সীমা" ও "অবশিষ্ট সীমা" কার্ডের জন্য। DB schema বদল নেই; `toResponse`-এ হিসাব হয়, `supplier.due.view` অনুমতির ছাঁকনিতে পড়ে।
+- **হিসাব:** `availableCredit = creditLimit − currentBalance` (অগ্রিম ধনাত্মক ঘর বাড়ায়, over-limit হলে ঋণাত্মক); `creditUsagePercent = max(0, currentBalance) / creditLimit × 100`, এক দশমিক, কখনো শূন্যের নিচে না, over-limit হলে ১০০-র উপরেও দেখানো হয় যেন মালিক ভুল এন্ট্রি দেখতে পান। `creditLimit = null` বা `0` হলে `creditUsagePercent = null` (০/০-র অর্থ নেই)। `creditLimit = 0` হলে `availableCredit = -currentBalance` আসে (ব্যবসার ঐ সরবরাহকারীতে বাকিই নিষিদ্ধ)।
+- **হিসাবের নিয়ম বদলায় না:** Balance Sheet, Fund Position ও Combined Report-এ সরবরাহকারীর বাকি আগের মতোই Liability (positive) বা Asset (advance)। `creditLimit` ও `availableCredit` কোনো ব্যালেন্সশিটের ঘর নয়, শুধু সরবরাহকারী-ভিত্তিক তথ্য।
+- **কেন API-তে হিসাব হবে, ব্রাউজারে নয়:** টাকার হিসাব সবসময় সার্ভারে — `web/CLAUDE.md`-এ "টাকার হিসাব ব্রাউজারে নয়"; derived ঘরও একই নিয়মে, যাতে print, API consumer ও mobile একই সংখ্যা দেখে।
