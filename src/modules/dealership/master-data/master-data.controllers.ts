@@ -61,7 +61,7 @@ export class ProductCategoriesController {
   @RequirePermission('product.view')
   @SerializeWith(CategoryListResponse)
   list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
-    return this.categories.list(access, query.active);
+    return this.categories.list(access, query.active, query.sort);
   }
 
   @Post()

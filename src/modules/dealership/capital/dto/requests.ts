@@ -14,6 +14,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+import { SORTS, type Sort } from '../../master-data/master-data.common';
 import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
@@ -306,6 +307,11 @@ export class InvestorListQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   active: 'true' | 'false' | 'all' = 'true';
+
+  /** The last one added first; `name` for the list of a form. */
+  @IsOptional()
+  @IsIn(SORTS)
+  sort: Sort = 'newest';
 }
 
 // --- Moving money between a business's own methods (cash, bank, ...) --------------------

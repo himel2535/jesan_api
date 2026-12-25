@@ -387,6 +387,7 @@ model Product {
   @@index([businessId, categoryId])
   // Matches the list order (name, then id) so pages are read straight from the index.
   @@index([businessId, isActive, nameEn, id])
+  @@index([businessId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([createdBy])
   @@index([updatedBy])
   // Trigram indexes for "contains" search (pg_trgm, created in the migration).
@@ -443,6 +444,7 @@ model Customer {
   @@unique([businessId, id])
   // Matches the list order (name, then id) so pages are read straight from the index.
   @@index([businessId, isActive, nameEn, id])
+  @@index([businessId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([businessId, currentBalance])
   @@index([createdBy])
   @@index([updatedBy])
@@ -496,6 +498,7 @@ model Supplier {
   @@unique([businessId, code])
   @@unique([businessId, id])
   @@index([businessId, isActive, nameEn])
+  @@index([businessId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([createdBy])
   @@index([updatedBy])
   @@map("suppliers")
@@ -1588,6 +1591,12 @@ model PaymentAccount {
   branchName     String?  @map("branch_name") @db.VarChar(100)
   accountNumber  String   @map("account_number") @db.VarChar(40)
   accountName    String   @map("account_name") @db.VarChar(100)
+  /// current, savings, snd, cc, od or other (CHECK). Bank accounts only; null on accounts
+  /// opened before 2026-12-25 until the owner sets it.
+  accountType    String?  @map("account_type") @db.VarChar(16)
+  /// CC/OD limit: how far below zero the account may go. Null = no limit set (the fund control
+  /// alone decides). Bank accounts only (CHECK).
+  overdraftLimit Decimal? @map("overdraft_limit") @db.Decimal(14, 2)
   note           String?  @db.VarChar(500)
   isActive       Boolean  @default(true) @map("is_active")
   idempotencyKey String?  @map("idempotency_key") @db.VarChar(64)

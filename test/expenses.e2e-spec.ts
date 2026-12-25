@@ -143,7 +143,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
   describe('expense kinds', () => {
     it('gives every business the starting kinds from its config', async () => {
-      const seeded = (await categories()).items;
+      const seeded = (await categories('owner', shop.slug, '?sort=name')).items;
       expect(seeded.map((row) => row.nameEn)).toEqual([
         'Salary',
         'Rent',
@@ -154,7 +154,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
       ]);
       expect(seeded[0]).toMatchObject({ nameBn: 'বেতন', isActive: true, version: 1 });
       // The rod business asked for its own list: no code knows either list.
-      const rodKinds = (await categories('rodManager', rods.slug)).items;
+      const rodKinds = (await categories('rodManager', rods.slug, '?sort=name')).items;
       expect(rodKinds.map((row) => row.nameEn)).toEqual(['Wages', 'Freight']);
       expect(rodKinds.map((row) => row.nameBn)).toEqual(['মজুরি', 'পরিবহন']);
     });
@@ -268,7 +268,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
       expect(created.category).toMatchObject({ nameEn: 'Salary', nameBn: 'বেতন' });
 
       // The rod business uses its own prefix and its own methods.
-      const rodKinds = (await categories('rodManager', rods.slug)).items;
+      const rodKinds = (await categories('rodManager', rods.slug, '?sort=name')).items;
       const rodExpense = (
         await post(
           'rodManager',
@@ -371,7 +371,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
         method: 'bkash',
         amount: '10',
       }).expect(201);
-      const rodKinds = (await categories('rodManager', rods.slug)).items;
+      const rodKinds = (await categories('rodManager', rods.slug, '?sort=name')).items;
       const rodMethod = (
         await post(
           'rodManager',

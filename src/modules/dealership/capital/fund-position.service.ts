@@ -110,6 +110,7 @@ export class FundPositionService {
       supplierDue,
       borrowed,
       repaid,
+      limits,
     ] = await Promise.all([
       db.businessLedgerEntry.groupBy({
         by: ['method', 'accountId', 'direction'],
@@ -152,6 +153,7 @@ export class FundPositionService {
         where: { businessId, status: 'active' },
         _sum: { principal: true },
       }),
+      this.fund.overdraftLimits(db, businessId),
     ]);
     // The same figures as `FundService.balance`, from the lines already read.
     const ledgerNet = ledgerRows.reduce((net, row) => {
@@ -168,6 +170,7 @@ export class FundPositionService {
     // What of each method sits in a bank or mobile account: that money belongs to the account's
     // pocket, not the method's.
     const inAccounts = new Map<string, Prisma.Decimal>();
+    const limited = new Map([...limits.keys()].map((id) => [id, ZERO]));
     for (const row of ledgerRows) {
       const key = row.method ?? UNASSIGNED;
       if (row.accountId) {
@@ -176,6 +179,10 @@ export class FundPositionService {
           key,
           (inAccounts.get(key) ?? ZERO).add(row.direction === 'in' ? signed : signed.negated()),
         );
+        const held = limited.get(row.accountId);
+        if (held) {
+          limited.set(row.accountId, row.direction === 'in' ? held.add(signed) : held.sub(signed));
+        }
       }
       const entry = methods.get(key) ?? { in: ZERO, out: ZERO };
       const amount = row._sum.amount ?? ZERO;
@@ -228,7 +235,13 @@ export class FundPositionService {
     const supplierPayable = supplierDue._sum.currentBalance ?? ZERO;
     const supplierAdvanceGiven = supplierPayable.sub(suppliers._sum.currentBalance ?? ZERO);
 
-    const assetsTotal = balance.total
+    // Drawn on CC/OD limits: a debt to the bank, as on the balance sheet. What the business holds
+    // is then the fund without it; the fund's own total stays the cash book's closing balance.
+    const bankOverdraft = [...limited.values()]
+      .filter((held) => held.lessThan(0))
+      .reduce((total, held) => total.sub(held), ZERO);
+    const heldMoney = balance.total.add(bankOverdraft);
+    const assetsTotal = heldMoney
       .add(stockValue)
       .add(customerReceivable)
       .add(supplierAdvanceGiven)
@@ -238,7 +251,8 @@ export class FundPositionService {
     const liabilitiesTotal = supplierPayable
       .add(customerAdvanceHeld)
       .add(interBusinessPayable)
-      .add(bankLoan);
+      .add(bankLoan)
+      .add(bankOverdraft);
     const netWorth = assetsTotal.sub(liabilitiesTotal);
     const retained = netWorth.sub(capitalNet);
 
@@ -288,7 +302,7 @@ export class FundPositionService {
         costComplete: uncostedQuantity.isZero(),
       },
       assets: {
-        fund: moneyString(balance.total),
+        fund: moneyString(heldMoney),
         stock: moneyString(stockValue),
         customerReceivable: moneyString(customerReceivable),
         supplierAdvance: moneyString(supplierAdvanceGiven),
@@ -300,6 +314,7 @@ export class FundPositionService {
         customerAdvance: moneyString(customerAdvanceHeld),
         interBusinessPayable: moneyString(interBusinessPayable),
         bankLoan: moneyString(bankLoan),
+        bankOverdraft: moneyString(bankOverdraft),
         total: moneyString(liabilitiesTotal),
       },
       netWorth: moneyString(netWorth),

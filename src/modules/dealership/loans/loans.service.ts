@@ -225,7 +225,7 @@ export class LoansService {
     const [rows, total, borrowed, repaid] = await Promise.all([
       db.loan.findMany({
         where,
-        orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
+        orderBy: { id: 'desc' },
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: loanSelect,
@@ -255,7 +255,7 @@ export class LoansService {
       db.loan.findUnique({ where: { id }, select: loanSelect }),
       db.loanRepayment.findMany({
         where: { loanId: id },
-        orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
+        orderBy: { id: 'desc' },
         select: repaymentSelect,
       }),
       this.paidOf(access, [id]),

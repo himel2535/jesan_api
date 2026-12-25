@@ -18,6 +18,15 @@ const METHODS: Words = {
   card: ['Card', 'কার্ড'],
 };
 
+const ACCOUNT_TYPES: Words = {
+  current: ['Current', 'চলতি'],
+  savings: ['Savings', 'সঞ্চয়ী'],
+  snd: ['SND/STD', 'SND/STD'],
+  cc: ['CC (cash credit)', 'CC (ক্যাশ ক্রেডিট)'],
+  od: ['OD/SOD', 'OD/SOD'],
+  other: ['Other', 'অন্যান্য'],
+};
+
 const KINDS: Words = {
   // Customer, supplier and stock ledgers
   delivery: ['Delivery', 'ডেলিভারি'],
@@ -148,6 +157,10 @@ export class BackupWords {
   }
 
   /** With the whole number: without the software, this file is where the owner finds it. */
+  accountType(type: string | null): string {
+    return type ? this.word(ACCOUNT_TYPES, type) : '';
+  }
+
   account(id: string): string {
     const account = this.accounts.get(id);
     if (!account) return '';

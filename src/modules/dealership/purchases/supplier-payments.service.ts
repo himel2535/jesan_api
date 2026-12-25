@@ -243,7 +243,7 @@ export class SupplierPaymentsService {
     const [rows, total] = await Promise.all([
       db.supplierPayment.findMany({
         where,
-        orderBy: [{ paymentDate: 'desc' }, { id: 'desc' }],
+        orderBy: { id: 'desc' },
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select,

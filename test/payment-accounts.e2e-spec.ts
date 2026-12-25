@@ -70,6 +70,7 @@ describe.skipIf(!hasDatabase)('payment accounts: every non-cash taka names its a
     branchName: 'Kushtia',
     accountNumber,
     accountName: 'Jesan Enterprise',
+    accountType: 'current',
   });
 
   beforeAll(async () => {
@@ -126,6 +127,14 @@ describe.skipIf(!hasDatabase)('payment accounts: every non-cash taka names its a
       'key-nobr-0001',
     ).expect(400);
     expect(codeOf(noBranch)).toMatchObject({ code: 'BRANCH_NAME_REQUIRED', field: 'branchName' });
+    const noType = await openAccount(
+      { ...bank('5555', 'DBBL'), accountType: undefined },
+      'key-noty-0001',
+    ).expect(400);
+    expect(codeOf(noType)).toMatchObject({ code: 'ACCOUNT_TYPE_REQUIRED', field: 'accountType' });
+    await openAccount({ ...bank('5555', 'DBBL'), accountType: 'gold' }, 'key-noty-0002').expect(
+      400,
+    );
     const cash = await openAccount(
       { channel: 'cash', accountNumber: '9999', accountName: 'x' },
       'key-cash-0001',
@@ -391,6 +400,173 @@ describe.skipIf(!hasDatabase)('payment accounts: every non-cash taka names its a
     const theirs = await read<Balances>(`/b/${b.slug}/payment-accounts/balances`);
     expect(theirs.accounts[0]?.balance).toBe('20.00');
     await post(pa(`fund-transfers/${idOf(sent)}/void`), { reason: 'Mistake' }).expect(200);
+  });
+
+  it('shows the last account added first', async () => {
+    const { items } = await read<{ items: Account[] }>(pa('payment-accounts'));
+    // The inactive one (BRAC) stays below those in use.
+    expect(items.map((row) => row.id)).toEqual([bkash, dbbl, brac]);
+  });
+
+  describe('a CC/OD limit', () => {
+    let cc = '';
+    const row = async () => (await balances()).accounts.find((account) => account.id === cc);
+    const spend = (amount: string) => expense({ method: 'bank', accountId: cc, amount });
+
+    it('is only for a bank account, and is seen only with the right to', async () => {
+      const wallet = await openAccount(
+        {
+          channel: 'nagad',
+          accountNumber: '01900000000',
+          accountName: 'Shop',
+          accountType: 'cc',
+          overdraftLimit: '100',
+        },
+        'key-nagad-0001',
+      ).expect(201);
+      expect(wallet.body).toMatchObject({ accountType: null, overdraftLimit: null });
+
+      await openAccount(
+        { ...bank('8888', 'Pubali'), overdraftLimit: '-5' },
+        'key-ccneg-0001',
+      ).expect(400);
+      const created = await openAccount(
+        { ...bank('888800001111', 'Pubali'), accountType: 'cc', overdraftLimit: '1000' },
+        'key-cc-000001',
+      ).expect(201);
+      cc = idOf(created);
+      expect(created.body).toMatchObject({ accountType: 'cc', overdraftLimit: '1000.00' });
+      expect(await row()).toMatchObject({
+        accountType: 'cc',
+        balance: '0.00',
+        overdraftLimit: '1000.00',
+        available: '1000.00',
+      });
+      expect((await balances()).accounts.find((a) => a.id === dbbl)).toMatchObject({
+        overdraftLimit: null,
+        available: null,
+      });
+      const seen = await read<{ items: Record<string, unknown>[] }>(
+        pa('payment-accounts'),
+        'salesman',
+      );
+      const mine = seen.items.find((account) => account['id'] === cc);
+      expect(mine).toMatchObject({ accountType: 'cc', branchName: 'Kushtia' });
+      expect(mine).not.toHaveProperty('overdraftLimit');
+    });
+
+    it('lets the account go below zero by the limit and no further, with the control off', async () => {
+      await spend('700').expect(201);
+      expect(await row()).toMatchObject({ balance: '-700.00', available: '300.00' });
+      const refused = await spend('301').expect(409);
+      expect(codeOf(refused).code).toBe('ACCOUNT_LIMIT_INSUFFICIENT');
+      expect(refused.body).not.toHaveProperty('details');
+      const last = idOf(await spend('300').expect(201));
+      // A correction is checked for the increase only; other ways of paying are held to it too.
+      const raised = await patch(pa(`expenses/${last}`), {
+        amount: '301',
+        reason: 'Paid more',
+      }).expect(409);
+      expect(codeOf(raised).code).toBe('ACCOUNT_LIMIT_INSUFFICIENT');
+      await patch(pa(`expenses/${last}`), { amount: '200', reason: 'Paid less' }).expect(200);
+      for (const [path, body] of [
+        ['capital', { investorId: investor, kind: 'withdrawal', method: 'bank', accountId: cc }],
+        ['method-transfers', { fromMethod: 'bank', fromAccountId: cc, toMethod: 'cash' }],
+      ] as const) {
+        const response = await post(pa(path), { ...body, amount: '101' }).expect(409);
+        expect(codeOf(response).code).toBe('ACCOUNT_LIMIT_INSUFFICIENT');
+      }
+    });
+
+    it('two payments at the same moment cannot both take the last of the limit', async () => {
+      const results = await Promise.all([spend('60'), spend('60'), spend('60')]);
+      expect(results.map((response) => response.status).sort()).toEqual([201, 409, 409]);
+      expect(await row()).toMatchObject({ balance: '-960.00', available: '40.00' });
+    });
+
+    it('is a debt to the bank on the balance sheet, and equity stays the same', async () => {
+      type Sheet = {
+        current: {
+          assets: Record<string, string>;
+          liabilities: Record<string, string>;
+          equity: Record<string, string>;
+          check: { balanced: boolean };
+        };
+      };
+      const { current } = await read<Sheet>(pa(`balance-sheet?date=${TODAY}`));
+      expect(current.liabilities['bankOverdraft']).toBe('960.00');
+      expect(current.check.balanced).toBe(true);
+      // The fund page says the same.
+      const position = await read<{ fund: { total: string }; assets: Record<string, string> }>(
+        pa('fund/position?check=true'),
+      );
+      expect(position).toMatchObject({
+        liabilities: current.liabilities,
+        netWorth: current.equity['total'],
+        profitCheck: { difference: '0.00' },
+      });
+      expect(Number(position.assets['fund'])).toBe(Number(position.fund.total) + 960);
+      const { total, others } = await balances();
+      const cash = Number(others.find((pocket) => pocket.method === 'cash')?.balance);
+      expect(Number(current.assets['cash'])).toBe(cash);
+      expect(Number(current.assets['bankMobile'])).toBe(Number(total) - cash + 960);
+    });
+
+    it('with the control on, what the bank is owed does not stop other pockets paying', async () => {
+      const { others, accounts } = await balances();
+      const cash = Number(others.find((pocket) => pocket.method === 'cash')?.balance);
+      expect(cash).toBeGreaterThan(0);
+      const rest = accounts.find((account) => account.id === dbbl);
+      await patch(pa('fund/settings'), { fundControl: 'block' }).expect(200);
+      // All the cash and all of DBBL can still be paid out, though the CC account is below zero.
+      const bankOut = await expense({
+        method: 'bank',
+        accountId: dbbl,
+        amount: rest?.balance,
+      }).expect(201);
+      const cashOut = await expense({ method: 'cash', amount: String(cash) }).expect(201);
+      expect(codeOf(await expense({ method: 'cash', amount: '1' }).expect(409)).code).toBe(
+        'FUND_INSUFFICIENT',
+      );
+      await spend('41').expect(409);
+      for (const response of [bankOut, cashOut]) {
+        await post(pa(`expenses/${idOf(response)}/void`), { reason: 'Only a test' }).expect(200);
+      }
+      await patch(pa('fund/settings'), { fundControl: 'off' }).expect(200);
+    });
+
+    it('changes only with a reason, and the statement shows the account as it is now', async () => {
+      const path = pa(`payment-accounts/${cc}`);
+      const noReason = await patch(path, { overdraftLimit: '2000' }).expect(400);
+      expect(codeOf(noReason)).toMatchObject({ code: 'REASON_REQUIRED', field: 'reason' });
+      await patch(path, { overdraftLimit: '2000', reason: 'x'.repeat(5) }, 'manager').expect(403);
+      // The same limit again is no change; a type needs no reason.
+      await patch(path, { overdraftLimit: '1000' }).expect(200);
+      await patch(path, { accountType: 'od' }).expect(200);
+      await patch(path, { overdraftLimit: '2000', reason: 'Bank raised it' }).expect(200);
+      const audit = await t.prisma.client.auditLog.findFirst({
+        where: { entityId: cc, action: 'payment_account.updated' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(audit?.changes).toMatchObject({
+        overdraftLimit: { before: '1000.00', after: '2000.00' },
+        reason: 'Bank raised it',
+      });
+      const { account } = await read<{ account: object }>(
+        pa(`payment-accounts/${cc}/statement?from=2026-01-01&to=2026-01-02`),
+      );
+      expect(account).toMatchObject({
+        accountType: 'od',
+        branchName: 'Kushtia',
+        balance: '-960.00',
+        overdraftLimit: '2000.00',
+        available: '1040.00',
+      });
+      // Without a limit the account is as any other: only the fund control would stop it.
+      const cleared = await patch(path, { overdraftLimit: null, reason: 'Limit ended' });
+      expect(cleared.body).toMatchObject({ overdraftLimit: null });
+      await spend('1500').expect(201);
+    });
   });
 
   it('the books agree with the ledger', () => {

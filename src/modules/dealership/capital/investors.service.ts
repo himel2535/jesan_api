@@ -11,7 +11,13 @@ import {
   DocumentCounterService,
   formatCode,
 } from '../../../core/numbering/document-counter.service';
-import { Actor, PAGE_SIZE, diff, requireReason } from '../master-data/master-data.common';
+import {
+  Actor,
+  PAGE_SIZE,
+  diff,
+  newestAdded,
+  requireReason,
+} from '../master-data/master-data.common';
 import { DealershipContext } from '../master-data/master-data.context';
 import { CreateInvestorDto, InvestorListQueryDto, UpdateInvestorDto } from './dto/requests';
 
@@ -302,7 +308,7 @@ export class InvestorsService {
   }
 
   /**
-   * Recorded investors first (by name), then businesses (by name). Paged in the database for the
+   * Recorded investors first (the last one added on top), then businesses (by name). Paged in the database for the
    * people; the few business rows are appended after them.
    */
   async list(access: BusinessAccess, query: InvestorListQueryDto) {
@@ -342,7 +348,7 @@ export class InvestorsService {
       skip < personTotal
         ? await db.investor.findMany({
             where: personWhere,
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            orderBy: query.sort === 'name' ? [{ name: 'asc' }, { id: 'asc' }] : newestAdded,
             skip,
             take: PAGE_SIZE,
             select,

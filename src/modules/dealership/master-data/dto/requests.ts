@@ -20,6 +20,7 @@ import {
   SIGNED_MONEY_MESSAGE,
   SIGNED_MONEY_PATTERN,
 } from '../../../../core/common/money';
+import { SORTS, type Sort } from '../master-data.common';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -41,6 +42,11 @@ export class ListQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   active: 'true' | 'false' | 'all' = 'true';
+
+  /** The last one added first; `name` for the lists of a form. */
+  @IsOptional()
+  @IsIn(SORTS)
+  sort: Sort = 'newest';
 }
 
 export class ProductListQueryDto extends ListQueryDto {

@@ -311,6 +311,7 @@ export class PageBooks {
       branchName: 'Main',
       accountNumber: '0012345',
       accountName: 'Shop',
+      accountType: 'current',
     });
 
     const investorId = await make('investors', { name: 'Investor' });
@@ -350,7 +351,8 @@ export class PageBooks {
       `fund-transfers/${await between(ours, theirs, 'loan', '3000', '2026-11-04')}`,
     );
 
-    const categories = (await this.read('owner', 'expense-categories').expect(200)).body as {
+    const categories = (await this.read('owner', 'expense-categories?sort=name').expect(200))
+      .body as {
       items: { id: string }[];
     };
     const spend = (amount: string, expenseDate: string, extra: object = { method: 'cash' }) =>

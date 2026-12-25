@@ -61,6 +61,8 @@ export class LedgerListResponse {
 export class PaymentAccountResponse extends PaymentAccountRef {
   @VisibleWith('payment.account.manage') accountNumber!: string;
   @Expose() branchName!: string | null;
+  @Expose() accountType!: string | null;
+  @VisibleWith('payment.account.manage') overdraftLimit!: string | null;
   @Expose() note!: string | null;
   @Expose() isActive!: boolean;
   @Expose() version!: number;
@@ -75,8 +77,12 @@ export class PaymentAccountListResponse {
 
 class AccountBalanceRow extends PaymentAccountRef {
   @Expose() branchName!: string | null;
+  @Expose() accountType!: string | null;
   @Expose() isActive!: boolean;
   @Expose() balance!: string;
+  @Expose() overdraftLimit!: string | null;
+  /** What can still be paid out: balance + limit. Null when the account has no limit. */
+  @Expose() available!: string | null;
 }
 
 class PocketRow {
@@ -93,7 +99,8 @@ export class PaymentAccountBalancesResponse {
 }
 
 export class PaymentAccountStatementResponse {
-  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef;
+  /** The account as it is now, whatever the period. */
+  @Expose() @Type(() => AccountBalanceRow) account!: AccountBalanceRow;
   @Expose() from!: string;
   @Expose() to!: string;
   @Expose() openingBalance!: string;

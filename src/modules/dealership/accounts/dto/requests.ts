@@ -11,6 +11,7 @@ import {
   Matches,
   Min,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
 import { DATE_PATTERN } from '../../purchases/dto/requests';
@@ -18,6 +19,10 @@ import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+/** The kinds of bank account: current, savings, SND/STD, cash credit, overdraft. */
+export const ACCOUNT_TYPES = ['current', 'savings', 'snd', 'cc', 'od', 'other'] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 const ACCOUNT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9 -]{3,39}$/;
 const ACCOUNT_NUMBER_MESSAGE = 'must be 4-40 letters, digits, spaces or -';
@@ -130,6 +135,17 @@ export class CreatePaymentAccountDto {
   @MaxLength(100)
   accountName!: string;
 
+  /** Required for a bank account. */
+  @IsOptional()
+  @IsIn(ACCOUNT_TYPES)
+  accountType?: AccountType;
+
+  /** CC/OD limit of a bank account: how far below zero it may go. Null or left out = none. */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `overdraftLimit ${MONEY_MESSAGE}` })
+  overdraftLimit?: string | null;
+
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -165,6 +181,16 @@ export class UpdatePaymentAccountDto {
   accountName?: string;
 
   @IsOptional()
+  @IsIn(ACCOUNT_TYPES)
+  accountType?: AccountType;
+
+  /** Null takes the limit away. */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `overdraftLimit ${MONEY_MESSAGE}` })
+  overdraftLimit?: string | null;
+
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @MaxLength(500)
@@ -174,7 +200,7 @@ export class UpdatePaymentAccountDto {
   @IsBoolean()
   isActive?: boolean;
 
-  /** Required when the number changes or the account is made inactive or active again. */
+  /** Required when the number, the limit or `isActive` changes. */
   @IsOptional()
   @Transform(trim)
   @IsString()

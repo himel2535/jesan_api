@@ -67,7 +67,7 @@ export class CommissionService {
     const [rows, total] = await Promise.all([
       db.commissionReceipt.findMany({
         include: { account: accountRefSelect },
-        orderBy: [{ receivedDate: 'desc' }, { id: 'desc' }],
+        orderBy: { id: 'desc' },
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),

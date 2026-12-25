@@ -64,10 +64,16 @@ export function positionSheets(
     [...pockets].filter(([key]) => cashKeys.has(key)),
     ([, balance]) => balance,
   );
+  // Drawn on a CC/OD limit: owed to the bank, as on the balance sheet, not netted off the rest.
+  const overdraft = sides(
+    data.accounts
+      .filter((account) => account.overdraftLimit !== null)
+      .map((account) => pockets.get(account.id) ?? ZERO),
+  ).negative;
   const bank = sumOf(
     [...pockets].filter(([key]) => !cashKeys.has(key)),
     ([, balance]) => balance,
-  );
+  ).add(overdraft);
   const stock = sumOf(data.products, (row) => row.costedValue).toDecimalPlaces(2);
   const customers = sides(data.customers.map((row) => row.currentBalance));
   const suppliers = sides(data.suppliers.map((row) => row.currentBalance));
@@ -99,7 +105,7 @@ export function positionSheets(
     (value) => value,
   );
   const debts = sumOf(
-    [suppliers.positive, customers.negative, inter.negative, loanDebt],
+    [suppliers.positive, customers.negative, inter.negative, loanDebt, overdraft],
     (value) => value,
   );
   const lines: { label: string; amount: Prisma.Decimal; strong?: boolean }[] = [
@@ -126,6 +132,10 @@ export function positionSheets(
       amount: inter.negative,
     },
     { label: say('Loans left to repay', 'ঋণের বাকি'), amount: loanDebt },
+    {
+      label: say('Drawn on bank CC/OD limits', 'ব্যাংকের CC/OD লিমিট থেকে নেওয়া'),
+      amount: overdraft,
+    },
     { label: say('Everything we owe', 'মোট দেনা'), amount: debts, strong: true },
     {
       label: say('What is ours (have − owe)', 'নিজের অংশ (সম্পদ − দেনা)'),
@@ -146,6 +156,8 @@ export function positionSheets(
         name: words.method(key),
         holder: '',
         branch: '',
+        type: '',
+        limit: null,
         balance,
         closed: false,
       })),
@@ -153,6 +165,8 @@ export function positionSheets(
       name: words.account(account.id),
       holder: account.accountName,
       branch: account.branchName ?? '',
+      type: words.accountType(account.accountType),
+      limit: account.overdraftLimit,
       balance: pockets.get(account.id) ?? ZERO,
       closed: !account.isActive,
     })),
@@ -174,6 +188,8 @@ export function positionSheets(
       { header: say('Where', 'কোথায়'), kind: 'text', weight: 2.4, value: (row) => row.name },
       { header: say('Account name', 'অ্যাকাউন্টের নাম'), kind: 'text', value: (row) => row.holder },
       { header: say('Branch', 'শাখা'), kind: 'text', weight: 1.1, value: (row) => row.branch },
+      { header: say('Account type', 'ধরন'), kind: 'text', weight: 1.1, value: (row) => row.type },
+      { header: say('CC/OD limit', 'CC/OD লিমিট'), kind: 'money', value: (row) => row.limit },
       { header: say('Balance', 'ব্যালেন্স'), ...money, value: (row) => row.balance },
       {
         header: say('Status', 'অবস্থা'),

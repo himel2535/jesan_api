@@ -49,7 +49,7 @@ export class ExpenseCategoriesController {
   @RequirePermission('expense.view')
   @SerializeWith(ExpenseCategoryListResponse)
   list(@CurrentAccess() access: BusinessAccess, @Query() query: ExpenseCategoryListQueryDto) {
-    return this.categories.list(access, query.active);
+    return this.categories.list(access, query.active, query.sort);
   }
 
   @Post()

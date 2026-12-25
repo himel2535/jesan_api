@@ -17,6 +17,7 @@ import {
   Page,
   activeFilter,
   diff,
+  newestAdded,
   notFound,
   requirePermission,
   requireReason,
@@ -97,7 +98,7 @@ export class ProductsService {
     const [rows, total] = await Promise.all([
       db.product.findMany({
         where,
-        orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
+        orderBy: query.sort === 'name' ? [{ nameEn: 'asc' }, { id: 'asc' }] : newestAdded,
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select,
