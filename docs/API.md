@@ -1046,6 +1046,8 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
       "creditLimit": null,
       "purchasedAmount": "394000.00",
       "paidAmount": "394000.00",
+      "availableCredit": null,
+      "creditUsagePercent": null,
       "isActive": true,
       "createdAt": "2026-11-17T08:38:04.236Z",
       "updatedAt": "2026-11-17T08:38:04.236Z"
@@ -1057,7 +1059,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-- অনুমতি: `supplier.view`। `openingBalance`, `currentBalance`, `creditLimit`, `purchasedAmount`, `paidAmount` শুধু `supplier.due.view` থাকলে; না থাকলে ঘরগুলোই নেই।
+- অনুমতি: `supplier.view`। `openingBalance`, `currentBalance`, `creditLimit`, `purchasedAmount`, `paidAmount`, `availableCredit`, `creditUsagePercent` শুধু `supplier.due.view` থাকলে; না থাকলে ঘরগুলোই নেই।
 - বাকি: ধনাত্মক = আমরা সরবরাহকারীকে দেনা (বাকিতে কেনা); **ঋণাত্মক = অগ্রিম** (সরবরাহকারী আমাদের কাছে দেনা, যেমন advance payment)। `currentBalance = openingBalance + purchasedAmount − paidAmount`, সার্ভার নিজে হালনাগাদ রাখে (কেনা ও supplier payment-এ, নিচে)।
 - **সব সরবরাহকারী মিলিয়ে (নতুন ২০২৬-১২-২৪):** `GET suppliers/summary` (অনুমতি `supplier.due.view`, না থাকলে 403), কোনো query নেই:
 
@@ -1076,6 +1078,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
   নিষ্ক্রিয় সরবরাহকারীও ধরা (দেনা থেকেই যায়)। `due` = যাদের কাছে আমরা দেনা তাদের বাকির যোগফল (`dueCount` জন), `advance` = যাদের অগ্রিম দেওয়া তাদের যোগফল (ধনাত্মক সংখ্যা); একজনের অগ্রিম আরেকজনের বাকি ঢাকে না। সবসময় `openingBalance + purchasedAmount − paidAmount = due − advance`।
 - **`creditLimit` বাকিতে কেনা আটকায় (বদলেছে ২০২৬-১২-২৪, আগে শুধু তথ্যের জন্য ছিল):** কেনার বাকি অংশ (`totalAmount − paidAmount`) যোগ হয়ে `currentBalance` সীমার বেশি হলে 409 `SUPPLIER_DUE_TOO_LARGE`; ঠিক সীমা পর্যন্ত চলে। সবার জন্য এক, মালিকও পার হতে পারেন না (আগে সীমা বাড়াতে হয়)। `creditLimit: null` = কোনো সীমা নেই। নগদ (পুরো পরিশোধ) কেনা কখনো আটকায় না, আগে থেকেই সীমার উপরে থাকলেও। সীমা এখনকার বাকির নিচেও নামানো যায়।
+- **`availableCredit` ও `creditUsagePercent` (নতুন ২০২৬-১২-২৫):** সরবরাহকারীর উত্তরে দুটো derived ঘর, UI-তে KPI কার্ডের জন্য। `availableCredit = creditLimit − currentBalance` (ব্যবসা ঐ সরবরাহকারীর খাতায় এর বেশি বাকি রাখতে পারবে না); `creditLimit` না থাকলে `null`। `creditUsagePercent = max(0, currentBalance) / creditLimit × 100`, এক দশমিক সোজা স্ট্রিং (যেমন `"35.4"`); `creditLimit` না থাকলে বা `0` হলে `null`, অগ্রিম (`currentBalance ≤ 0`) থাকলে `"0.0"`। অনুমতি `supplier.due.view`; হিসাবের নিয়ম বদলায় না, শুধু দেখানোর সংখ্যা।
 
 `POST suppliers` (অনুমতি `supplier.manage`; নাম বাধ্যতামূলক):
 
