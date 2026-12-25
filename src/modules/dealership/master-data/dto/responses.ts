@@ -102,6 +102,19 @@ export class SupplierResponse {
   @VisibleWith('supplier.due.view') creditLimit!: string | null;
   @VisibleWith('supplier.due.view') purchasedAmount!: string;
   @VisibleWith('supplier.due.view') paidAmount!: string;
+  /**
+   * `creditLimit - currentBalance`, so how much more the business may still owe
+   * before it has reached the limit. `null` when there is no limit. Negative when
+   * the current balance is already over the limit.
+   */
+  @VisibleWith('supplier.due.view') availableCredit!: string | null;
+  /**
+   * Share of the credit limit that the current due takes, as a string like `"35.4"`
+   * (one decimal). `null` when there is no limit. `"0.0"` when the business owes
+   * nothing or sits on an advance. May be over `100` when the current due is over
+   * the limit.
+   */
+  @VisibleWith('supplier.due.view') creditUsagePercent!: string | null;
   @Expose() isActive!: boolean;
   @Expose() createdAt!: string;
   @Expose() updatedAt!: string;

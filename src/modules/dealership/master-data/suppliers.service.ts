@@ -46,6 +46,28 @@ const select = {
 
 type SupplierRow = Prisma.SupplierGetPayload<{ select: typeof select }>;
 
+/**
+ * Derives `availableCredit` (`creditLimit − currentBalance`) and `creditUsagePercent`
+ * (share of the limit the due takes) for a supplier. Both are `null` when there is no
+ * credit limit, so the UI can drop the matching cards without second-guessing.
+ */
+function creditPosition(row: Pick<SupplierRow, 'currentBalance' | 'creditLimit'>) {
+  if (row.creditLimit === null) {
+    return { availableCredit: null, creditUsagePercent: null };
+  }
+  const availableCredit = moneyString(row.creditLimit.minus(row.currentBalance));
+  if (row.creditLimit.isZero()) {
+    // A limit of zero means the business may not owe anything; `0 / 0` has no useful
+    // share, so the UI falls back to the raw figure.
+    return { availableCredit, creditUsagePercent: null };
+  }
+  const positiveDue = row.currentBalance.greaterThan(0) ? row.currentBalance : toDecimal('0');
+  return {
+    availableCredit,
+    creditUsagePercent: positiveDue.div(row.creditLimit).times(100).toFixed(1),
+  };
+}
+
 function toResponse(row: SupplierRow) {
   return {
     ...row,
@@ -54,6 +76,7 @@ function toResponse(row: SupplierRow) {
     creditLimit: moneyStringOrNull(row.creditLimit),
     purchasedAmount: moneyString(row.purchasedAmount),
     paidAmount: moneyString(row.paidAmount),
+    ...creditPosition(row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
