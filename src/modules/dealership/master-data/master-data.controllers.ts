@@ -16,6 +16,7 @@ import {
   CustomerListQueryDto,
   ListQueryDto,
   ProductListQueryDto,
+  SupplierListQueryDto,
   UpdateCategoryDto,
   UpdateCustomerAreaDto,
   UpdateCustomerDto,
@@ -228,7 +229,7 @@ export class SuppliersController {
   @Get()
   @RequirePermission('supplier.view')
   @SerializeWith(SupplierListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: SupplierListQueryDto) {
     return this.suppliers.list(access, query);
   }
 

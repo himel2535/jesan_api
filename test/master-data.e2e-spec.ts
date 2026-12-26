@@ -485,8 +485,9 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
     });
 
     it('attaches an area to a customer and rejects an area from another business or inactive', async () => {
-      const area = ((await createArea('Attach Area', { sortOrder: 5 }).expect(201)).body as AreaBody)
-        .id;
+      const area = (
+        (await createArea('Attach Area', { sortOrder: 5 }).expect(201)).body as AreaBody
+      ).id;
       const withArea = (await createCustomer('Area Shop', { areaId: area }).expect(201))
         .body as CustomerBody;
       expect(withArea.area).toMatchObject({ id: area, nameEn: 'Attach Area', sortOrder: 5 });
@@ -516,10 +517,12 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       const high = ((await createArea('Grp High', { sortOrder: 90 }).expect(201)).body as AreaBody)
         .id;
       // Created oldest-first; A1 in the high area, A2 then A3 in the low area.
-      const a1 = ((await createCustomer('Grp One', { areaId: high }).expect(201)).body as CustomerBody)
-        .id;
-      const a2 = ((await createCustomer('Grp Two', { areaId: low }).expect(201)).body as CustomerBody)
-        .id;
+      const a1 = (
+        (await createCustomer('Grp One', { areaId: high }).expect(201)).body as CustomerBody
+      ).id;
+      const a2 = (
+        (await createCustomer('Grp Two', { areaId: low }).expect(201)).body as CustomerBody
+      ).id;
       const a3 = (
         (await createCustomer('Grp Three', { areaId: low }).expect(201)).body as CustomerBody
       ).id;
@@ -722,6 +725,36 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       expect(await search('jamuna')).toContain(supplier.id);
       expect(await search('যমুনা')).toContain(supplier.id);
       expect(await search(supplier.code)).toEqual([supplier.id]);
+    });
+
+    it('hasDue narrows to suppliers owed, sort=balance lines them up biggest first', async () => {
+      // A shared prefix so `search=` filters out any suppliers earlier tests left on `shop`.
+      const tag = 'DueTag1234';
+      const mk = (name: string, overrides: object = {}) =>
+        createSupplier(`${tag} ${name}`, overrides, 'owner').expect(201);
+      const biggest = (await mk('Biggest', { openingBalance: '80000.00' })).body as SupplierBody;
+      const middle = (await mk('Middle', { openingBalance: '30000.00' })).body as SupplierBody;
+      const small = (await mk('Small', { openingBalance: '5000.00' })).body as SupplierBody;
+      const advance = (await mk('Advance', { openingBalance: '-10000.00' })).body as SupplierBody;
+      const zero = (await mk('Zero')).body as SupplierBody;
+
+      const list = async (q: string) =>
+        (
+          (await get(t.server, path(`suppliers?search=${tag}&${q}`), who('owner')).expect(200))
+            .body as PageBody<SupplierBody>
+        ).items.map((item) => item.id);
+
+      const owed = await list('hasDue=true&sort=balance');
+      // Only the three owed ones, biggest first — advance and the zero-balance one are out.
+      expect(owed).toEqual([biggest.id, middle.id, small.id]);
+
+      const ahead = await list('hasDue=false');
+      // Only the advance and the zero-balance one — the three owed are out.
+      expect(ahead.sort()).toEqual([advance.id, zero.id].sort());
+
+      const everyone = await list('hasDue=all&sort=balance');
+      // All five, biggest due first, advance last.
+      expect(everyone).toEqual([biggest.id, middle.id, small.id, zero.id, advance.id]);
     });
   });
 

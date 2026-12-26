@@ -20,7 +20,14 @@ import {
   SIGNED_MONEY_MESSAGE,
   SIGNED_MONEY_PATTERN,
 } from '../../../../core/common/money';
-import { CUSTOMER_SORTS, SORTS, type CustomerSort, type Sort } from '../master-data.common';
+import {
+  CUSTOMER_SORTS,
+  SORTS,
+  SUPPLIER_SORTS,
+  type CustomerSort,
+  type Sort,
+  type SupplierSort,
+} from '../master-data.common';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -53,6 +60,41 @@ export class ProductListQueryDto extends ListQueryDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+}
+
+/**
+ * Suppliers add a `balance` sort (biggest due first) and `hasDue=true|false`
+ * to narrow the list to the suppliers the business owes (the "trade credit"
+ * view of financing) or those sitting on an advance. It cannot extend
+ * ListQueryDto because its `sort` set is wider.
+ */
+export class SupplierListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  active: 'true' | 'false' | 'all' = 'true';
+
+  /** The last one added first; `name` for a form's list; `balance` for the trade credit view. */
+  @IsOptional()
+  @IsIn(SUPPLIER_SORTS)
+  sort: SupplierSort = 'newest';
+
+  /** `true` keeps only suppliers currently owed (`currentBalance > 0`); `false` only those on
+   * an advance (`currentBalance <= 0`); omitted or `'all'` returns every supplier. */
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  hasDue?: 'true' | 'false' | 'all';
 }
 
 /**

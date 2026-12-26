@@ -12,6 +12,9 @@ export const newestAdded = [{ createdAt: 'desc' as const }, { id: 'desc' as cons
 export const SORTS = ['newest', 'name'] as const;
 export type Sort = (typeof SORTS)[number];
 
+export const SUPPLIER_SORTS = ['newest', 'name', 'balance'] as const;
+export type SupplierSort = (typeof SUPPLIER_SORTS)[number];
+
 /**
  * Customers also sort by `area`: grouped by the area's order, newest first
  * within each area (customers with no area come last). It is the default.
