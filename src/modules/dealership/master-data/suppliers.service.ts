@@ -9,7 +9,7 @@ import {
   DocumentCounterService,
   formatCode,
 } from '../../../core/numbering/document-counter.service';
-import { CreateSupplierDto, ListQueryDto, UpdateSupplierDto } from './dto/requests';
+import { CreateSupplierDto, SupplierListQueryDto, UpdateSupplierDto } from './dto/requests';
 import { DealershipContext } from './master-data.context';
 import {
   Actor,
@@ -95,11 +95,18 @@ export class SuppliersService {
     private readonly context: DealershipContext,
   ) {}
 
-  /** Search matches name (English or Bangla), phone and code. */
-  async list(access: BusinessAccess, query: ListQueryDto): Promise<Page<unknown>> {
+  /** Search matches name (English or Bangla), phone and code. `hasDue` picks the trade credit
+   * view (owed now) or the suppliers sitting on an advance; `sort=balance` lines them up biggest
+   * due first, as the investors page wants them. */
+  async list(access: BusinessAccess, query: SupplierListQueryDto): Promise<Page<unknown>> {
     const db = this.prisma.forBusiness(access.businessId);
     const where: Prisma.SupplierWhereInput = {
       ...activeFilter(query.active),
+      ...(query.hasDue === 'true'
+        ? { currentBalance: { gt: 0 } }
+        : query.hasDue === 'false'
+          ? { currentBalance: { lte: 0 } }
+          : {}),
       ...(query.search
         ? {
             OR: [
@@ -111,13 +118,16 @@ export class SuppliersService {
           }
         : {}),
     };
+    const orderBy: Prisma.SupplierOrderByWithRelationInput[] =
+      query.sort === 'name'
+        ? [{ isPrincipal: 'desc' }, { nameEn: 'asc' }, { id: 'asc' }]
+        : query.sort === 'balance'
+          ? [{ currentBalance: 'desc' }, { id: 'asc' }]
+          : newestAdded;
     const [items, total] = await Promise.all([
       db.supplier.findMany({
         where,
-        orderBy:
-          query.sort === 'name'
-            ? [{ isPrincipal: 'desc' }, { nameEn: 'asc' }, { id: 'asc' }]
-            : newestAdded,
+        orderBy,
         skip: (query.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select,
