@@ -2515,13 +2515,22 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
     "net": "33500.00",
     "methodTransferred": "5000.00"      // ব্যবসার ভেতরে সরানো, in/out-এ নেই
   },
-  "entriesIn": [/* LedgerEntryResponse[] — accounts/ledger-এর একই রূপ */],
-  "entriesOut": [/* LedgerEntryResponse[] */],
-  "internalTransfers": [/* LedgerEntryResponse[] — method_transfer_in/out */]
+  "entriesIn": [/* CashBookDayEntry[] */],
+  "entriesOut": [/* CashBookDayEntry[] */],
+  "internalTransfers": [/* CashBookDayEntry[] — method_transfer_in/out */]
 }
 ```
 
-- `entriesIn`/`entriesOut`: ব্যবসায় টাকা ঢোকা ও বের হওয়ার সব সক্রিয় এন্ট্রি (`status: 'active'`), সময়ের ক্রমে (`createdAt asc`)। প্রতিটা এন্ট্রি `GET accounts/ledger/:id`-র একই রূপ: `id`, `code`, `type`, `direction`, `amount`, `method`, `account`, `referenceType`, `referenceId`, `entryDate`, `note`, `status`, `createdBy`, `createdAt`।
+**এন্ট্রির রূপ (CashBookDayEntry):** `id`, `code`, `type`, `direction`, `amount`, `method`, `account`, `referenceType`, `referenceId`, `entryDate`, `note`, `status`, `createdBy`, `createdAt` — accounts/ledger-এর মতোই, তার সাথে `details` (object | null) — সংশ্লিষ্ট রেকর্ড থেকে বিস্তারিত:
+
+- **collection**: `partyName`, `sourceCode`, `reference` (স্লিপ), `isFreight`, `orderCode`
+- **expense**: `sourceCode`, `categoryNameEn`, `categoryNameBn`, `proofNote`
+- **purchase**: `partyName`, `sourceCode`, `supplierReference`
+- **supplier_payment**: `partyName`, `sourceCode`, `reference`, `purchaseCode`
+- **method_transfer**: `sourceCode`, `reference`, `fromMethod`, `toMethod`, `fromAccount`, `toAccount`
+- **manual/capital/transfer/loan**: `null`
+
+- `entriesIn`/`entriesOut`: ব্যবসায় টাকা ঢোকা ও বের হওয়ার সব সক্রিয় এন্ট্রি (`status: 'active'`), সময়ের ক্রমে (`createdAt asc`)।
 - `internalTransfers`: ব্যবসার নিজের পদ্ধতিগুলোর মধ্যে সরানো (`method_transfer_in`/`method_transfer_out`) — `in`/`out`-এ গোনা হয় না।
 - পাতাভাগ নেই: একদিনের সব এন্ট্রি একসাথে।
 - `:date` বৈধ না হলে 400 `DATE_INVALID`।

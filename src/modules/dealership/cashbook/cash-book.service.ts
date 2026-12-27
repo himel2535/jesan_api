@@ -17,6 +17,8 @@ import { badRequest } from '../../../core/errors';
 
 const ZERO = new Prisma.Decimal(0);
 
+const nameOnly = { select: { id: true, name: true } } as const;
+
 /** The `byMethod` key for money with no method of its own (a commission receipt carries none). */
 const UNASSIGNED = 'unassigned';
 
@@ -76,7 +78,9 @@ export class CashBookService {
 
   /**
    * Every individual ledger entry of a single day, split by direction, with opening/closing
-   * balance and totals. Internal transfers (method_transfer_in/out) are in a third bucket so
+   * balance and totals. Each entry carries a `details` object with the related record's
+   * party name, category, reference/slip number, and (for transfers) source/destination.
+   * Internal transfers (method_transfer_in/out) are in a third bucket so
    * the owner sees money moved between pockets separately from money that entered or left.
    */
   async readDay(access: BusinessAccess, date: string) {
@@ -100,6 +104,147 @@ export class CashBookService {
       this.openingBalances.flowTotalsBefore(access.businessId, date),
     ]);
 
+    // ---- Fetch related records for every entry's details ----
+    const refIds: Record<string, string[]> = {};
+    for (const e of entries) {
+      if (e.referenceType && e.referenceId) {
+        (refIds[e.referenceType] ??= []).push(e.referenceId);
+      }
+    }
+    const unique = (ids: string[] | undefined) => (ids ? [...new Set(ids)] : []);
+
+    const [collections, expenses, purchases, supplierPayments, methodTransferRecords] =
+      await Promise.all([
+        unique(refIds['collection']).length
+          ? db.collection.findMany({
+              where: { id: { in: unique(refIds['collection']) } },
+              select: {
+                id: true,
+                code: true,
+                reference: true,
+                freightAmount: true,
+                customer: nameOnly,
+                order: { select: { id: true, code: true } },
+              },
+            })
+          : [],
+        unique(refIds['expense']).length
+          ? db.expense.findMany({
+              where: { id: { in: unique(refIds['expense']) } },
+              select: {
+                id: true,
+                code: true,
+                proofNote: true,
+                category: { select: { id: true, nameEn: true, nameBn: true } },
+              },
+            })
+          : [],
+        unique(refIds['purchase']).length
+          ? db.purchase.findMany({
+              where: { id: { in: unique(refIds['purchase']) } },
+              select: {
+                id: true,
+                code: true,
+                supplierReference: true,
+                supplier: nameOnly,
+              },
+            })
+          : [],
+        unique(refIds['supplier_payment']).length
+          ? db.supplierPayment.findMany({
+              where: { id: { in: unique(refIds['supplier_payment']) } },
+              select: {
+                id: true,
+                code: true,
+                reference: true,
+                supplier: nameOnly,
+                purchase: { select: { id: true, code: true } },
+              },
+            })
+          : [],
+        unique(refIds['method_transfer']).length
+          ? db.methodTransfer.findMany({
+              where: { id: { in: unique(refIds['method_transfer']) } },
+              select: {
+                id: true,
+                code: true,
+                fromMethod: true,
+                toMethod: true,
+                reference: true,
+                fromAccount: accountRefSelect,
+                toAccount: accountRefSelect,
+              },
+            })
+          : [],
+      ]);
+
+    const collectionMap = new Map(collections.map((c) => [c.id, c]));
+    const expenseMap = new Map(expenses.map((e) => [e.id, e]));
+    const purchaseMap = new Map(purchases.map((p) => [p.id, p]));
+    const spayMap = new Map(supplierPayments.map((s) => [s.id, s]));
+    const mtrMap = new Map(methodTransferRecords.map((m) => [m.id, m]));
+
+    function entryDetails(row: (typeof entries)[0]) {
+      const rt = row.referenceType;
+      const rid = row.referenceId;
+      if (!rt || !rid) return null;
+
+      if (rt === 'collection') {
+        const c = collectionMap.get(rid);
+        if (!c) return null;
+        return {
+          partyName: c.customer.name,
+          sourceCode: c.code,
+          reference: c.reference,
+          isFreight: c.freightAmount.greaterThan(0),
+          orderCode: c.order?.code ?? null,
+        };
+      }
+      if (rt === 'expense') {
+        const e = expenseMap.get(rid);
+        if (!e) return null;
+        return {
+          sourceCode: e.code,
+          categoryNameEn: e.category.nameEn,
+          categoryNameBn: e.category.nameBn,
+          proofNote: e.proofNote,
+        };
+      }
+      if (rt === 'purchase') {
+        const p = purchaseMap.get(rid);
+        if (!p) return null;
+        return {
+          partyName: p.supplier.name,
+          sourceCode: p.code,
+          supplierReference: p.supplierReference,
+        };
+      }
+      if (rt === 'supplier_payment') {
+        const s = spayMap.get(rid);
+        if (!s) return null;
+        return {
+          partyName: s.supplier.name,
+          sourceCode: s.code,
+          reference: s.reference,
+          purchaseCode: s.purchase?.code ?? null,
+        };
+      }
+      if (rt === 'method_transfer') {
+        const m = mtrMap.get(rid);
+        if (!m) return null;
+        return {
+          sourceCode: m.code,
+          reference: m.reference,
+          fromMethod: m.fromMethod,
+          toMethod: m.toMethod,
+          fromAccount: accountRef(m.fromAccount),
+          toAccount: accountRef(m.toAccount),
+        };
+      }
+      return null;
+    }
+
+    // ---- Build result ----
     const openingBeforeNet = openingBeforeFlows.collection
       .add(openingBeforeFlows.commission)
       .sub(openingBeforeFlows.purchase)
@@ -116,7 +261,7 @@ export class CashBookService {
     let totalTransferred = ZERO;
 
     for (const row of entries) {
-      const mapped = toLedgerEntry(row);
+      const mapped = { ...toLedgerEntry(row), details: entryDetails(row) };
       if (INTERNAL_LEDGER_TYPES.includes(row.type as LedgerEntryType)) {
         internalTransfers.push(mapped);
         if (row.direction === 'in') totalTransferred = totalTransferred.add(row.amount);

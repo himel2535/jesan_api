@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { LedgerEntryResponse, PaymentAccountRef } from '../../accounts/dto/responses';
+import { PaymentAccountRef } from '../../accounts/dto/responses';
 
 class CashBookMethodRow {
   @Expose() method!: string;
@@ -77,14 +77,54 @@ class CashBookDayTotals {
   @Expose() methodTransferred!: string;
 }
 
+class PersonRef {
+  @Expose() id!: string;
+  @Expose() name!: string;
+}
+
+class CashBookEntryDetails {
+  @Expose() partyName?: string;
+  @Expose() sourceCode?: string;
+  @Expose() reference?: string | null;
+  @Expose() isFreight?: boolean;
+  @Expose() orderCode?: string | null;
+  @Expose() categoryNameEn?: string;
+  @Expose() categoryNameBn?: string;
+  @Expose() proofNote?: string | null;
+  @Expose() supplierReference?: string | null;
+  @Expose() purchaseCode?: string | null;
+  @Expose() fromMethod?: string;
+  @Expose() toMethod?: string;
+  @Expose() @Type(() => PaymentAccountRef) fromAccount?: PaymentAccountRef | null;
+  @Expose() @Type(() => PaymentAccountRef) toAccount?: PaymentAccountRef | null;
+}
+
+class CashBookDayEntry {
+  @Expose() id!: string;
+  @Expose() code!: string | null;
+  @Expose() type!: string;
+  @Expose() direction!: string;
+  @Expose() amount!: string;
+  @Expose() method!: string | null;
+  @Expose() @Type(() => PaymentAccountRef) account!: PaymentAccountRef | null;
+  @Expose() referenceType!: string | null;
+  @Expose() referenceId!: string | null;
+  @Expose() entryDate!: string;
+  @Expose() note!: string | null;
+  @Expose() status!: string;
+  @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
+  @Expose() createdAt!: string;
+  @Expose() @Type(() => CashBookEntryDetails) details!: CashBookEntryDetails | null;
+}
+
 export class CashBookDayDetailResponse {
   @Expose() date!: string;
   @Expose() openingBalance!: string;
   @Expose() closingBalance!: string;
   @Expose() @Type(() => CashBookDayTotals) totals!: CashBookDayTotals;
-  @Expose() @Type(() => LedgerEntryResponse) entriesIn!: LedgerEntryResponse[];
-  @Expose() @Type(() => LedgerEntryResponse) entriesOut!: LedgerEntryResponse[];
-  @Expose() @Type(() => LedgerEntryResponse) internalTransfers!: LedgerEntryResponse[];
+  @Expose() @Type(() => CashBookDayEntry) entriesIn!: CashBookDayEntry[];
+  @Expose() @Type(() => CashBookDayEntry) entriesOut!: CashBookDayEntry[];
+  @Expose() @Type(() => CashBookDayEntry) internalTransfers!: CashBookDayEntry[];
 }
 
 export class CashBookResponse {
