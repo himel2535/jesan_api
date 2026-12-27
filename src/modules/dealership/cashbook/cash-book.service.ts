@@ -17,7 +17,7 @@ import { badRequest } from '../../../core/errors';
 
 const ZERO = new Prisma.Decimal(0);
 
-const nameOnly = { select: { id: true, name: true } } as const;
+const nameOnly = { select: { id: true, nameEn: true, nameBn: true } } as const;
 
 /** The `byMethod` key for money with no method of its own (a commission receipt carries none). */
 const UNASSIGNED = 'unassigned';
@@ -193,7 +193,8 @@ export class CashBookService {
         const c = collectionMap.get(rid);
         if (!c) return null;
         return {
-          partyName: c.customer.name,
+          partyNameEn: c.customer.nameEn,
+          partyNameBn: c.customer.nameBn ?? null,
           sourceCode: c.code,
           reference: c.reference,
           isFreight: c.freightAmount.greaterThan(0),
@@ -214,7 +215,8 @@ export class CashBookService {
         const p = purchaseMap.get(rid);
         if (!p) return null;
         return {
-          partyName: p.supplier.name,
+          partyNameEn: p.supplier.nameEn,
+          partyNameBn: p.supplier.nameBn,
           sourceCode: p.code,
           supplierReference: p.supplierReference,
         };
@@ -223,7 +225,8 @@ export class CashBookService {
         const s = spayMap.get(rid);
         if (!s) return null;
         return {
-          partyName: s.supplier.name,
+          partyNameEn: s.supplier.nameEn,
+          partyNameBn: s.supplier.nameBn,
           sourceCode: s.code,
           reference: s.reference,
           purchaseCode: s.purchase?.code ?? null,

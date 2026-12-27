@@ -83,7 +83,8 @@ class PersonRef {
 }
 
 class CashBookEntryDetails {
-  @Expose() partyName?: string;
+  @Expose() partyNameEn?: string;
+  @Expose() partyNameBn?: string | null;
   @Expose() sourceCode?: string;
   @Expose() reference?: string | null;
   @Expose() isFreight?: boolean;
