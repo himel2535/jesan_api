@@ -12,6 +12,8 @@ import { DealershipContext } from '../master-data/master-data.context';
 import { OpeningBalancesService } from '../opening-balances/opening-balances.service';
 import { CashBookQueryDto } from './dto/requests';
 import { pageInfo, rowWindow } from '../reports/report-window';
+import { ledgerEntrySelect, toLedgerEntry } from '../accounts/accounts.service';
+import { badRequest } from '../../../core/errors';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -71,6 +73,77 @@ export class CashBookService {
     private readonly context: DealershipContext,
     private readonly openingBalances: OpeningBalancesService,
   ) {}
+
+  /**
+   * Every individual ledger entry of a single day, split by direction, with opening/closing
+   * balance and totals. Internal transfers (method_transfer_in/out) are in a third bucket so
+   * the owner sees money moved between pockets separately from money that entered or left.
+   */
+  async readDay(access: BusinessAccess, date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw badRequest('DATE_INVALID', 'date must be a date like "2026-11-19"', 'date');
+    }
+    const db = this.prisma.forBusiness(access.businessId);
+    const dbDate = toDbDate(date);
+
+    const [entries, entriesBefore, openingBeforeFlows] = await Promise.all([
+      db.businessLedgerEntry.findMany({
+        where: { status: 'active', entryDate: dbDate },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: ledgerEntrySelect,
+      }),
+      db.businessLedgerEntry.groupBy({
+        by: ['direction'],
+        where: { status: 'active', entryDate: { lt: dbDate } },
+        _sum: { amount: true },
+      }),
+      this.openingBalances.flowTotalsBefore(access.businessId, date),
+    ]);
+
+    const openingBeforeNet = openingBeforeFlows.collection
+      .add(openingBeforeFlows.commission)
+      .sub(openingBeforeFlows.purchase)
+      .sub(openingBeforeFlows.expense);
+    const ledgerBefore = (direction: string) =>
+      entriesBefore.find((row) => row.direction === direction)?._sum.amount ?? ZERO;
+    const openingBalance = ledgerBefore('in').sub(ledgerBefore('out')).add(openingBeforeNet);
+
+    const entriesIn = [];
+    const entriesOut = [];
+    const internalTransfers = [];
+    let totalIn = ZERO;
+    let totalOut = ZERO;
+    let totalTransferred = ZERO;
+
+    for (const row of entries) {
+      const mapped = toLedgerEntry(row);
+      if (INTERNAL_LEDGER_TYPES.includes(row.type as LedgerEntryType)) {
+        internalTransfers.push(mapped);
+        if (row.direction === 'in') totalTransferred = totalTransferred.add(row.amount);
+      } else if (row.direction === 'in') {
+        entriesIn.push(mapped);
+        totalIn = totalIn.add(row.amount);
+      } else {
+        entriesOut.push(mapped);
+        totalOut = totalOut.add(row.amount);
+      }
+    }
+
+    return {
+      date,
+      openingBalance: moneyString(openingBalance),
+      closingBalance: moneyString(openingBalance.add(totalIn).sub(totalOut)),
+      totals: {
+        in: moneyString(totalIn),
+        out: moneyString(totalOut),
+        net: moneyString(totalIn.sub(totalOut)),
+        methodTransferred: moneyString(totalTransferred),
+      },
+      entriesIn,
+      entriesOut,
+      internalTransfers,
+    };
+  }
 
   async read(access: BusinessAccess, query: CashBookQueryDto) {
     const config = await this.context.config(access.businessId);

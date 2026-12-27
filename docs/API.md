@@ -243,6 +243,7 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | PATCH  | `/b/:businessSlug/expenses/:id`                                                                                                       | হ্যাঁ                 | `expense.edit` + `reason`                                                                                               | 200                                               |
 | POST   | `/b/:businessSlug/expenses/:id/void`                                                                                                  | হ্যাঁ                 | `expense.void`                                                                                                          | 200                                               |
 | GET    | `/b/:businessSlug/cash-book?from=&to=&page=`                                                                                          | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/cash-book/:date`                                                                                                    | হ্যাঁ                 | `cashbook.view`                                                                                                         | 200                                               |
 | GET    | `/b/:businessSlug/reports/sales?groupBy=&from=&to=&page=&all=`                                                                        | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
 | GET    | `/b/:businessSlug/reports/collections?groupBy=&from=&to=&page=&all=`                                                                  | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
 | GET    | `/b/:businessSlug/reports/dues?page=&all=`                                                                                            | হ্যাঁ                 | `report.view`                                                                                                           | 200                                               |
@@ -2498,6 +2499,32 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - **`cashIn`/`cashOut`/`cashNet`**: শুধু যেসব সারির `method` ব্যবসার `cashMethodKeys`-এ আছে। পদ্ধতি ছাড়া টাকা (কমিশন) আর টাইপ করা মাস — কোনোটাই নগদ বা ব্যাংক নয়, তাই এতে নেই।
 - **opening-balances-এর মাসগুলো**: `from`-এর আগের মাসগুলোর `collectionAmount`+`commissionAmount`−`purchaseAmount`−`expenseAmount` lump হয়ে `openingBalance`-এ বসে; `[from, to]`-এর ভেতরের মাসগুলোর একই যোগফল `totals.in`/`totals.out`/`net` আর `closingBalance`-এ যুক্ত হয়, কিন্তু `days[]`/`byMethod`-এর কোনো সারিতে নয় (মাসভিত্তিক তথ্য, কোনো নির্দিষ্ট দিন বা পদ্ধতি নেই)। সেগুলো আলাদা সারি **`openingFlows: { in, out, net }`**-এ আসে (নতুন ২০২৬-১২-০৯; না থাকলে `null`), তাই সব পাতার `days` + `openingFlows` = `totals.in`/`totals.out`।
 - `closingBalance` = `openingBalance + totals.in − totals.out`, যেকোনো পাতায় একই (**সংশোধন ২০২৬-১২-০৯:** আগে এটা পাতার শেষ দিনের চলমান ব্যালেন্স থেকে আসত, তাই শেষ পাতা ছাড়া অন্য পাতায় কম/বেশি দেখাত)। `cashIn`/`cashOut` অপরিবর্তিত (নগদ/ব্যাংক কোনটা, তা জানা নেই)।
+
+### `GET cash-book/:date` — দিনভিত্তিক বিস্তারিত (নতুন ২০২৬-১২-২৭)
+
+একটি নির্দিষ্ট দিনের সব খাতার এন্ট্রি, দিক অনুযায়ী ভাগ করে, opening/closing ব্যালেন্স ও মোটসহ।
+
+```jsonc
+{
+  "date": "2026-12-27",
+  "openingBalance": "125000.00",
+  "closingBalance": "158500.00",
+  "totals": {
+    "in": "50000.00",
+    "out": "16500.00",
+    "net": "33500.00",
+    "methodTransferred": "5000.00"      // ব্যবসার ভেতরে সরানো, in/out-এ নেই
+  },
+  "entriesIn": [/* LedgerEntryResponse[] — accounts/ledger-এর একই রূপ */],
+  "entriesOut": [/* LedgerEntryResponse[] */],
+  "internalTransfers": [/* LedgerEntryResponse[] — method_transfer_in/out */]
+}
+```
+
+- `entriesIn`/`entriesOut`: ব্যবসায় টাকা ঢোকা ও বের হওয়ার সব সক্রিয় এন্ট্রি (`status: 'active'`), সময়ের ক্রমে (`createdAt asc`)। প্রতিটা এন্ট্রি `GET accounts/ledger/:id`-র একই রূপ: `id`, `code`, `type`, `direction`, `amount`, `method`, `account`, `referenceType`, `referenceId`, `entryDate`, `note`, `status`, `createdBy`, `createdAt`।
+- `internalTransfers`: ব্যবসার নিজের পদ্ধতিগুলোর মধ্যে সরানো (`method_transfer_in`/`method_transfer_out`) — `in`/`out`-এ গোনা হয় না।
+- পাতাভাগ নেই: একদিনের সব এন্ট্রি একসাথে।
+- `:date` বৈধ না হলে 400 `DATE_INVALID`।
 
 ### রিপোর্ট
 

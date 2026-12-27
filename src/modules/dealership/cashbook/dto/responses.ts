@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { PaymentAccountRef } from '../../accounts/dto/responses';
+import { LedgerEntryResponse, PaymentAccountRef } from '../../accounts/dto/responses';
 
 class CashBookMethodRow {
   @Expose() method!: string;
@@ -68,6 +68,23 @@ class CashBookOpeningFlows {
   @Expose() in!: string;
   @Expose() out!: string;
   @Expose() net!: string;
+}
+
+class CashBookDayTotals {
+  @Expose() in!: string;
+  @Expose() out!: string;
+  @Expose() net!: string;
+  @Expose() methodTransferred!: string;
+}
+
+export class CashBookDayDetailResponse {
+  @Expose() date!: string;
+  @Expose() openingBalance!: string;
+  @Expose() closingBalance!: string;
+  @Expose() @Type(() => CashBookDayTotals) totals!: CashBookDayTotals;
+  @Expose() @Type(() => LedgerEntryResponse) entriesIn!: LedgerEntryResponse[];
+  @Expose() @Type(() => LedgerEntryResponse) entriesOut!: LedgerEntryResponse[];
+  @Expose() @Type(() => LedgerEntryResponse) internalTransfers!: LedgerEntryResponse[];
 }
 
 export class CashBookResponse {
