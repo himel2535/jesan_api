@@ -1168,3 +1168,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **jesan_web-এর Fund & Capital পেজে CC/OD লিমিট/নেওয়া/বাকির ভাঙন দেখানোর জন্য** `GET fund/position`-এর জবাবে নতুন ফিল্ড `bankOverdraftDetail: { limit, drawn, available } | null`। কোনো অ্যাকাউন্টে লিমিট না থাকলে `null`; `drawn` ঠিক `liabilities.bankOverdraft`-এর সমান, `available` একটা অ্যাকাউন্টের নিজের `available`-এর মতোই (limit + ব্যালেন্স, ক্রেডিটে থাকলে লিমিটের বেশিও ধরে)।
 - **Balance Sheet-এ যোগ করিনি:** ওটা যেকোনো পুরনো তারিখ দেখাতে পারে, কিন্তু লিমিটের কোনো ইতিহাস রাখা হয় না (শুধু আজকের লিমিট জানা যায়), তাই পুরনো তারিখে এই ভাঙন ভুল দেখাতে পারত। `fund/position` শুধু আজকের অবস্থান দেখায়, তাই সমস্যা নেই।
 - কোনো migration লাগেনি — ডেটা এমনিতেই `overdraftLimits()`/`bankOverdraft`-এর হিসাবে পড়া হয়।
+
+## ২০২৬-১২-২৭: ক্যাশবুক দিনভিত্তিক বিস্তারিত (Day Detail)
+
+- **নতুন endpoint `GET /b/:slug/cash-book/:date`** (`cashbook.view`): একটি নির্দিষ্ট দিনের সব ledger entries — `entriesIn`, `entriesOut`, `internalTransfers` আলাদা করে, opening/closing balance ও totals সহ। পাতাভাগ নেই (একদিনে সাধারণত ৫০-১০০ এন্ট্রির বেশি হয় না)।
+- **কোনো নতুন permission নেই:** বিদ্যমান `cashbook.view` দিয়ে কাজ চলে।
+- **Internal transfers আলাদা bucket-এ:** `method_transfer_in/out` entries — ব্যবসায় টাকা ঢোকা/বের না, শুধু পদ্ধতির মধ্যে ঘোরাঘুরি — আলাদা `internalTransfers` array-তে দেওয়া হয়।
