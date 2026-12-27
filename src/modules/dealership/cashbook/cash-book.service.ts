@@ -113,76 +113,114 @@ export class CashBookService {
     }
     const unique = (ids: string[] | undefined) => (ids ? [...new Set(ids)] : []);
 
-    const [collections, expenses, purchases, supplierPayments, methodTransferRecords] =
-      await Promise.all([
-        unique(refIds['collection']).length
-          ? db.collection.findMany({
-              where: { id: { in: unique(refIds['collection']) } },
-              select: {
-                id: true,
-                code: true,
-                reference: true,
-                freightAmount: true,
-                customer: nameOnly,
-                order: { select: { id: true, code: true } },
-              },
-            })
-          : [],
-        unique(refIds['expense']).length
-          ? db.expense.findMany({
-              where: { id: { in: unique(refIds['expense']) } },
-              select: {
-                id: true,
-                code: true,
-                proofNote: true,
-                category: { select: { id: true, nameEn: true, nameBn: true } },
-              },
-            })
-          : [],
-        unique(refIds['purchase']).length
-          ? db.purchase.findMany({
-              where: { id: { in: unique(refIds['purchase']) } },
-              select: {
-                id: true,
-                code: true,
-                supplierReference: true,
-                supplier: nameOnly,
-              },
-            })
-          : [],
-        unique(refIds['supplier_payment']).length
-          ? db.supplierPayment.findMany({
-              where: { id: { in: unique(refIds['supplier_payment']) } },
-              select: {
-                id: true,
-                code: true,
-                reference: true,
-                supplier: nameOnly,
-                purchase: { select: { id: true, code: true } },
-              },
-            })
-          : [],
-        unique(refIds['method_transfer']).length
-          ? db.methodTransfer.findMany({
-              where: { id: { in: unique(refIds['method_transfer']) } },
-              select: {
-                id: true,
-                code: true,
-                fromMethod: true,
-                toMethod: true,
-                reference: true,
-                fromAccount: accountRefSelect,
-                toAccount: accountRefSelect,
-              },
-            })
-          : [],
-      ]);
+    const [
+      collections,
+      expenses,
+      purchases,
+      supplierPayments,
+      methodTransferRecords,
+      capitalEntries,
+      loans,
+      fundTransfers,
+    ] = await Promise.all([
+      unique(refIds['collection']).length
+        ? db.collection.findMany({
+            where: { id: { in: unique(refIds['collection']) } },
+            select: {
+              id: true,
+              code: true,
+              reference: true,
+              freightAmount: true,
+              customer: nameOnly,
+              order: { select: { id: true, code: true } },
+            },
+          })
+        : [],
+      unique(refIds['expense']).length
+        ? db.expense.findMany({
+            where: { id: { in: unique(refIds['expense']) } },
+            select: {
+              id: true,
+              code: true,
+              proofNote: true,
+              category: { select: { id: true, nameEn: true, nameBn: true } },
+            },
+          })
+        : [],
+      unique(refIds['purchase']).length
+        ? db.purchase.findMany({
+            where: { id: { in: unique(refIds['purchase']) } },
+            select: {
+              id: true,
+              code: true,
+              supplierReference: true,
+              supplier: nameOnly,
+            },
+          })
+        : [],
+      unique(refIds['supplier_payment']).length
+        ? db.supplierPayment.findMany({
+            where: { id: { in: unique(refIds['supplier_payment']) } },
+            select: {
+              id: true,
+              code: true,
+              reference: true,
+              supplier: nameOnly,
+              purchase: { select: { id: true, code: true } },
+            },
+          })
+        : [],
+      unique(refIds['method_transfer']).length
+        ? db.methodTransfer.findMany({
+            where: { id: { in: unique(refIds['method_transfer']) } },
+            select: {
+              id: true,
+              code: true,
+              fromMethod: true,
+              toMethod: true,
+              reference: true,
+              fromAccount: accountRefSelect,
+              toAccount: accountRefSelect,
+            },
+          })
+        : [],
+      unique(refIds['capital_entry']).length
+        ? db.capitalEntry.findMany({
+            where: { id: { in: unique(refIds['capital_entry']) } },
+            select: {
+              id: true,
+              code: true,
+              reference: true,
+              investor: { select: { id: true, name: true } },
+            },
+          })
+        : [],
+      unique(refIds['loan']).length
+        ? db.loan.findMany({
+            where: { id: { in: unique(refIds['loan']) } },
+            select: { id: true, code: true, lenderName: true },
+          })
+        : [],
+      unique(refIds['fund_transfer']).length
+        ? db.fundTransfer.findMany({
+            where: { id: { in: unique(refIds['fund_transfer']) } },
+            select: {
+              id: true,
+              code: true,
+              counterpart: { select: { id: true, nameEn: true, nameBn: true } },
+            },
+          })
+        : [],
+    ]);
 
     const collectionMap = new Map(collections.map((c) => [c.id, c]));
     const expenseMap = new Map(expenses.map((e) => [e.id, e]));
     const purchaseMap = new Map(purchases.map((p) => [p.id, p]));
     const spayMap = new Map(supplierPayments.map((s) => [s.id, s]));
     const mtrMap = new Map(methodTransferRecords.map((m) => [m.id, m]));
+    const capitalMap = new Map(capitalEntries.map((c) => [c.id, c]));
+    const loanMap = new Map(loans.map((l) => [l.id, l]));
+    const fundMap = new Map(fundTransfers.map((f) => [f.id, f]));
 
     function entryDetails(row: (typeof entries)[0]) {
       const rt = row.referenceType;
@@ -242,6 +280,34 @@ export class CashBookService {
           toMethod: m.toMethod,
           fromAccount: accountRef(m.fromAccount),
           toAccount: accountRef(m.toAccount),
+        };
+      }
+      if (rt === 'capital_entry') {
+        const c = capitalMap.get(rid);
+        if (!c) return null;
+        return {
+          partyNameEn: c.investor.name,
+          partyNameBn: null,
+          sourceCode: c.code,
+          reference: c.reference,
+        };
+      }
+      if (rt === 'loan') {
+        const l = loanMap.get(rid);
+        if (!l) return null;
+        return {
+          partyNameEn: l.lenderName,
+          partyNameBn: null,
+          sourceCode: l.code,
+        };
+      }
+      if (rt === 'fund_transfer') {
+        const f = fundMap.get(rid);
+        if (!f) return null;
+        return {
+          partyNameEn: f.counterpart.nameEn,
+          partyNameBn: f.counterpart.nameBn,
+          sourceCode: f.code,
         };
       }
       return null;
