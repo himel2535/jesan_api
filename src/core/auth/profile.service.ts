@@ -113,7 +113,7 @@ export class ProfileService {
     });
 
     if (current?.avatarPath) {
-      await this.uploads.deleteFile(current.avatarPath);
+      await this.uploads.deleteByUrl(current.avatarPath);
     }
 
     await this.audit.record({
@@ -140,7 +140,7 @@ export class ProfileService {
     });
 
     if (current?.avatarPath) {
-      await this.uploads.deleteFile(current.avatarPath);
+      await this.uploads.deleteByUrl(current.avatarPath);
     }
 
     await this.audit.record({

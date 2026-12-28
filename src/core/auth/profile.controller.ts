@@ -21,7 +21,8 @@ const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 function avatarUrl(user: ProfileUser): string | null {
   if (!user.avatarPath) return null;
-  return `/uploads/${user.avatarPath}`;
+  if (user.avatarPath.startsWith('http')) return user.avatarPath;
+  return null;
 }
 
 function toResponse(user: ProfileUser) {

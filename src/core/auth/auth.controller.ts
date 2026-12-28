@@ -31,7 +31,8 @@ function clientMeta(request: AppRequest): ClientMeta {
 
 function buildAvatarUrl(avatarPath: string | null): string | null {
   if (!avatarPath) return null;
-  return `/uploads/${avatarPath}`;
+  if (avatarPath.startsWith('http')) return avatarPath;
+  return null;
 }
 
 @Controller('auth')
