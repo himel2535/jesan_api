@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
@@ -9,8 +9,24 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
 
 @Injectable()
-export class UploadService {
+export class UploadService implements OnModuleInit {
   private readonly logger = new Logger(UploadService.name);
+
+  onModuleInit(): void {
+    const url = process.env['CLOUDINARY_URL'];
+    if (!url) {
+      if (process.env['NODE_ENV'] === 'production') {
+        throw new Error(
+          'CLOUDINARY_URL is required in production. ' +
+            'Set it in the Render Environment Variables (format: cloudinary://API_KEY:API_SECRET@CLOUD_NAME).',
+        );
+      }
+      this.logger.warn(
+        'CLOUDINARY_URL is not set. Avatar uploads will fail. ' +
+          'Add it to your .env file (format: cloudinary://API_KEY:API_SECRET@CLOUD_NAME).',
+      );
+    }
+  }
 
   async saveAvatar(file: Express.Multer.File): Promise<string> {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -25,7 +41,7 @@ export class UploadService {
       .webp({ quality: 80 })
       .toBuffer();
 
-    const publicId = `avatars/${randomUUID()}`;
+    const publicId = `jesan/avatars/${randomUUID()}`;
     const dataUri = `data:image/webp;base64,${buffer.toString('base64')}`;
 
     const result = await cloudinary.uploader.upload(dataUri, {
@@ -50,7 +66,7 @@ export class UploadService {
   }
 
   private extractPublicId(url: string): string | null {
-    const match = url.match(/\/upload\/(?:v\d+\/)?(avatars\/[^.]+)/);
+    const match = url.match(/\/upload\/(?:v\d+\/)?(jesan\/avatars\/[^.]+)/);
     return match?.[1] ?? null;
   }
 }
