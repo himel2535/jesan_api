@@ -22,6 +22,7 @@ export interface PublicUser {
   name: string;
   email: string | null;
   phone: string | null;
+  avatarPath: string | null;
   isPlatformOwner: boolean;
 }
 
@@ -43,6 +44,7 @@ const userSelect = {
   name: true,
   email: true,
   phone: true,
+  avatarPath: true,
   isActive: true,
   isPlatformOwner: true,
   passwordHash: true,
@@ -214,6 +216,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       phone: user.phone,
+      avatarPath: user.avatarPath,
       isPlatformOwner: user.isPlatformOwner,
     };
   }

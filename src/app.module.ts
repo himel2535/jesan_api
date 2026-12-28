@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminModule } from './core/admin/admin.module';
+import { UploadModule } from './core/upload/upload.module';
 import { AccessModule } from './core/access/access.module';
 import { ApprovalsModule } from './core/approvals/approvals.module';
 import { AuditModule } from './core/audit/audit.module';
@@ -24,6 +25,7 @@ import { DealershipModule } from './modules/dealership/dealership.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     DatabaseModule,
+    UploadModule,
     AuditModule,
     NumberingModule,
     PermissionsModule,

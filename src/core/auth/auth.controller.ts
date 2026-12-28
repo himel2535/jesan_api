@@ -16,7 +16,7 @@ import { Public } from '../common/public.decorator';
 import type { AppRequest, AuthContext } from '../common/request-context';
 import { CurrentAuth } from '../permissions/current.decorators';
 import { REFRESH_COOKIE } from './auth.constants';
-import { AuthService, PublicUser } from './auth.service';
+import { AuthService } from './auth.service';
 import { AuthSettings } from './auth.settings';
 import { clearAuthCookies, readCookie, setAuthCookies } from './cookies';
 import { ChangePasswordDto, LoginDto } from './dto/auth.dto';
@@ -27,6 +27,12 @@ import { TokenService } from './token.service';
 
 function clientMeta(request: AppRequest): ClientMeta {
   return { ip: request.ip, userAgent: request.get('user-agent') };
+}
+
+function buildAvatarUrl(avatarPath: string | null, request: AppRequest): string | null {
+  if (!avatarPath) return null;
+  const host = request.get('host') ?? 'localhost';
+  return `${request.protocol}://${host}/uploads/${avatarPath}`;
 }
 
 @Controller('auth')
@@ -48,11 +54,14 @@ export class AuthController {
     @Body() body: LoginDto,
     @Req() request: AppRequest,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<{ user: PublicUser }> {
+  ) {
     this.origins.assertAllowed(request);
     const result = await this.auth.login(body.identifier, body.password, clientMeta(request));
     setAuthCookies(response, this.settings, result);
-    return { user: result.user };
+    const { avatarPath, ...rest } = result.user;
+    return {
+      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath, request) },
+    };
   }
 
   @Public()
@@ -101,8 +110,13 @@ export class AuthController {
 
   /** The user, the businesses they may enter, and their role and permissions in each. */
   @Get('me')
-  me(@CurrentAuth() auth: AuthContext) {
-    return this.auth.me(auth.userId);
+  async me(@CurrentAuth() auth: AuthContext, @Req() request: AppRequest) {
+    const overview = await this.auth.me(auth.userId);
+    const { avatarPath, ...rest } = overview.user;
+    return {
+      ...overview,
+      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath, request) },
+    };
   }
 
   /** 10 attempts a minute per user; five wrong current passwords also block it for 15 minutes. */
