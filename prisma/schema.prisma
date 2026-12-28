@@ -80,6 +80,8 @@ model User {
   email             String?   @unique @db.VarChar(254)
   phone             String?   @unique @db.VarChar(20)
   name              String    @db.VarChar(120)
+  /// Relative path under the uploads directory, e.g. `avatars/<uuid>.webp`.
+  avatarPath        String?   @map("avatar_path") @db.VarChar(500)
   passwordHash      String    @map("password_hash") @db.VarChar(255)
   isActive          Boolean   @default(true) @map("is_active")
   /// The company owner: may enter every business and holds every permission,

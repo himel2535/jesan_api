@@ -55,6 +55,7 @@ describe.skipIf(!hasDatabase)('auth', () => {
           name: 'Test User',
           email: user.email,
           phone: null,
+          avatarUrl: null,
           isPlatformOwner: false,
         },
       });

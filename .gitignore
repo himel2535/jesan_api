@@ -10,6 +10,9 @@ src/generated/
 .env.*
 !.env.example
 
+# uploaded files (avatars etc.): stored on the server, not in git
+uploads/
+
 npm-debug.log*
 .DS_Store
 .idea/

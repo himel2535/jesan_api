@@ -8,6 +8,8 @@ import { AttemptTracker } from './attempt-tracker';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthSettings } from './auth.settings';
+import { ProfileController } from './profile.controller';
+import { ProfileService } from './profile.service';
 import { OriginChecker } from './origin-checker';
 import { PasswordConfirmation } from './password-confirmation.service';
 import { PasswordService } from './password.service';
@@ -28,7 +30,7 @@ const SECOND_MS = 1000;
       ],
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, ProfileController],
   providers: [
     AuthSettings,
     {
@@ -45,6 +47,7 @@ const SECOND_MS = 1000;
     OriginChecker,
     AttemptTracker,
     PasswordConfirmation,
+    ProfileService,
   ],
   exports: [
     AuthSettings,

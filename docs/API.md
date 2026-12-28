@@ -147,6 +147,9 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST   | `/auth/logout`                                                                                                                        | না                  | -                                                                                                                       | 204                                               |
 | GET    | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
 | POST   | `/auth/change-password`                                                                                                               | হ্যাঁ                 | -                                                                                                                       | 204                                               |
+| PATCH  | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
+| POST   | `/auth/me/avatar`                                                                                                                     | হ্যাঁ                 | -                                                                                                                       | 200                                               |
+| DELETE | `/auth/me/avatar`                                                                                                                     | হ্যাঁ                 | -                                                                                                                       | 200                                               |
 | POST   | `/admin/reset-database`                                                                                                               | হ্যাঁ                 | শুধু platform owner + `ALLOW_DB_RESET=true` (শুধু development)                                                              | 200                                               |
 | GET    | `/admin/backup`                                                                                                                       | হ্যাঁ                 | শুধু platform owner                                                                                                       | 200                                               |
 | POST   | `/admin/backup`                                                                                                                       | হ্যাঁ                 | শুধু platform owner + নিজের পাসওয়ার্ড                                                                                      | 200 (ZIP)                                         |
@@ -376,6 +379,7 @@ Response: **204**, body নেই।
     "name": "Jesan Owner",
     "email": "owner@example.com",
     "phone": null,
+    "avatarUrl": "https://api.example.com/uploads/avatars/abc123.webp",
     "isActive": true,
     "isPlatformOwner": true
   },
@@ -532,6 +536,45 @@ Response: **204**, body নেই।
 **পাসওয়ার্ডের নিয়ম:** ১০ থেকে ১২৮ অক্ষর; ইউজারের নিজের email বা phone হতে পারবে না; চিহ্ন বা বড় হাতের অক্ষর বাধ্যতামূলক নয়।
 
 **forgot-password এখন নেই।** পাসওয়ার্ড ভুলে গেলে মালিক Settings থেকে `reset-password` দিয়ে নতুন পাসওয়ার্ড বসাবেন।
+
+### `PATCH /auth/me`
+
+নিজের প্রোফাইল (নাম, ইমেইল) বদল। শুধু বদলানো ফিল্ড পাঠাও।
+
+Request:
+
+```json
+{ "name": "নতুন নাম", "email": "new@example.com" }
+```
+
+Response: **200**
+
+```json
+{
+  "id": "...",
+  "name": "নতুন নাম",
+  "email": "new@example.com",
+  "phone": "01700000000",
+  "avatarUrl": "https://api.example.com/uploads/avatars/abc123.webp",
+  "isPlatformOwner": true
+}
+```
+
+ত্রুটি: `EMAIL_DUPLICATE` (409, `email`) — এই ইমেইল অন্য ইউজারের আছে; `EMAIL_REQUIRED` (400, `email`) — ফোন না থাকলে ইমেইল মুছা যায় না।
+
+### `POST /auth/me/avatar`
+
+প্রোফাইল ছবি আপলোড। `multipart/form-data`, ফিল্ডের নাম `avatar`। শুধু JPEG, PNG ও WebP, সর্বোচ্চ 2 MB। সার্ভার 256×256 WebP-এ বদলে রাখে।
+
+Response: **200** — `PATCH /auth/me`-র মতো একই ফর্ম্যাটে ইউজার অবজেক্ট, `avatarUrl`-সহ।
+
+ত্রুটি: `AVATAR_REQUIRED` (400, `avatar`) — ফাইল পাঠানো হয়নি; `AVATAR_INVALID` (400, `avatar`) — ফর্ম্যাট ভুল; `AVATAR_TOO_LARGE` (400, `avatar`) — 2 MB-র বেশি।
+
+### `DELETE /auth/me/avatar`
+
+প্রোফাইল ছবি মুছে ফেলা।
+
+Response: **200** — ইউজার অবজেক্ট, `avatarUrl: null`।
 
 ---
 

@@ -74,6 +74,7 @@ export interface UserOverview {
     name: string;
     email: string | null;
     phone: string | null;
+    avatarPath: string | null;
     isActive: boolean;
     isPlatformOwner: boolean;
   };
@@ -171,6 +172,7 @@ export class AccessResolver {
         name: true,
         email: true,
         phone: true,
+        avatarPath: true,
         isActive: true,
         isPlatformOwner: true,
       },
