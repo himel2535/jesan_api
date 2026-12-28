@@ -29,10 +29,9 @@ function clientMeta(request: AppRequest): ClientMeta {
   return { ip: request.ip, userAgent: request.get('user-agent') };
 }
 
-function buildAvatarUrl(avatarPath: string | null, request: AppRequest): string | null {
+function buildAvatarUrl(avatarPath: string | null): string | null {
   if (!avatarPath) return null;
-  const host = request.get('host') ?? 'localhost';
-  return `${request.protocol}://${host}/uploads/${avatarPath}`;
+  return `/uploads/${avatarPath}`;
 }
 
 @Controller('auth')
@@ -60,7 +59,7 @@ export class AuthController {
     setAuthCookies(response, this.settings, result);
     const { avatarPath, ...rest } = result.user;
     return {
-      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath, request) },
+      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath) },
     };
   }
 
@@ -110,12 +109,12 @@ export class AuthController {
 
   /** The user, the businesses they may enter, and their role and permissions in each. */
   @Get('me')
-  async me(@CurrentAuth() auth: AuthContext, @Req() request: AppRequest) {
+  async me(@CurrentAuth() auth: AuthContext) {
     const overview = await this.auth.me(auth.userId);
     const { avatarPath, ...rest } = overview.user;
     return {
       ...overview,
-      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath, request) },
+      user: { ...rest, avatarUrl: buildAvatarUrl(avatarPath) },
     };
   }
 
