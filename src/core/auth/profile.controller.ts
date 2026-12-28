@@ -19,19 +19,18 @@ import { ProfileService, type ProfileUser } from './profile.service';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
-function avatarUrl(user: ProfileUser, request: AppRequest): string | null {
+function avatarUrl(user: ProfileUser): string | null {
   if (!user.avatarPath) return null;
-  const host = request.get('host') ?? 'localhost';
-  return `${request.protocol}://${host}/uploads/${user.avatarPath}`;
+  return `/uploads/${user.avatarPath}`;
 }
 
-function toResponse(user: ProfileUser, request: AppRequest) {
+function toResponse(user: ProfileUser) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     phone: user.phone,
-    avatarUrl: avatarUrl(user, request),
+    avatarUrl: avatarUrl(user),
     isPlatformOwner: user.isPlatformOwner,
   };
 }
@@ -47,7 +46,7 @@ export class ProfileController {
     @Req() request: AppRequest,
   ) {
     const user = await this.profile.updateProfile(auth.userId, dto, request.ip);
-    return toResponse(user, request);
+    return toResponse(user);
   }
 
   @Post('avatar')
@@ -67,13 +66,13 @@ export class ProfileController {
       throw badRequest('AVATAR_REQUIRED', 'No file was uploaded', 'avatar');
     }
     const user = await this.profile.uploadAvatar(auth.userId, file, request.ip);
-    return toResponse(user, request);
+    return toResponse(user);
   }
 
   @Delete('avatar')
   @HttpCode(200)
   async deleteAvatar(@CurrentAuth() auth: AuthContext, @Req() request: AppRequest) {
     const user = await this.profile.deleteAvatar(auth.userId, request.ip);
-    return toResponse(user, request);
+    return toResponse(user);
   }
 }
