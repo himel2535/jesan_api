@@ -3,8 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { EnvironmentVariables, NodeEnv, parseCorsOrigins } from './core/config/env.validation';
 import { AppExceptionFilter, AppValidationPipe } from './core/errors';
 
@@ -25,13 +23,6 @@ export function configureApp(app: INestApplication): void {
   app.use(helmet());
   app.use(cookieParser());
 
-  // Serve uploaded files (avatars) as static assets.
-  const uploadsDir = join(process.cwd(), 'uploads');
-  mkdirSync(uploadsDir, { recursive: true });
-  (app as NestExpressApplication).useStaticAssets(uploadsDir, {
-    prefix: '/uploads',
-    maxAge: '7d',
-  });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(
