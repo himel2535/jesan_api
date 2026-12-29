@@ -98,22 +98,10 @@ export class SupplierListQueryDto {
 }
 
 /**
- * Customers add an area filter and an `area` sort (the default, grouped by area
- * order). It cannot extend ListQueryDto because its `sort` set is wider.
+ * The place and salesman filters of the customer list; the cards above it
+ * (`GET customers/summary`) take the same, so they add up what is listed.
  */
-export class CustomerListQueryDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(100)
-  search?: string;
-
+export class CustomerFilterQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   active: 'true' | 'false' | 'all' = 'true';
@@ -148,14 +136,34 @@ export class CustomerListQueryDto {
   @IsOptional()
   @IsUUID()
   srId?: string;
+}
 
-  /** Grouped by area order by default; `newest` or `name` to override. */
+/**
+ * Customers add an area filter and an `area` sort (the default, grouped by area
+ * order). It cannot extend ListQueryDto because its `sort` set is wider.
+ */
+export class CustomerListQueryDto extends CustomerFilterQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  /**
+   * Grouped by area order by default; `newest` or `name` to override; `balance`
+   * puts the biggest balance first (needs `customer.due.view`).
+   */
   @IsOptional()
   @IsIn(CUSTOMER_SORTS)
   sort: CustomerSort = 'area';
 }
 
-/** Required when a change has financial weight (prices, balances, deactivation). */
 class WithReason {
   @IsOptional()
   @Transform(trim)

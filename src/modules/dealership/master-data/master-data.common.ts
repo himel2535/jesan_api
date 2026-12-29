@@ -19,7 +19,7 @@ export type SupplierSort = (typeof SUPPLIER_SORTS)[number];
  * Customers also sort by `area`: grouped by the area's order, newest first
  * within each area (customers with no area come last). It is the default.
  */
-export const CUSTOMER_SORTS = ['area', 'newest', 'name'] as const;
+export const CUSTOMER_SORTS = ['area', 'newest', 'name', 'balance'] as const;
 export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
 
 export interface Actor {
