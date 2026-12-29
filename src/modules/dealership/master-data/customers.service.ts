@@ -12,6 +12,7 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { CreateCustomerDto, CustomerListQueryDto, UpdateCustomerDto } from './dto/requests';
 import { DealershipContext } from './master-data.context';
+import { areaIdsFor, resolveCustomerLocation } from '../territory/customer-location';
 import {
   Actor,
   PAGE_SIZE,
@@ -35,9 +36,28 @@ const select = {
   phone: true,
   address: true,
   areaId: true,
-  // Same query, no N+1: the area name comes with every customer (same business,
-  // guaranteed by the composite foreign key).
-  area: { select: { id: true, nameEn: true, nameBn: true, sortOrder: true } },
+  routeId: true,
+  marketId: true,
+  // Same query, no N+1: the place names come with every customer (same business,
+  // guaranteed by the composite foreign keys all the way up the tree).
+  area: {
+    select: {
+      id: true,
+      nameEn: true,
+      nameBn: true,
+      sortOrder: true,
+      territory: {
+        select: {
+          id: true,
+          nameEn: true,
+          nameBn: true,
+          zone: { select: { id: true, nameEn: true, nameBn: true } },
+        },
+      },
+    },
+  },
+  route: { select: { id: true, nameEn: true, nameBn: true } },
+  market: { select: { id: true, nameEn: true, nameBn: true } },
   openingBalance: true,
   currentBalance: true,
   creditLimit: true,
@@ -60,8 +80,21 @@ const DUPLICATE = {
 };
 
 function toResponse(row: CustomerRow) {
+  const territory = row.area?.territory ?? null;
   return {
     ...row,
+    area: row.area
+      ? {
+          id: row.area.id,
+          nameEn: row.area.nameEn,
+          nameBn: row.area.nameBn,
+          sortOrder: row.area.sortOrder,
+        }
+      : null,
+    territory: territory
+      ? { id: territory.id, nameEn: territory.nameEn, nameBn: territory.nameBn }
+      : null,
+    zone: territory?.zone ?? null,
     openingBalance: moneyString(row.openingBalance),
     currentBalance: moneyString(row.currentBalance),
     creditLimit: moneyStringOrNull(row.creditLimit),
@@ -84,9 +117,6 @@ function phoneOrThrow(value: string): string {
 const emptyToNull = (value: string | null | undefined): string | null | undefined =>
   value === '' ? null : value;
 
-const areaUnavailable = () =>
-  badRequest('AREA_NOT_FOUND_OR_INACTIVE', 'Area not found or inactive', 'areaId');
-
 @Injectable()
 export class CustomersService {
   constructor(
@@ -99,27 +129,22 @@ export class CustomersService {
   /**
    * Search matches name (English or Bangla), phone and code. The default sort
    * (`area`) groups by the area's order, newest first within each area and
-   * area-less customers last; `name` and `newest` override it. `areaId` filters.
+   * area-less customers last; `name` and `newest` override it. The place filters
+   * (zone, territory, area, route, market, `hasArea`) narrow it together.
    */
-  /** An area, when given, must belong to this business and be active. */
-  private async assertAreaUsable(
-    db: ReturnType<PrismaService['forBusiness']>,
-    areaId: string,
-  ): Promise<void> {
-    const area = await db.customerArea.findUnique({
-      where: { id: areaId },
-      select: { isActive: true },
-    });
-    if (!area?.isActive) {
-      throw areaUnavailable();
-    }
-  }
-
   async list(access: BusinessAccess, query: CustomerListQueryDto): Promise<Page<unknown>> {
     const db = this.prisma.forBusiness(access.businessId);
+    const treeAreas = await areaIdsFor(db, query);
+    const areaFilters: Prisma.CustomerWhereInput[] = [
+      ...(treeAreas ? [{ areaId: { in: treeAreas } }] : []),
+      ...(query.areaId ? [{ areaId: query.areaId }] : []),
+      ...(query.hasArea ? [{ areaId: query.hasArea === 'true' ? { not: null } : null }] : []),
+    ];
     const where: Prisma.CustomerWhereInput = {
       ...activeFilter(query.active),
-      ...(query.areaId ? { areaId: query.areaId } : {}),
+      ...(areaFilters.length > 0 ? { AND: areaFilters } : {}),
+      ...(query.routeId ? { routeId: query.routeId } : {}),
+      ...(query.marketId ? { marketId: query.marketId } : {}),
       ...(query.search
         ? {
             OR: [
@@ -172,9 +197,7 @@ export class CustomersService {
     const phone = phoneOrThrow(dto.phone);
     const opening = toDecimal(dto.openingBalance ?? '0');
     const db = this.prisma.forBusiness(access.businessId);
-    if (dto.areaId) {
-      await this.assertAreaUsable(db, dto.areaId);
-    }
+    const location = await resolveCustomerLocation(db, dto);
     const config = await this.context.config(access.businessId);
 
     try {
@@ -188,7 +211,7 @@ export class CustomersService {
             nameBn: emptyToNull(dto.nameBn) ?? null,
             phone,
             address: emptyToNull(dto.address) ?? null,
-            areaId: dto.areaId ?? null,
+            ...location,
             openingBalance: opening,
             currentBalance: opening,
             creditLimit: dto.creditLimit ? toDecimal(dto.creditLimit) : null,
@@ -207,6 +230,7 @@ export class CustomersService {
               code: created.code,
               nameEn: created.nameEn,
               phone: created.phone,
+              ...location,
               openingBalance: moneyString(created.openingBalance),
               creditLimit: moneyStringOrNull(created.creditLimit),
             },
@@ -240,14 +264,24 @@ export class CustomersService {
         : dto.creditLimit === null
           ? null
           : toDecimal(dto.creditLimit).toFixed(2);
+    const location = await resolveCustomerLocation(db, dto, {
+      areaId: current.areaId,
+      routeId: current.routeId,
+      marketId: current.marketId,
+    });
     const changes = diff(
-      { ...toResponse(current), areaId: current.areaId },
+      {
+        ...toResponse(current),
+        areaId: current.areaId,
+        routeId: current.routeId,
+        marketId: current.marketId,
+      },
       {
         nameEn: dto.nameEn,
         nameBn: emptyToNull(dto.nameBn),
         phone,
         address: emptyToNull(dto.address),
-        areaId: dto.areaId,
+        ...location,
         openingBalance: dto.openingBalance && toDecimal(dto.openingBalance).toFixed(2),
         creditLimit,
         isActive: dto.isActive,
@@ -256,10 +290,6 @@ export class CustomersService {
     if (Object.keys(changes).length === 0) {
       throw badRequest('NOTHING_TO_CHANGE', 'Nothing to change');
     }
-    if ('areaId' in changes && dto.areaId) {
-      await this.assertAreaUsable(db, dto.areaId);
-    }
-
     let reason: string | undefined;
     if ('openingBalance' in changes || 'creditLimit' in changes) {
       requirePermission(access, 'customer.due.view');
@@ -288,7 +318,7 @@ export class CustomersService {
             nameBn: emptyToNull(dto.nameBn),
             phone,
             address: emptyToNull(dto.address),
-            areaId: dto.areaId,
+            ...location,
             openingBalance:
               dto.openingBalance === undefined ? undefined : toDecimal(dto.openingBalance),
             // Atomic: never read-modify-write a balance in JavaScript.

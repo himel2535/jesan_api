@@ -12,6 +12,7 @@ import {
   CreateCustomerAreaDto,
   CreateCustomerDto,
   CreateProductDto,
+  AreaListQueryDto,
   CreateSupplierDto,
   CustomerListQueryDto,
   ListQueryDto,
@@ -148,12 +149,12 @@ export class CustomerAreasController {
   @Get()
   @RequirePermission('customer.view')
   @SerializeWith(AreaListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: ListQueryDto) {
-    return this.areas.list(access, query.active, query.sort);
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: AreaListQueryDto) {
+    return this.areas.list(access, query);
   }
 
   @Post()
-  @RequirePermission('customer.manage')
+  @RequirePermission('territory.manage')
   @SerializeWith(AreaResponse)
   create(
     @CurrentAccess() access: BusinessAccess,
@@ -165,7 +166,7 @@ export class CustomerAreasController {
   }
 
   @Patch(':id')
-  @RequirePermission('customer.manage')
+  @RequirePermission('territory.manage')
   @SerializeWith(AreaResponse)
   update(
     @CurrentAccess() access: BusinessAccess,

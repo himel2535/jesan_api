@@ -10,6 +10,10 @@ export const DEALERSHIP_TYPE = 'dealership';
 export const DEALERSHIP_TENANT_MODELS = [
   'ProductCategory',
   'CustomerArea',
+  'Zone',
+  'Territory',
+  'Route',
+  'Market',
   'Product',
   'Customer',
   'Supplier',
@@ -64,6 +68,11 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'customer.due.view', defaultRoles: ['manager', 'accountant'] },
     { key: 'customer.balance.edit' },
     { key: 'customer.deactivate' },
+    // Territory tree (zone, territory, area, route, market): everyone who works
+    // with customers reads it; building it is the manager's (2026-12-29). A
+    // level is deactivated with customer.deactivate and a reason (owner level).
+    { key: 'territory.view', defaultRoles: ['manager', 'salesman', 'accountant'] },
+    { key: 'territory.manage', defaultRoles: ['manager'] },
     { key: 'collection.create', defaultRoles: ['manager', 'accountant'] },
     { key: 'collection.view', defaultRoles: ['manager', 'accountant'] },
     // Correcting or voiding a collection: owner level by default.

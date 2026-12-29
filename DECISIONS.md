@@ -1174,3 +1174,20 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **নতুন endpoint `GET /b/:slug/cash-book/:date`** (`cashbook.view`): একটি নির্দিষ্ট দিনের সব ledger entries — `entriesIn`, `entriesOut`, `internalTransfers` আলাদা করে, opening/closing balance ও totals সহ। পাতাভাগ নেই (একদিনে সাধারণত ৫০-১০০ এন্ট্রির বেশি হয় না)।
 - **কোনো নতুন permission নেই:** বিদ্যমান `cashbook.view` দিয়ে কাজ চলে।
 - **Internal transfers আলাদা bucket-এ:** `method_transfer_in/out` entries — ব্যবসায় টাকা ঢোকা/বের না, শুধু পদ্ধতির মধ্যে ঘোরাঘুরি — আলাদা `internalTransfers` array-তে দেওয়া হয়।
+
+## ২০২৬-১২-২৯: Territory ব্যবস্থা — ধাপ ১, স্তর (মালিকের অনুমোদিত প্ল্যান)
+
+পুরো প্ল্যান চার ধাপে: (১) Zone → Territory → Area → Route → Market স্তর, (২) SR-কে এলাকা দেওয়া ও SR-এর দেখার সীমা, (৩) অর্ডার/ডেলিভারি/আদায়ে SR ও এলাকা লেখা, (৪) মাসিক লক্ষ্যমাত্রা ও SR-এর বকেয়া। এটা ধাপ ১।
+
+- **আলাদা চারটা টেবিল (`zones`, `territories`, `routes`, `markets`), একটা গাছ-টেবিল নয়:** `customer_areas`-এর হুবহু ধরন, composite FK `(business_id, parent_id)` দিয়ে উপরের স্তর একই ব্যবসার — এক টেবিলে `level` কলামের চেয়ে সহজ, ত্রুটির code স্পষ্ট। Area আগের `customer_areas`-ই (id ও ডেটা অপরিবর্তিত), শুধু ঐচ্ছিক `territory_id`।
+- **কোন স্তরের উপরের স্তর বাধ্যতামূলক:** territory-র zone ঐচ্ছিক (zone ছাড়াও territory), area-র territory ঐচ্ছিক (পুরনো area), route-এর area ও market-এর route বাধ্যতামূলক।
+- **"Zone-ই territory":** `POST zones`-এ `alsoTerritory: true` → একই নামের territory সেই zone-এর ভেতরে, একই transaction-এ (নাম মিললে দুটোই বাতিল)। আলাদা "zone-ই territory" পতাকা রাখা হয়নি, যাতে পরে দ্বিতীয় territory যোগ করলে কিছু বদলাতে না হয়।
+- **গ্রাহকে area, route, market রাখা; territory ও zone area থেকে পড়া:** area বা territory সরালে গ্রাহকেরা নিজে থেকে নতুন জায়গায় দেখায়, কোনো bulk update নেই। গ্রাহকের `(business_id, area_id, route_id)` → `routes(business_id, area_id, id)` ও `(business_id, route_id, market_id)` → `markets(business_id, route_id, id)` composite FK (ON UPDATE RESTRICT) আর CHECK (route থাকলে area, market থাকলে route) DB-তেই অমিল আটকায়।
+- **Route/market সরানো শুধু খালি থাকলে:** গ্রাহক থাকা route বা market অন্য area/route-এ সরালে 409 `SALES_ROUTE_ALREADY_USED` / `MARKET_ALREADY_USED`। cascade-এ গ্রাহকের area চুপচাপ বদলানোর চেয়ে নিরাপদ; ভুল হলে নতুন route বানিয়ে গ্রাহক সরানো যায়।
+- **গ্রাহকের জায়গা বসানোর নিয়ম (`resolveCustomerLocation`):** সবচেয়ে নিচের স্তর ঠিক করে (market → route ও area, route → area); সঙ্গে দেওয়া উপরের স্তর না মিললে 400 `SALES_ROUTE_INVALID` / `MARKET_INVALID`; শুধু উপরের স্তর বদলালে না-মেলা নিচের স্তর মুছে যায়; `null` সেই স্তর ও নিচের সব খালি করে। নতুন বাছা স্তর সক্রিয় হতে হবে, আগে থেকে থাকা নিষ্ক্রিয় স্তর থেকে যায়।
+- **অনুমতি:** নতুন `territory.view` (ম্যানেজার, বিক্রয়কর্মী, হিসাবরক্ষক) ও `territory.manage` (ম্যানেজার); নতুন key, তাই পুরনো ব্যবসাতেও ডিফল্ট পায়। নিষ্ক্রিয় করা সব স্তরে `customer.deactivate` + কারণ (area-র আগের নিয়মের মতো, মালিক-স্তর)। **বদল:** area যোগ/বদল `customer.manage` থেকে `territory.manage`-এ — বিক্রয়কর্মী আর area বানান না (প্ল্যানের সিদ্ধান্ত ৫)।
+- **`GET territory` এক ডাকে পুরো গাছ, পাতা ছাড়া:** প্রতিটা স্তর ছোট (কয়েক ডজন থেকে কয়েকশো), ফর্মের পরপর-বাছাই ও গাছের পাতা একবারেই চলে। `customerCount` তিনটা `groupBy` (area, route, market) দিয়ে, relation `_count` নয়; territory/zone-এর সংখ্যা area থেকে যোগ।
+- **গ্রাহকের zone/territory ফিল্টার:** আগে ছোট টেবিল থেকে area id বের করে `area_id IN (...)` — বিদ্যমান `(business_id, area_id)` index কাজে লাগে, relation filter নয়। route ও market-এ নতুন `(business_id, route_id)` ও `(business_id, market_id)` index। `hasArea=false` area ছাড়া গ্রাহক গুছিয়ে নেওয়ার জন্য।
+- **ব্যাকআপ:** চার টেবিল `BACKUP_TABLES`-এ ও পড়া হয়; গ্রাহকের ঠিকানার ঘরে market, route, area-র নাম। **রিসেট (`reset-business-data.mjs`):** area-র মতোই গাছ থেকে যায় (মাস্টার কাঠামো, লেনদেন নয়)।
+- **ভার্সন:** নতুন প্যাকেজ নেই।
+- **route-এর ত্রুটির code `SALES_ROUTE_*`:** `ROUTE_NOT_FOUND` আগে থেকেই "এমন API পথ নেই" (exception filter) অর্থে প্রকাশিত, একই code দ্বিতীয় অর্থে নয়; তাই route-এর সব code (`SALES_ROUTE_NAME_DUPLICATE`, `_NOT_FOUND`, `_NOT_FOUND_OR_INACTIVE`, `_INVALID`, `_ALREADY_USED`) একই বিষয়ে, ঘর `routeId`/`areaId` অপরিবর্তিত।

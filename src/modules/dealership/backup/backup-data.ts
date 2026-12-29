@@ -21,6 +21,10 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
 export const BACKUP_TABLES: readonly string[] = [
   'product_categories',
   'customer_areas',
+  'zones',
+  'territories',
+  'routes',
+  'markets',
   'products',
   'customers',
   'suppliers',
@@ -122,13 +126,31 @@ export async function readBusiness(tx: Prisma.TransactionClient, businessId: str
     }),
     areas: await tx.customerArea.findMany({
       where,
-      select: { id: true, nameEn: true, nameBn: true, sortOrder: true },
+      select: { id: true, nameEn: true, nameBn: true, sortOrder: true, territoryId: true },
+    }),
+    // The territory tree (zone, territory, route, market) around the areas.
+    zones: await tx.zone.findMany({ where, select: { id: true, nameEn: true, nameBn: true } }),
+    territories: await tx.territory.findMany({
+      where,
+      select: { id: true, nameEn: true, nameBn: true, zoneId: true },
+    }),
+    routes: await tx.route.findMany({
+      where,
+      select: { id: true, nameEn: true, nameBn: true, areaId: true },
+    }),
+    markets: await tx.market.findMany({
+      where,
+      select: { id: true, nameEn: true, nameBn: true, routeId: true },
     }),
     products: await tx.product.findMany({ where, orderBy: { code: 'asc' } }),
     customers: await tx.customer.findMany({
       where,
       orderBy: { code: 'asc' },
-      include: { area: { select: { nameEn: true, nameBn: true } } },
+      include: {
+        area: { select: { nameEn: true, nameBn: true } },
+        route: { select: { nameEn: true, nameBn: true } },
+        market: { select: { nameEn: true, nameBn: true } },
+      },
     }),
     suppliers: await tx.supplier.findMany({ where, orderBy: { code: 'asc' } }),
     accounts: await tx.paymentAccount.findMany({

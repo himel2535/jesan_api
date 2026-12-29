@@ -34,6 +34,10 @@ model Business {
   documentCounters           DocumentCounter[]
   productCategories          ProductCategory[]
   customerAreas              CustomerArea[]
+  zones                      Zone[]
+  territories                Territory[]
+  routes                     Route[]
+  markets                    Market[]
   products                   Product[]
   customers                  Customer[]
   suppliers                  Supplier[]
@@ -66,8 +70,8 @@ model Business {
   fundTransfers              FundTransfer[]            @relation("fundTransferBusiness")
   fundTransfersAsCounterpart FundTransfer[]            @relation("fundTransferCounterpart")
   paymentAccounts            PaymentAccount[]
-  loans                 Loan[]
-  loanRepayments        LoanRepayment[]
+  loans                      Loan[]
+  loanRepayments             LoanRepayment[]
 
   @@map("businesses")
 }
@@ -105,6 +109,14 @@ model User {
   createdSuppliers         Supplier[]                @relation("createdSuppliers")
   updatedCategories        ProductCategory[]         @relation("updatedCategories")
   updatedCustomerAreas     CustomerArea[]            @relation("updatedCustomerAreas")
+  createdZones             Zone[]                    @relation("createdZones")
+  updatedZones             Zone[]                    @relation("updatedZones")
+  createdTerritories       Territory[]               @relation("createdTerritories")
+  updatedTerritories       Territory[]               @relation("updatedTerritories")
+  createdRoutes            Route[]                   @relation("createdRoutes")
+  updatedRoutes            Route[]                   @relation("updatedRoutes")
+  createdMarkets           Market[]                  @relation("createdMarkets")
+  updatedMarkets           Market[]                  @relation("updatedMarkets")
   updatedProducts          Product[]                 @relation("updatedProducts")
   updatedCustomers         Customer[]                @relation("updatedCustomers")
   updatedSuppliers         Supplier[]                @relation("updatedSuppliers")
@@ -148,10 +160,10 @@ model User {
   inventoryBatchEvents     InventoryBatchEvent[]
   createdPaymentAccounts   PaymentAccount[]          @relation("createdPaymentAccounts")
   updatedPaymentAccounts   PaymentAccount[]          @relation("updatedPaymentAccounts")
-  createdLoans          Loan[]          @relation("createdLoans")
-  voidedLoans           Loan[]          @relation("voidedLoans")
-  createdLoanRepayments LoanRepayment[] @relation("createdLoanRepayments")
-  voidedLoanRepayments  LoanRepayment[] @relation("voidedLoanRepayments")
+  createdLoans             Loan[]                    @relation("createdLoans")
+  voidedLoans              Loan[]                    @relation("voidedLoans")
+  createdLoanRepayments    LoanRepayment[]           @relation("createdLoanRepayments")
+  voidedLoanRepayments     LoanRepayment[]           @relation("voidedLoanRepayments")
 
   @@map("users")
 }
@@ -337,6 +349,47 @@ model ProductCategory {
 }
 
 model CustomerArea {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  /// Optional: the territory this area belongs to (same business).
+  territoryId String?  @map("territory_id") @db.Uuid
+  nameEn      String   @map("name_en") @db.VarChar(120)
+  nameBn      String   @map("name_bn") @db.VarChar(120)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  /// Bumped on every change; a change request is stale when it no longer matches.
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  territory Territory? @relation(fields: [businessId, territoryId], references: [businessId, id], onDelete: Restrict)
+  creator   User?      @relation("createdCustomerAreas", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?      @relation("updatedCustomerAreas", fields: [updatedBy], references: [id], onDelete: Restrict)
+  customers Customer[]
+  routes    Route[]
+
+  // Names are unique per business, case-insensitively (a lower(name_en) index
+  // in the migration, which Prisma cannot express here).
+  // Target of the composite foreign key from customers (same business only).
+  @@unique([businessId, id])
+  @@index([businessId, isActive, sortOrder])
+  @@index([businessId, territoryId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("customer_areas")
+}
+
+// ---------------------------------------------------------------------------
+// Territory: Zone → Territory → Area (customer_areas) → Route → Market.
+// Each level is a small business-scoped list. A territory's zone is optional
+// (a territory may stand alone); an area's territory is optional (older areas);
+// a route always sits in one area and a market on one route. Names are unique
+// case-insensitively: zones, territories and areas per business, routes per
+// area, markets per route (lower(name_en) indexes in the migration).
+model Zone {
   id         String   @id @default(uuid(7)) @db.Uuid
   businessId String   @map("business_id") @db.Uuid
   nameEn     String   @map("name_en") @db.VarChar(120)
@@ -345,24 +398,113 @@ model CustomerArea {
   isActive   Boolean  @default(true) @map("is_active")
   createdBy  String?  @map("created_by") @db.Uuid
   updatedBy  String?  @map("updated_by") @db.Uuid
-  /// Bumped on every change; a change request is stale when it no longer matches.
+  /// Bumped on every change.
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business    Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator     User?       @relation("createdZones", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater     User?       @relation("updatedZones", fields: [updatedBy], references: [id], onDelete: Restrict)
+  territories Territory[]
+
+  @@unique([businessId, id])
+  @@index([businessId, isActive, sortOrder])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("zones")
+}
+
+model Territory {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  zoneId     String?  @map("zone_id") @db.Uuid
+  nameEn     String   @map("name_en") @db.VarChar(120)
+  nameBn     String   @map("name_bn") @db.VarChar(120)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  /// Bumped on every change.
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  zone     Zone?          @relation(fields: [businessId, zoneId], references: [businessId, id], onDelete: Restrict)
+  creator  User?          @relation("createdTerritories", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?          @relation("updatedTerritories", fields: [updatedBy], references: [id], onDelete: Restrict)
+  areas    CustomerArea[]
+
+  @@unique([businessId, id])
+  @@index([businessId, isActive, sortOrder])
+  @@index([businessId, zoneId, isActive, sortOrder])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("territories")
+}
+
+model Route {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  areaId     String   @map("area_id") @db.Uuid
+  nameEn     String   @map("name_en") @db.VarChar(120)
+  nameBn     String   @map("name_bn") @db.VarChar(120)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  /// Bumped on every change.
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business  Business     @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  area      CustomerArea @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  creator   User?        @relation("createdRoutes", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?        @relation("updatedRoutes", fields: [updatedBy], references: [id], onDelete: Restrict)
+  markets   Market[]
+  customers Customer[]
+
+  @@unique([businessId, id])
+  /// Target of the customers (business, area, route) key: a customer's route is in its area.
+  @@unique([businessId, areaId, id])
+  @@index([businessId, isActive, sortOrder])
+  @@index([businessId, areaId, isActive, sortOrder])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("routes")
+}
+
+model Market {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  routeId    String   @map("route_id") @db.Uuid
+  nameEn     String   @map("name_en") @db.VarChar(120)
+  nameBn     String   @map("name_bn") @db.VarChar(120)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  /// Bumped on every change.
   version    Int      @default(1)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   business  Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  creator   User?      @relation("createdCustomerAreas", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater   User?      @relation("updatedCustomerAreas", fields: [updatedBy], references: [id], onDelete: Restrict)
+  route     Route      @relation(fields: [businessId, routeId], references: [businessId, id], onDelete: Restrict)
+  creator   User?      @relation("createdMarkets", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?      @relation("updatedMarkets", fields: [updatedBy], references: [id], onDelete: Restrict)
   customers Customer[]
 
-  // Names are unique per business, case-insensitively (a lower(name_en) index
-  // in the migration, which Prisma cannot express here).
-  // Target of the composite foreign key from customers (same business only).
   @@unique([businessId, id])
+  /// Target of the customers (business, route, market) key: a customer's market is on its route.
+  @@unique([businessId, routeId, id])
   @@index([businessId, isActive, sortOrder])
+  @@index([businessId, routeId, isActive, sortOrder])
   @@index([createdBy])
   @@index([updatedBy])
-  @@map("customer_areas")
+  @@map("markets")
 }
 
 model Product {
@@ -444,6 +586,10 @@ model Customer {
   /// Optional reference to a CustomerArea (same business). Controls the default
   /// grouping of the customer list; null customers sort after all areas.
   areaId                  String?  @map("area_id") @db.Uuid
+  /// Optional route inside the area, and market on the route (CHECK: a route
+  /// needs an area, a market needs a route; composite keys keep them in line).
+  routeId                 String?  @map("route_id") @db.Uuid
+  marketId                String?  @map("market_id") @db.Uuid
   /// Positive: the customer owes us. Negative: an advance we owe them.
   openingBalance          Decimal  @map("opening_balance") @db.Decimal(14, 2)
   /// Kept up to date in the same transaction as every sale and collection,
@@ -468,6 +614,8 @@ model Customer {
 
   business Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
   area     CustomerArea? @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  route    Route?        @relation(fields: [businessId, areaId, routeId], references: [businessId, areaId, id], onDelete: Restrict, onUpdate: Restrict)
+  market   Market?       @relation(fields: [businessId, routeId, marketId], references: [businessId, routeId, id], onDelete: Restrict, onUpdate: Restrict)
   creator  User?         @relation("createdCustomers", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?         @relation("updatedCustomers", fields: [updatedBy], references: [id], onDelete: Restrict)
 
@@ -485,6 +633,8 @@ model Customer {
   @@index([businessId, currentBalance])
   // Default list order groups by area and filters by area.
   @@index([businessId, areaId])
+  @@index([businessId, routeId])
+  @@index([businessId, marketId])
   @@index([createdBy])
   @@index([updatedBy])
   // Trigram indexes for "contains" search (pg_trgm, created in the migration).
@@ -1412,12 +1562,12 @@ model Expense {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  category ExpenseCategory @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
-  creator  User            @relation("createdExpenses", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?           @relation("updatedExpenses", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?           @relation("voidedExpenses", fields: [voidedBy], references: [id], onDelete: Restrict)
-  account  PaymentAccount? @relation("Expense", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
+  business      Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  category      ExpenseCategory @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
+  creator       User            @relation("createdExpenses", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater       User?           @relation("updatedExpenses", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider        User?           @relation("voidedExpenses", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account       PaymentAccount? @relation("Expense", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
   loanRepayment LoanRepayment?
 
   @@unique([businessId, code])
@@ -1657,8 +1807,8 @@ model PaymentAccount {
   commissionReceipts  CommissionReceipt[]   @relation("CommissionReceipt")
   methodTransfersFrom MethodTransfer[]      @relation("methodTransferFrom")
   methodTransfersTo   MethodTransfer[]      @relation("methodTransferTo")
-  loans          Loan[]          @relation("Loan")
-  loanRepayments LoanRepayment[] @relation("LoanRepayment")
+  loans               Loan[]                @relation("Loan")
+  loanRepayments      LoanRepayment[]       @relation("LoanRepayment")
 
   @@unique([businessId, channel, accountNumber])
   // Target of the composite foreign keys (an account of the same business only).

@@ -239,7 +239,10 @@ export function positionSheets(
         header: say('Address', 'ঠিকানা'),
         kind: 'text',
         value: (row) =>
-          [row.address, row.area ? words.name(row.area) : null].filter(Boolean).join(', '),
+          [row.address, row.market, row.route, row.area]
+            .map((part) => (part && typeof part === 'object' ? words.name(part) : part))
+            .filter(Boolean)
+            .join(', '),
       },
       {
         header: say('Opening', 'শুরুর বাকি'),
