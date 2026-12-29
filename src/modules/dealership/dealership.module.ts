@@ -124,11 +124,14 @@ import {
   RoutesController,
   TerritoriesController,
   SrAssignmentsController,
+  SrPerformanceController,
+  SrTargetsController,
   TerritoryScopeController,
   TerritoryTreeController,
   ZonesController,
 } from './territory/territory.controller';
 import { SrAssignmentsService } from './territory/sr-assignments.service';
+import { SrTargetsService } from './territory/sr-targets.service';
 import { TerritoryScope } from './territory/territory-scope.service';
 import { TerritoryLevelsService } from './territory/territory.service';
 
@@ -139,6 +142,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     ProductCategoriesController,
     CustomerAreasController,
     SrAssignmentsController,
+    SrTargetsController,
+    SrPerformanceController,
     TerritoryScopeController,
     TerritoryTreeController,
     ZonesController,
@@ -185,6 +190,7 @@ import { TerritoryLevelsService } from './territory/territory.service';
     CustomerAreasService,
     TerritoryLevelsService,
     SrAssignmentsService,
+    SrTargetsService,
     TerritoryScope,
     ProductsService,
     CustomersService,

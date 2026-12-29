@@ -15,6 +15,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'Route',
   'Market',
   'SrAssignment',
+  'SrTarget',
   'Product',
   'Customer',
   'Supplier',
@@ -81,6 +82,9 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     // without it a person works only with the customers of their own areas.
     { key: 'sr.assign', defaultRoles: ['manager'] },
     { key: 'territory.all', defaultRoles: ['manager', 'accountant'] },
+    // Phase 4: set salesmen's monthly targets; see every salesman's month.
+    { key: 'sr.target.manage', defaultRoles: ['manager'] },
+    { key: 'sr.performance.view', defaultRoles: ['manager', 'accountant'] },
     // The SR takes orders, delivers and collects (owner, 2026-12-29).
     { key: 'collection.create', defaultRoles: ['manager', 'accountant', 'salesman'] },
     { key: 'collection.view', defaultRoles: ['manager', 'accountant'] },
