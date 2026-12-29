@@ -1,8 +1,19 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
 import { ParseIdPipe } from '../../../core/errors';
 import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
-import { RequirePermission } from '../../../core/permissions/decorators';
+import { AnyBusinessMember, RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import { Actor } from '../master-data/master-data.common';
 import {
@@ -33,7 +44,14 @@ import {
   SrAssignmentResponse,
   TerritoryScopeResponse,
 } from './dto/sr-assignments';
+import {
+  MySrPerformanceResponse,
+  SetSrTargetDto,
+  SrPerformanceQueryDto,
+  SrPerformanceResponse,
+} from './dto/sr-targets';
 import { SrAssignmentsService } from './sr-assignments.service';
+import { SrTargetsService } from './sr-targets.service';
 import { TerritoryScope } from './territory-scope.service';
 import { TerritoryLevelsService } from './territory.service';
 
@@ -244,5 +262,50 @@ export class TerritoryScopeController {
     @Req() request: AppRequest,
   ) {
     return this.assignments.scopeOf(access, actorOf(auth, request));
+  }
+}
+
+/** A salesman's monthly money targets (phase 4). */
+@Controller('b/:businessSlug/sr-targets')
+export class SrTargetsController {
+  constructor(private readonly targets: SrTargetsService) {}
+
+  /** Set or change one salesman's targets for one month; answers with that month's row. */
+  @Put()
+  @RequirePermission('sr.target.manage')
+  @SerializeWith(MySrPerformanceResponse)
+  set(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: SetSrTargetDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.targets.set(access, body, actorOf(auth, request));
+  }
+}
+
+/** Each salesman's month: targets, achieved, customers and their dues (phase 4). */
+@Controller('b/:businessSlug/sr-performance')
+export class SrPerformanceController {
+  constructor(private readonly targets: SrTargetsService) {}
+
+  @Get()
+  @RequirePermission('sr.performance.view')
+  @SerializeWith(SrPerformanceResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: SrPerformanceQueryDto) {
+    return this.targets.performance(access, query);
+  }
+
+  /** The caller's own month: only a salesman has one. */
+  @Get('me')
+  @AnyBusinessMember()
+  @SerializeWith(MySrPerformanceResponse)
+  mine(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: SrPerformanceQueryDto,
+  ) {
+    return this.targets.mine(access, query, actorOf(auth, request));
   }
 }

@@ -190,6 +190,9 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST   | `/b/:businessSlug/sr-assignments`                                                                                                     | হ্যাঁ                 | `sr.assign`                                                                                                             | 201                                               |
 | POST   | `/b/:businessSlug/sr-assignments/:id/end`                                                                                             | হ্যাঁ                 | `sr.assign`                                                                                                             | 200                                               |
 | GET    | `/b/:businessSlug/territory-scope`                                                                                                    | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/sr-performance?month=&page=`                                                                                        | হ্যাঁ                 | `sr.performance.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/sr-performance/me?month=`                                                                                           | হ্যাঁ                 | বিক্রয়কর্মী নিজে (যেকোনো সদস্য; অন্যরা 404)                                                                                 | 200                                               |
+| PUT    | `/b/:businessSlug/sr-targets`                                                                                                         | হ্যাঁ                 | `sr.target.manage`                                                                                                      | 200                                               |
 | GET    | `/b/:businessSlug/customers?search=&active=&zoneId=&territoryId=&areaId=&routeId=&marketId=&hasArea=&srId=&sort=&page=`               | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | GET    | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
@@ -1119,6 +1122,53 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 `POST sr-assignments/:id/end` (`sr.assign`) `{ reason? }` (৩–৫০০ অক্ষর) → 200, শেষ হওয়া item। নেই বা অন্য ব্যবসার: 404 `SR_ASSIGNMENT_NOT_FOUND`; আগেই শেষ: 409 `SR_ASSIGNMENT_ALREADY_ENDED`। দায়িত্ব দেওয়া ও শেষ `audit_logs`-এ (`sr_assignment.created` / `sr_assignment.ended`)।
 
 **উত্তরে SR:** `GET territory`-র প্রতিটা territory ও area-তে `sr` (`{ id, name, assignmentId }` বা `null`, ওই স্তরের নিজের দায়িত্ব); গ্রাহকের উত্তরে `sr` (`{ id, name }` বা `null`: area-র নিজের, না থাকলে তার territory-র বিক্রয়কর্মী)। `GET customers?srId=` সেই বিক্রয়কর্মীর এলাকার গ্রাহক।
+
+### বিক্রয়কর্মীর মাসিক লক্ষ্য ও কাজ (নতুন ২০২৬-১২-২৯, territory phase 4)
+
+প্রতি বিক্রয়কর্মীর প্রতি মাসে দুটো টাকার লক্ষ্য: বিক্রি (`salesTarget`) ও আদায় (`collectionTarget`)। অর্জন জমা রাখা হয় না, প্রতিবার পড়া হয়: মাসের **সক্রিয়** ডেলিভারির মোট (`salesAmount`) ও সক্রিয় আদায়ের মোট (`collectionAmount`, গাড়ি ভাড়ার আদায়সহ), যেগুলো তৈরির সময় তাঁর নামে বসেছিল (phase 3)। বাতিল হলে আর গোনা হয় না; মাস হলো রেকর্ডের তারিখের মাস (ব্যবসার সময়-অঞ্চলে)।
+
+নতুন অনুমতি: `sr.target.manage` (লক্ষ্য বসানো; ডিফল্টে ম্যানেজার), `sr.performance.view` (সবার মাস দেখা; ডিফল্টে ম্যানেজার, হিসাবরক্ষক)।
+
+`GET sr-performance?month=YYYY-MM&page=` (`sr.performance.view`; `month` না দিলে এই মাস) → 200, সক্রিয় বিক্রয়কর্মীরা নামের ক্রমে, প্রতি পাতায় ১০:
+
+```json
+{
+  "month": "2026-12",
+  "items": [
+    {
+      "user": { "id": "…", "name": "Karim" },
+      "target": {
+        "salesTarget": "120000.00",
+        "collectionTarget": "80000.00",
+        "note": null,
+        "version": 2,
+        "updatedBy": { "id": "…", "name": "Manager" },
+        "updatedAt": "2026-12-29T10:00:00.000Z"
+      },
+      "salesAmount": "6000.00",
+      "salesProgress": 5,
+      "collectionAmount": "1500.00",
+      "collectionProgress": 1,
+      "customerCount": 3,
+      "dueAmount": "5500.00",
+      "dueCustomerCount": 1
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 2
+}
+```
+
+- `target`: ওই মাসে বসানো না থাকলে `null`।
+- `salesProgress` / `collectionProgress`: লক্ষ্যের কত শতাংশ হলো, পূর্ণসংখ্যা (নিচের দিকে; ১০০ পার হতে পারে); লক্ষ্য না থাকলে বা ০ হলে `null`। হিসাব সার্ভারে (Decimal)।
+- `customerCount`: যে area-গুলোর দায়িত্বে তিনি **এখন** আছেন (নিজের area, আর নিজের territory-র যে area অন্য কারো নয়), সেখানকার সক্রিয় গ্রাহক।
+- `dueAmount` / `dueCustomerCount`: সেই গ্রাহকদের এখনকার পাওনা (শুধু ধনাত্মক ব্যালেন্সের যোগফল; অগ্রিম বাদ) ও কতজন বাকিতে। শুধু `customer.due.view` থাকলে; না থাকলে ঘর দুটোই নেই। কোন গ্রাহকের কত বাকি: `GET customers?srId=`।
+- `month` ভুল (`YYYY-MM` নয়): 400 `VALIDATION_FAILED` (`errors[]`-এ `MONTH_INVALID`)।
+
+`GET sr-performance/me?month=` (যেকোনো সদস্য) → 200, উপরের একটা item ও `month`: নিজের মাস। শুধু বিক্রয়কর্মী রোলের জন্য; অন্যদের 404 `SR_NOT_FOUND_OR_INACTIVE`। `dueAmount` একই নিয়মে (`customer.due.view`)।
+
+`PUT sr-targets` (`sr.target.manage`) `{ userId, month: "YYYY-MM", salesTarget, collectionTarget, note? }` → 200, ওই মাসের `GET sr-performance/me`-এর মতো উত্তর (সেই বিক্রয়কর্মীর)। নেই তো তৈরি, আছে তো বদল (`version` বাড়ে)। টাকা পূর্ণ টাকার স্ট্রিং, ০ বা বেশি (`SALES_TARGET_INVALID` / `COLLECTION_TARGET_INVALID` `VALIDATION_FAILED`-এর ভেতরে); `note` ≤৫০০ অক্ষর, না দিলে মুছে যায়। `userId` এই ব্যবসার সক্রিয় বিক্রয়কর্মী নন: 400 `SR_NOT_FOUND_OR_INACTIVE` (`userId`)। প্রতিটা বসানো ও বদল `audit_logs`-এ (`sr_target.created` / `sr_target.updated`, বদলে আগের ও পরের মান)। লক্ষ্য মোছা হয় না; ০ বসানো যায়।
 
 ### পণ্য
 
@@ -4192,7 +4242,7 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `SALES_ROUTE_NOT_FOUND`                                                                           | 404       | -                                                                        | route নেই বা এই ব্যবসার নয় (PATCH `routes/:id`)                                                                                                           |
 | `MARKET_NOT_FOUND`                                                                                | 404       | -                                                                        | market নেই বা এই ব্যবসার নয় (PATCH `markets/:id`)                                                                                                         |
 | `SR_TARGET_INVALID`                                                                               | 400       | -                                                                        | SR-এর দায়িত্বে `areaId` ও `territoryId`-এর ঠিক একটা নয়                                                                                                    |
-| `SR_NOT_FOUND_OR_INACTIVE`                                                                        | 400       | `userId` / `srId`                                                        | দায়িত্ব যাঁকে দেওয়া হচ্ছে, বা অর্ডার/আদায়ের `srId`, এই ব্যবসার সক্রিয় বিক্রয়কর্মী নন                                                                             |
+| `SR_NOT_FOUND_OR_INACTIVE`                                                                        | 400 / 404 | `userId` / `srId`                                                        | দায়িত্ব বা লক্ষ্য যাঁর, বা অর্ডার/আদায়ের `srId`, এই ব্যবসার সক্রিয় বিক্রয়কর্মী নন (400); `GET sr-performance/me` বিক্রয়কর্মী নন এমন কারো (404, `field` নেই)         |
 | `SR_ID_NOT_ALLOWED`                                                                               | 400       | `srId`                                                                   | বিক্রয়কর্মী নিজের অর্ডার বা আদায়ে অন্য কারো `srId` দিয়েছেন (নিজের কাজ নিজের নামে)                                                                            |
 | `AREA_ALREADY_ASSIGNED`                                                                           | 409       | `areaId`                                                                 | area অন্য বিক্রয়কর্মীর দায়িত্বে; হস্তান্তরে `replace: true`                                                                                                    |
 | `TERRITORY_ALREADY_ASSIGNED`                                                                      | 409       | `territoryId`                                                            | territory অন্য বিক্রয়কর্মীর দায়িত্বে; হস্তান্তরে `replace: true`                                                                                               |

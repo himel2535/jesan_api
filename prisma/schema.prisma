@@ -37,6 +37,7 @@ model Business {
   zones                      Zone[]
   territories                Territory[]
   srAssignments              SrAssignment[]
+  srTargets                  SrTarget[]
   routes                     Route[]
   markets                    Market[]
   products                   Product[]
@@ -120,6 +121,9 @@ model User {
   srCollections            Collection[]              @relation("srCollections")
   createdSrAssignments     SrAssignment[]            @relation("createdSrAssignments")
   endedSrAssignments       SrAssignment[]            @relation("endedSrAssignments")
+  srTargets                SrTarget[]                @relation("srTargets")
+  createdSrTargets         SrTarget[]                @relation("createdSrTargets")
+  updatedSrTargets         SrTarget[]                @relation("updatedSrTargets")
   createdRoutes            Route[]                   @relation("createdRoutes")
   updatedRoutes            Route[]                   @relation("updatedRoutes")
   createdMarkets           Market[]                  @relation("createdMarkets")
@@ -1983,4 +1987,36 @@ model SrAssignment {
   @@index([createdBy])
   @@index([endedBy])
   @@map("sr_assignments")
+}
+
+/// A salesman's money targets for one calendar month (territory phase 4). Achievement is never
+/// stored: it is read from the deliveries and collections credited to the salesman (phase 3).
+model SrTarget {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  businessId       String   @map("business_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  /// `YYYYMM`, as the other month counters (`periodOf`).
+  period           Int
+  salesTarget      Decimal  @map("sales_target") @db.Decimal(14, 2)
+  collectionTarget Decimal  @map("collection_target") @db.Decimal(14, 2)
+  note             String?  @db.VarChar(500)
+  version          Int      @default(1)
+  createdBy        String?  @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  user     User     @relation("srTargets", fields: [userId], references: [id], onDelete: Restrict)
+  creator  User?    @relation("createdSrTargets", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?    @relation("updatedSrTargets", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  // One target per salesman and month; also the month's report reads by it.
+  @@unique([businessId, period, userId])
+  @@index([businessId, userId, period])
+  @@index([userId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("sr_targets")
 }

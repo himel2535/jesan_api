@@ -13,6 +13,7 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
   DeliveryItemAllocation: 'the inner working of FIFO costing; the cost is on each delivery line',
   InventoryBackfillRun: 'a technical log of one-time repairs',
   SrAssignment: 'who is in charge of which area: staff organisation, not money or stock',
+  SrTarget: "salesmen's monthly targets: staff goals, not money or stock",
 };
 
 /**

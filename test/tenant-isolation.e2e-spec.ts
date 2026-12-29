@@ -135,6 +135,11 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
     await expect(db.srAssignment.updateMany({ data: { endReason: 'x' } })).rejects.toThrow(
       /without where.businessId/,
     );
+    // SR targets (phase 4).
+    await expect(db.srTarget.findMany()).rejects.toThrow(/without where.businessId/);
+    await expect(db.srTarget.groupBy({ by: ['userId'] })).rejects.toThrow(
+      /without where.businessId/,
+    );
     // Step 6 tables.
     await expect(db.expense.findMany()).rejects.toThrow(/without where.businessId/);
     await expect(db.expenseCategory.count()).rejects.toThrow(/without where.businessId/);
