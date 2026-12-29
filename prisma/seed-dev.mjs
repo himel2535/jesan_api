@@ -129,6 +129,27 @@ try {
     created += 1;
   }
 
+  // A sample zone that is its own territory: the areas below go into it.
+  await client.query(
+    `INSERT INTO zones (id, business_id, name_en, name_bn, updated_at)
+     VALUES ($1, $2, 'Sample Zone', 'নমুনা জোন', now()) ON CONFLICT DO NOTHING`,
+    [uuidv7(), businessId],
+  );
+  const zone = await client.query(
+    `SELECT id FROM zones WHERE business_id = $1 AND name_en = 'Sample Zone'`,
+    [businessId],
+  );
+  await client.query(
+    `INSERT INTO territories (id, business_id, zone_id, name_en, name_bn, updated_at)
+     VALUES ($1, $2, $3, 'Sample Zone', 'নমুনা জোন', now()) ON CONFLICT DO NOTHING`,
+    [uuidv7(), businessId, zone.rows[0].id],
+  );
+  const territory = await client.query(
+    `SELECT id FROM territories WHERE business_id = $1 AND name_en = 'Sample Zone'`,
+    [businessId],
+  );
+  const territoryId = territory.rows[0].id;
+
   // Areas are a master-data list; create one row per distinct area, in order.
   const areaIds = new Map();
   let areaOrder = 0;
@@ -136,10 +157,10 @@ try {
     if (areaIds.has(name)) continue;
     await client
       .query(
-        `INSERT INTO customer_areas (id, business_id, name_en, name_bn, sort_order, updated_at)
-       VALUES ($1, $2, $3, $3, $4, now())
+        `INSERT INTO customer_areas (id, business_id, territory_id, name_en, name_bn, sort_order, updated_at)
+       VALUES ($1, $2, $5, $3, $3, $4, now())
        ON CONFLICT DO NOTHING`,
-        [uuidv7(), businessId, name, areaOrder],
+        [uuidv7(), businessId, name, areaOrder, territoryId],
       )
       .then((result) => (created += result.rowCount ?? 0));
     const row = await client.query(

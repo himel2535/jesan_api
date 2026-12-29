@@ -41,6 +41,8 @@ export class CategoryRefResponse {
 
 export class AreaResponse {
   @Expose() id!: string;
+  /** The territory the area belongs to, or null. */
+  @Expose() territoryId!: string | null;
   @Expose() nameEn!: string;
   @Expose() nameBn!: string;
   @Expose() sortOrder!: number;
@@ -58,6 +60,13 @@ export class AreaRefResponse {
   @Expose() nameEn!: string;
   @Expose() nameBn!: string;
   @Expose() sortOrder!: number;
+}
+
+/** A place on the territory tree (route, market, territory, zone). */
+export class PlaceRefResponse {
+  @Expose() id!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
 }
 
 export class ProductResponse {
@@ -90,6 +99,11 @@ export class CustomerResponse {
   @Expose() phone!: string;
   @Expose() address!: string | null;
   @Expose() @Type(() => AreaRefResponse) area!: AreaRefResponse | null;
+  @Expose() @Type(() => PlaceRefResponse) route!: PlaceRefResponse | null;
+  @Expose() @Type(() => PlaceRefResponse) market!: PlaceRefResponse | null;
+  /** Read through the area (an area's territory and zone may change). */
+  @Expose() @Type(() => PlaceRefResponse) territory!: PlaceRefResponse | null;
+  @Expose() @Type(() => PlaceRefResponse) zone!: PlaceRefResponse | null;
   @VisibleWith('customer.due.view') openingBalance!: string;
   @VisibleWith('customer.due.view') currentBalance!: string;
   @VisibleWith('customer.due.view') creditLimit!: string | null;

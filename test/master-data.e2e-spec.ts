@@ -456,8 +456,9 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
       await createArea('Bhairab', { sortOrder: 20 }).expect(201);
       await createArea('bhairab').expect(409);
       await createArea('Kuliarchar', { sortOrder: 10 }).expect(201);
-      // A salesman may add an area (same permission as adding a customer).
-      await createArea('Austagram', { sortOrder: 30 }, 'salesman').expect(201);
+      // Areas are part of the territory tree: the manager adds them, a salesman may not.
+      await createArea('Austagram', { sortOrder: 30 }).expect(201);
+      await createArea('Nope', {}, 'salesman').expect(403);
       // Someone who can only view customers may not.
       await createArea('Nope', {}, 'accountant').expect(403);
 

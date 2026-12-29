@@ -122,6 +122,28 @@ export class CustomerListQueryDto {
   @IsUUID()
   areaId?: string;
 
+  /** The areas of a zone or a territory (through the tree). */
+  @IsOptional()
+  @IsUUID()
+  zoneId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  routeId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
+
+  /** `false`: only customers with no area yet (to put them in place); `true`: only those with one. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  hasArea?: 'true' | 'false';
+
   /** Grouped by area order by default; `newest` or `name` to override. */
   @IsOptional()
   @IsIn(CUSTOMER_SORTS)
@@ -184,10 +206,26 @@ export class UpdateCategoryDto extends WithReason {
   isActive?: boolean;
 }
 
-/** Customer areas are a simple ordered list, like product categories. */
-export class CreateCustomerAreaDto extends CreateCategoryDto {}
+/** `customer-areas?territoryId=`: the areas of one territory. */
+export class AreaListQueryDto extends ListQueryDto {
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
+}
 
-export class UpdateCustomerAreaDto extends UpdateCategoryDto {}
+/** Customer areas: an ordered list like product categories, each in an optional territory. */
+export class CreateCustomerAreaDto extends CreateCategoryDto {
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
+}
+
+export class UpdateCustomerAreaDto extends UpdateCategoryDto {
+  /** null takes the area out of its territory. */
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsUUID()
+  territoryId?: string | null;
+}
 
 export class CreateProductDto {
   @IsUUID()
@@ -272,6 +310,16 @@ export class CreateCustomerDto {
   @IsUUID()
   areaId?: string;
 
+  /** Optional route in the area; brings its area when areaId is left out. */
+  @IsOptional()
+  @IsUUID()
+  routeId?: string;
+
+  /** Optional market on the route; brings its route and area. */
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
+
   /** Needs customer.due.view. Negative means an advance. Defaults to "0". */
   @IsOptional()
   @IsString()
@@ -312,10 +360,20 @@ export class UpdateCustomerDto extends WithReason {
   @MaxLength(255)
   address?: string | null;
 
-  /** null clears the area. */
+  /** null clears the area (and the route and market in it). */
   @ValidateIf((_object, value) => value !== null && value !== undefined)
   @IsUUID()
   areaId?: string | null;
+
+  /** null clears the route (and the market on it). */
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsUUID()
+  routeId?: string | null;
+
+  /** null clears the market. */
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsUUID()
+  marketId?: string | null;
 
   @IsOptional()
   @IsString()

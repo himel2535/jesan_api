@@ -123,6 +123,13 @@ describe.skipIf(!hasDatabase)('business data isolation in the Prisma client', ()
     await expect(db.supplier.updateMany({ data: { isActive: false } })).rejects.toThrow(
       /without where.businessId/,
     );
+    // Territory tree (2026-12-29).
+    await expect(db.zone.count()).rejects.toThrow(/without where.businessId/);
+    await expect(db.territory.findMany()).rejects.toThrow(/without where.businessId/);
+    await expect(db.route.count()).rejects.toThrow(/without where.businessId/);
+    await expect(db.market.create({ data: { nameEn: 'X', nameBn: 'X' } as never })).rejects.toThrow(
+      /without data.businessId/,
+    );
     // Step 6 tables.
     await expect(db.expense.findMany()).rejects.toThrow(/without where.businessId/);
     await expect(db.expenseCategory.count()).rejects.toThrow(/without where.businessId/);

@@ -173,10 +173,19 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET    | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.view`                                                                                                          | 200                                               |
 | POST   | `/b/:businessSlug/products`                                                                                                           | হ্যাঁ                 | `product.manage`                                                                                                        | 201                                               |
 | PATCH  | `/b/:businessSlug/products/:id`                                                                                                       | হ্যাঁ                 | `product.manage` (+ নিষ্ক্রিয়ে `product.deactivate`)                                                                      | 200                                               |
-| GET    | `/b/:businessSlug/customer-areas?active=&sort=`                                                                                       | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
-| POST   | `/b/:businessSlug/customer-areas`                                                                                                     | হ্যাঁ                 | `customer.manage`                                                                                                       | 201                                               |
-| PATCH  | `/b/:businessSlug/customer-areas/:id`                                                                                                 | হ্যাঁ                 | `customer.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                    | 200                                               |
-| GET    | `/b/:businessSlug/customers?search=&active=&areaId=&sort=&page=`                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/customer-areas?active=&sort=&territoryId=`                                                                          | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/customer-areas`                                                                                                     | হ্যাঁ                 | `territory.manage` (বদল ২০২৬-১২-২৯)                                                                                     | 201                                               |
+| PATCH  | `/b/:businessSlug/customer-areas/:id`                                                                                                 | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
+| GET    | `/b/:businessSlug/territory?active=`                                                                                                  | হ্যাঁ                 | `territory.view`                                                                                                        | 200                                               |
+| POST   | `/b/:businessSlug/zones`                                                                                                              | হ্যাঁ                 | `territory.manage`                                                                                                      | 201                                               |
+| PATCH  | `/b/:businessSlug/zones/:id`                                                                                                          | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
+| POST   | `/b/:businessSlug/territories`                                                                                                        | হ্যাঁ                 | `territory.manage`                                                                                                      | 201                                               |
+| PATCH  | `/b/:businessSlug/territories/:id`                                                                                                    | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
+| POST   | `/b/:businessSlug/routes`                                                                                                             | হ্যাঁ                 | `territory.manage`                                                                                                      | 201                                               |
+| PATCH  | `/b/:businessSlug/routes/:id`                                                                                                         | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
+| POST   | `/b/:businessSlug/markets`                                                                                                            | হ্যাঁ                 | `territory.manage`                                                                                                      | 201                                               |
+| PATCH  | `/b/:businessSlug/markets/:id`                                                                                                        | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
+| GET    | `/b/:businessSlug/customers?search=&active=&zoneId=&territoryId=&areaId=&routeId=&marketId=&hasArea=&sort=&page=`                     | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | GET    | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
 | PATCH  | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`)                                | 200                                               |
@@ -451,6 +460,8 @@ Response: **204**, body নেই।
         "stock.view",
         "summary.finance.view",
         "supplier.view",
+        "territory.manage",
+        "territory.view",
         "users.manage",
         "users.view"
       ]
@@ -510,6 +521,8 @@ Response: **204**, body নেই।
         "stock.adjust",
         "stock.view",
         "supplier.view",
+        "territory.manage",
+        "territory.view",
         "users.view"
       ]
     }
@@ -921,7 +934,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ### গ্রাহকের area (এলাকা)
 
-ক্যাটাগরির মতোই সাজানো তালিকা; গ্রাহকের area এখান থেকে বাছা হয়। `sortOrder` গ্রাহকের তালিকায় কোন area আগে দেখাবে তা ঠিক করে।
+ক্যাটাগরির মতোই সাজানো তালিকা; গ্রাহকের area এখান থেকে বাছা হয়। `sortOrder` গ্রাহকের তালিকায় কোন area আগে দেখাবে তা ঠিক করে। area এখন territory ব্যবস্থার একটা স্তর (নিচে "Territory"): প্রতিটা area-র ঐচ্ছিক `territoryId` (নতুন ২০২৬-১২-২৯), `?territoryId=` দিলে শুধু সেই territory-র area।
 
 `GET customer-areas?active=true&sort=name` (ফর্মের জন্য `sort=name`: `sortOrder` তারপর নাম):
 
@@ -930,6 +943,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
   "items": [
     {
       "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb55",
+      "territoryId": "01a1e8a7-f6d0-7858-ba94-86452eb3eb60",
       "nameEn": "Kuliarchar",
       "nameBn": "কুলিয়ারচর",
       "sortOrder": 10,
@@ -941,13 +955,61 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 }
 ```
 
-`POST customer-areas` (`customer.manage`; বিক্রয়কর্মীও পারেন) → 201, একই রূপের একটা area:
+`POST customer-areas` (`territory.manage`, ডিফল্টে ম্যানেজার; **বদল ২০২৬-১২-২৯:** আগে `customer.manage`, বিক্রয়কর্মী আর area যোগ করেন না) → 201, একই রূপের একটা area। `territoryId` ঐচ্ছিক, ওই ব্যবসার সক্রিয় territory হতে হবে (নইলে 400 `TERRITORY_NOT_FOUND_OR_INACTIVE`, `territoryId`):
 
 ```json
-{ "nameEn": "Bhairab", "nameBn": "ভৈরব", "sortOrder": 20 }
+{ "nameEn": "Bhairab", "nameBn": "ভৈরব", "sortOrder": 20, "territoryId": "01a1e8a7-f6d0-7858-ba94-86452eb3eb60" }
 ```
 
-`PATCH customer-areas/:id`: `nameEn`, `nameBn`, `sortOrder`; নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }` (`customer.deactivate`, মালিক-স্তর)। একই নাম (বড়-ছোট হাতের অক্ষর নির্বিশেষে) থাকলে 409 `AREA_NAME_DUPLICATE` (`nameEn`)।
+`PATCH customer-areas/:id` (`territory.manage`): `nameEn`, `nameBn`, `sortOrder`, `territoryId` (`null` দিলে territory থেকে বের হয়; area সরালে তার গ্রাহকেরাও নতুন territory-তে দেখায়); নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }` (`customer.deactivate`, মালিক-স্তর)। একই নাম (বড়-ছোট হাতের অক্ষর নির্বিশেষে) থাকলে 409 `AREA_NAME_DUPLICATE` (`nameEn`)।
+
+### Territory: Zone → Territory → Area → Route → Market (নতুন ২০২৬-১২-২৯)
+
+পাঁচ স্তরের এলাকা-ব্যবস্থা; প্রতিটা স্তর ক্যাটাগরির মতো ছোট, ব্যবসার নিজের তালিকা (নাম বাংলা-ইংরেজি, `sortOrder`, সক্রিয়/নিষ্ক্রিয়; মোছা নেই)।
+
+- **Zone** (যেমন কিশোরগঞ্জ): সবার উপরে, ঐচ্ছিক।
+- **Territory**: `zoneId` ঐচ্ছিক — zone ছাড়াও territory থাকে। zone-এ একটাই territory হলে zone বানানোর সময় `alsoTerritory: true` দিলে একই নামের territory সেই zone-এর ভেতরে একই transaction-এ তৈরি হয়।
+- **Area**: আগের `customer-areas` (উপরে), `territoryId` ঐচ্ছিক।
+- **Route**: সবসময় একটা area-র ভেতরে (`areaId` বাধ্যতামূলক)।
+- **Market**: সবসময় একটা route-এর উপর (`routeId` বাধ্যতামূলক)।
+- নাম unique (ছোট-বড় হাতের অক্ষর নির্বিশেষে): zone ও territory ব্যবসায়, route তার area-র ভেতরে, market তার route-এর উপর।
+- অনুমতি: পড়া `territory.view` (ডিফল্টে ম্যানেজার, বিক্রয়কর্মী, হিসাবরক্ষক); যোগ ও বদল `territory.manage` (ডিফল্টে ম্যানেজার); নিষ্ক্রিয় বা আবার সক্রিয় `customer.deactivate` + `reason` (মালিক-স্তর)।
+- গ্রাহক থাকে area, route ও market-এ (নিচে "গ্রাহক"); territory ও zone আসে area থেকে, তাই area অন্য territory-তে সরালে বা territory অন্য zone-এ সরালে গ্রাহকেরাও সঙ্গে যায়। route বা market অন্য area/route-এ সরানো যায় শুধু যতক্ষণ কোনো গ্রাহক সেখানে নেই (409 `SALES_ROUTE_ALREADY_USED` / `MARKET_ALREADY_USED`)।
+
+`GET territory?active=true|false|all` (ডিফল্ট `true`): পুরো গাছ, প্রতিটা স্তর আলাদা সমতল তালিকায়, `sortOrder` তারপর নাম অনুযায়ী (তালিকা ছোট, তাই পাতা নেই)। `customerCount` = সক্রিয় গ্রাহক: area, route ও market-এ সরাসরি সেখানে থাকা গ্রাহক; territory-তে তার area-গুলোর যোগফল, zone-এ তার territory-গুলোর যোগফল (নিষ্ক্রিয় area-র গ্রাহকসহ)। `customersWithoutArea` = area ছাড়া সক্রিয় গ্রাহক।
+
+```json
+{
+  "zones": [
+    { "id": "…z1", "nameEn": "Kishoreganj", "nameBn": "কিশোরগঞ্জ", "sortOrder": 0, "isActive": true, "customerCount": 42, "createdAt": "…", "updatedAt": "…" }
+  ],
+  "territories": [
+    { "id": "…t1", "zoneId": "…z1", "nameEn": "Bhairab-Kuliarchar", "nameBn": "ভৈরব-কুলিয়ারচর", "sortOrder": 0, "isActive": true, "customerCount": 42, "createdAt": "…", "updatedAt": "…" }
+  ],
+  "areas": [
+    { "id": "…a1", "territoryId": "…t1", "nameEn": "Bhairab", "nameBn": "ভৈরব", "sortOrder": 10, "isActive": true, "customerCount": 30, "createdAt": "…", "updatedAt": "…" }
+  ],
+  "routes": [
+    { "id": "…r1", "areaId": "…a1", "nameEn": "Station Road", "nameBn": "স্টেশন রোড", "sortOrder": 0, "isActive": true, "customerCount": 12, "createdAt": "…", "updatedAt": "…" }
+  ],
+  "markets": [
+    { "id": "…m1", "routeId": "…r1", "nameEn": "Chawk Bazar", "nameBn": "চকবাজার", "sortOrder": 0, "isActive": true, "customerCount": 5, "createdAt": "…", "updatedAt": "…" }
+  ],
+  "customersWithoutArea": 3
+}
+```
+
+`POST zones` → 201: zone, সঙ্গে `territory` (`alsoTerritory` দিলে তৈরি হওয়া territory, নইলে `null`)। territory-র নাম আগে থেকে থাকলে 409 `TERRITORY_NAME_DUPLICATE` এবং zone-ও তৈরি হয় না।
+
+```json
+{ "nameEn": "Kishoreganj", "nameBn": "কিশোরগঞ্জ", "sortOrder": 0, "alsoTerritory": true }
+```
+
+`POST territories` `{ nameEn, nameBn, sortOrder?, zoneId? }`; `POST routes` `{ nameEn, nameBn, sortOrder?, areaId }`; `POST markets` `{ nameEn, nameBn, sortOrder?, routeId }` → 201, তালিকার একই রূপ (`customerCount` ছাড়া)।
+
+`PATCH zones/:id`, `territories/:id` (+ `zoneId`, `null` = zone থেকে বের), `routes/:id` (+ `areaId`), `markets/:id` (+ `routeId`): `nameEn`, `nameBn`, `sortOrder`; নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }`। কিছু না বদলালে 400 `NOTHING_TO_CHANGE`। নতুন উপরের স্তর ওই ব্যবসার ও সক্রিয় হতে হবে। নিষ্ক্রিয় স্তর নতুন করে বাছা যায় না, তবে যেসব গ্রাহক আগে থেকে সেখানে, তারা থাকে।
+
+ত্রুটি: 409 `ZONE_NAME_DUPLICATE` / `TERRITORY_NAME_DUPLICATE` / `SALES_ROUTE_NAME_DUPLICATE` / `MARKET_NAME_DUPLICATE` (`nameEn`); 400 `ZONE_NOT_FOUND_OR_INACTIVE` (`zoneId`), `TERRITORY_NOT_FOUND_OR_INACTIVE` (`territoryId`), `AREA_NOT_FOUND_OR_INACTIVE` (`areaId`), `SALES_ROUTE_NOT_FOUND_OR_INACTIVE` (`routeId`); 409 `SALES_ROUTE_ALREADY_USED` (`areaId`), `MARKET_ALREADY_USED` (`routeId`); 404 `ZONE_NOT_FOUND` / `TERRITORY_NOT_FOUND` / `SALES_ROUTE_NOT_FOUND` / `MARKET_NOT_FOUND` (অন্য ব্যবসার id-তেও একই)। route-এর code-এ `SALES_ROUTE` কারণ `ROUTE_NOT_FOUND` আগে থেকেই "এমন API পথ নেই" অর্থে প্রকাশিত।
 
 ### পণ্য
 
@@ -1026,6 +1088,10 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "nameBn": "নমুনা এলাকা",
         "sortOrder": 0
       },
+      "route": { "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb70", "nameEn": "Station Road", "nameBn": "স্টেশন রোড" },
+      "market": null,
+      "territory": { "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb60", "nameEn": "Bhairab-Kuliarchar", "nameBn": "ভৈরব-কুলিয়ারচর" },
+      "zone": { "id": "01a1e8a7-f6d0-7858-ba94-86452eb3eb50", "nameEn": "Kishoreganj", "nameBn": "কিশোরগঞ্জ" },
       "openingBalance": "12500.00",
       "currentBalance": "12500.00",
       "creditLimit": null,
@@ -1048,8 +1114,10 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 - `currentBalance` সার্ভার নিজে হালনাগাদ রাখে (ডেলিভারি ও আদায়ে, অংশ ১১); সবসময় `openingBalance + deliveredAmount − collectedAmount`। frontend কখনো হিসাব করবে না।
 - `creditLimit: null` মানে কোনো সীমা নেই।
 - `area`: গ্রাহকের area, `{ id, nameEn, nameBn, sortOrder }` অবজেক্ট, বা area না থাকলে `null`। বসানো হয় `customer-areas`-এর id দিয়ে (`areaId`)।
+- **Territory (নতুন ২০২৬-১২-২৯):** `route`, `market` (`{ id, nameEn, nameBn }` বা `null`) গ্রাহকে বসানো; `territory` ও `zone` (একই রূপ বা `null`) area থেকে পড়া, তাই area বা territory সরালে এগুলোও বদলায়।
+- **ফিল্টার:** `zoneId`, `territoryId` (ওই zone/territory-র সব area-র গ্রাহক), `areaId`, `routeId`, `marketId`, `hasArea=false` (area ছাড়া গ্রাহক, গুছিয়ে নেওয়ার জন্য) বা `hasArea=true`; একসাথে দিলে সবগুলো মেলে এমন গ্রাহক।
 
-`POST customers` (ফোন বাধ্যতামূলক, ব্যবসায় unique; বিক্রয়কর্মী শুধু নাম-ফোন-ঠিকানা দিয়ে যোগ করতে পারেন; `areaId` ঐচ্ছিক, ওই ব্যবসার সক্রিয় area হতে হবে):
+`POST customers` (ফোন বাধ্যতামূলক, ব্যবসায় unique; বিক্রয়কর্মী শুধু নাম-ফোন-ঠিকানা দিয়ে যোগ করতে পারেন; `areaId`, `routeId`, `marketId` ঐচ্ছিক, ওই ব্যবসার সক্রিয় স্তর হতে হবে। সবচেয়ে নিচের স্তরটাই ঠিক করে: `marketId` দিলে তার route ও area নিজে থেকে বসে, `routeId` দিলে তার area। সঙ্গে উপরের স্তর দিলে মিলতে হবে, নইলে 400 `SALES_ROUTE_INVALID` (`routeId`) বা `MARKET_INVALID` (`marketId`)):
 
 ```json
 { "nameEn": "Karim Store", "nameBn": "করিম স্টোর", "phone": "01000000099", "areaId": "01a1e8a7-f6d0-7858-ba94-86452eb3eb55" }
@@ -1061,13 +1129,13 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 { "nameEn": "Due Shop", "phone": "01700000000", "openingBalance": "12500", "creditLimit": "50000" }
 ```
 
-`PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address` (`customer.manage`; `null` বা `""` দিলে খালি), `areaId` (`null` দিলে area সরে যায়); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
+`PATCH customers/:id`: `nameEn`, `nameBn`, `phone`, `address` (`customer.manage`; `null` বা `""` দিলে খালি), `areaId` (`null` দিলে area সরে যায়), `routeId`, `marketId` (একই নিয়ম; শুধু উপরের স্তর বদলালে যে route/market আর মেলে না তা নিজে থেকে মুছে যায়; `null` দিলে সেই স্তর ও তার নিচের সব খালি); `openingBalance`, `creditLimit` (`customer.balance.edit` + `reason`; `creditLimit: null` = সীমা তুলে দেওয়া); `isActive` (`customer.deactivate` + `reason`)। শুরুর বাকি বদলালে বর্তমান বাকিও একই পরিমাণ সরে। উদাহরণ (মালিক):
 
 ```json
 { "openingBalance": "13000", "creditLimit": "50000", "reason": "opening balance was mistyped" }
 ```
 
-ত্রুটি: একই ফোন 409 `PHONE_DUPLICATE` (`phone`); ভুল ফোন 400 `PHONE_INVALID` (`phone`); বিক্রয়কর্মী বাকি পাঠালে 403 `ACCESS_DENIED`; অজানা, অন্য ব্যবসার বা নিষ্ক্রিয় area 400 `AREA_NOT_FOUND_OR_INACTIVE` (`areaId`)।
+ত্রুটি: একই ফোন 409 `PHONE_DUPLICATE` (`phone`); ভুল ফোন 400 `PHONE_INVALID` (`phone`); বিক্রয়কর্মী বাকি পাঠালে 403 `ACCESS_DENIED`; অজানা, অন্য ব্যবসার বা নিষ্ক্রিয় area 400 `AREA_NOT_FOUND_OR_INACTIVE` (`areaId`); route বা market-এর একই রকম 400 `SALES_ROUTE_NOT_FOUND_OR_INACTIVE` (`routeId`) / `MARKET_NOT_FOUND_OR_INACTIVE` (`marketId`); না মেলা স্তর 400 `SALES_ROUTE_INVALID` / `MARKET_INVALID`।
 
 ### সরবরাহকারী
 
@@ -3957,6 +4025,22 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `AREA_NAME_DUPLICATE`                                                                             | 409       | `nameEn`                                                                 | এই ব্যবসায় একই নামের গ্রাহক-area আছে (ছোট-বড় হাতের অক্ষর আলাদা ধরা হয় না)                                                                              |
 | `AREA_NOT_FOUND_OR_INACTIVE`                                                                      | 400       | `areaId`                                                                 | গ্রাহকের area নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                            |
 | `AREA_NOT_FOUND`                                                                                  | 404       | -                                                                        | area নেই বা এই ব্যবসার নয় (PATCH `customer-areas/:id`)                                                                                               |
+| `ZONE_NAME_DUPLICATE`                                                                             | 409       | `nameEn`                                                                 | এই ব্যবসায় একই নামের zone আছে (ছোট-বড় হাতের অক্ষর আলাদা ধরা হয় না)                                                                                 |
+| `TERRITORY_NAME_DUPLICATE`                                                                        | 409       | `nameEn`                                                                 | এই ব্যবসায় একই নামের territory আছে (`POST zones`-এ `alsoTerritory` দিলেও)                                                                            |
+| `SALES_ROUTE_NAME_DUPLICATE`                                                                            | 409       | `nameEn`                                                                 | এই area-য় একই নামের route আছে                                                                                                                        |
+| `MARKET_NAME_DUPLICATE`                                                                           | 409       | `nameEn`                                                                 | এই route-এ একই নামের market আছে                                                                                                                       |
+| `ZONE_NOT_FOUND_OR_INACTIVE`                                                                      | 400       | `zoneId`                                                                 | territory-র zone নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                     |
+| `TERRITORY_NOT_FOUND_OR_INACTIVE`                                                                 | 400       | `territoryId`                                                            | area-র territory নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                     |
+| `SALES_ROUTE_NOT_FOUND_OR_INACTIVE`                                                                     | 400       | `routeId`                                                                | route নেই, অন্য ব্যবসার, বা নিষ্ক্রিয় (market তৈরি বা গ্রাহকের route)                                                                                |
+| `MARKET_NOT_FOUND_OR_INACTIVE`                                                                    | 400       | `marketId`                                                               | গ্রাহকের market নেই, অন্য ব্যবসার, বা নিষ্ক্রিয়                                                                                                      |
+| `SALES_ROUTE_INVALID`                                                                                   | 400       | `routeId`                                                                | গ্রাহকের route বাছা area-র ভেতরে নয়                                                                                                                  |
+| `MARKET_INVALID`                                                                                  | 400       | `marketId`                                                               | গ্রাহকের market বাছা route-এর উপর নয় (বা বাছা area-য় নয়)                                                                                           |
+| `SALES_ROUTE_ALREADY_USED`                                                                              | 409       | `areaId`                                                                 | গ্রাহক আছে এমন route অন্য area-য় সরানোর চেষ্টা                                                                                                       |
+| `MARKET_ALREADY_USED`                                                                             | 409       | `routeId`                                                                | গ্রাহক আছে এমন market অন্য route-এ সরানোর চেষ্টা                                                                                                      |
+| `ZONE_NOT_FOUND`                                                                                  | 404       | -                                                                        | zone নেই বা এই ব্যবসার নয় (PATCH `zones/:id`)                                                                                                        |
+| `TERRITORY_NOT_FOUND`                                                                             | 404       | -                                                                        | territory নেই বা এই ব্যবসার নয় (PATCH `territories/:id`)                                                                                             |
+| `SALES_ROUTE_NOT_FOUND`                                                                           | 404       | -                                                                        | route নেই বা এই ব্যবসার নয় (PATCH `routes/:id`)                                                                                                      |
+| `MARKET_NOT_FOUND`                                                                                | 404       | -                                                                        | market নেই বা এই ব্যবসার নয় (PATCH `markets/:id`)                                                                                                    |
 | `UNIT_UNKNOWN`                                                                                    | 400       | `unitKey`                                                                | ব্যবসার Settings-এ এই একক নেই                                                                                                                        |
 | `PRODUCT_NOT_FOUND`                                                                               | 404       | -                                                                        | পণ্য নেই (বা অন্য ব্যবসার)                                                                                                                             |
 | `CATEGORY_NOT_FOUND`                                                                              | 404       | -                                                                        | ক্যাটাগরি নেই (বা অন্য ব্যবসার)                                                                                                                        |

@@ -119,6 +119,14 @@ import { LoansController } from './loans/loans.controller';
 import { LoansService } from './loans/loans.service';
 import { PaymentAccountsController } from './accounts/payment-accounts.controller';
 import { PaymentAccountsService } from './accounts/payment-accounts.service';
+import {
+  MarketsController,
+  RoutesController,
+  TerritoriesController,
+  TerritoryTreeController,
+  ZonesController,
+} from './territory/territory.controller';
+import { TerritoryLevelsService } from './territory/territory.service';
 
 @Module({
   imports: [PermissionsModule, ApprovalsModule, BackupModule],
@@ -126,6 +134,11 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     ProductUnitsController,
     ProductCategoriesController,
     CustomerAreasController,
+    TerritoryTreeController,
+    ZonesController,
+    TerritoriesController,
+    RoutesController,
+    MarketsController,
     ProductsController,
     CustomersController,
     SuppliersController,
@@ -164,6 +177,7 @@ import { PaymentAccountsService } from './accounts/payment-accounts.service';
     DealershipContext,
     CategoriesService,
     CustomerAreasService,
+    TerritoryLevelsService,
     ProductsService,
     CustomersService,
     SuppliersService,
