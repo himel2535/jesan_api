@@ -13,12 +13,14 @@ interface Ref {
 interface Row {
   user: { id: string; name: string };
   target: {
-    salesTarget: string;
-    collectionTarget: string;
+    quantities: { unitKey: string; quantity: string }[];
+    salesTarget: string | null;
+    collectionTarget: string | null;
     note: string | null;
     version: number;
     updatedBy: { id: string; name: string } | null;
   } | null;
+  units: { unitKey: string; target: string | null; delivered: string; progress: number | null }[];
   salesAmount: string;
   collectionAmount: string;
   customerCount: number;
@@ -94,7 +96,15 @@ describe.skipIf(!hasDatabase)('salesmen targets and their month', () => {
     await runSeed();
     t = await createTestApp();
     data = new TestData(t);
-    shop = await data.createBusiness('sr-targets');
+    // Bags (whole) and tons (up to three decimals), as a business selling both.
+    shop = await data.createBusiness('sr-targets', {
+      units: [
+        { key: 'bag', nameEn: 'Bag', nameBn: 'বস্তা', decimals: 0 },
+        { key: 'ton', nameEn: 'Ton', nameBn: 'টন', decimals: 3 },
+      ],
+      defaultUnit: 'bag',
+      principalSupplier: { nameEn: 'Principal Co', nameBn: 'প্রধান কোম্পানি' },
+    });
     await runSeed(); // the principal supplier of the new business
     await member('boss', 'owner');
     await member('manager', 'manager');
@@ -148,6 +158,7 @@ describe.skipIf(!hasDatabase)('salesmen targets and their month', () => {
     expect(rowOf(page, 'Karim')).toEqual({
       user: { id: ids['Karim'], name: 'Karim' },
       target: null,
+      units: [{ unitKey: 'bag', target: null, delivered: '12', progress: null }],
       salesAmount: '6000.00',
       salesProgress: null,
       collectionAmount: '1500.00',
@@ -297,5 +308,126 @@ describe.skipIf(!hasDatabase)('salesmen targets and their month', () => {
     }).expect(200);
     const page = await read('manager', 'sr-performance');
     expect(rowOf(page, 'Karim')?.salesAmount).toBe('1000.00');
+  });
+
+  it('the main target is per unit; taka is optional', async () => {
+    const category = await make('product-categories', { nameEn: 'Rod', nameBn: 'রড' });
+    const rod = await make('products', {
+      categoryId: category.id,
+      nameEn: 'Rod',
+      nameBn: 'রড',
+      unitKey: 'ton',
+    });
+    await make('purchases', { items: [{ productId: rod.id, quantity: '20', unitPrice: '90000' }] });
+    const customers = await get(t.server, path(`customers?areaId=${a1.id}`), as['manager'] ?? {});
+    const customerId = (customers.body as { items: Ref[] }).items[0]?.id ?? '';
+    const order = await make('orders', {
+      customerId,
+      deliveryWindow: 'today',
+      srId: ids['Karim'],
+      items: [{ productId: rod.id, quantity: '1.5', unitPrice: '95000' }],
+    });
+    await make('deliveries', {
+      orderId: order.id,
+      items: [{ orderItemId: order.items?.[0]?.id, quantity: '1.5' }],
+    });
+
+    const saved = await target('manager', {
+      userId: ids['Karim'],
+      month,
+      // Out of the units' order on purpose: the answer keeps the business's order.
+      quantities: [
+        { unitKey: 'ton', quantity: '2.5' },
+        { unitKey: 'bag', quantity: '100' },
+      ],
+    }).expect(200);
+    const row = saved.body as Row;
+    expect(row.target).toMatchObject({
+      quantities: [
+        { unitKey: 'bag', quantity: '100' },
+        { unitKey: 'ton', quantity: '2.5' },
+      ],
+      salesTarget: null,
+      collectionTarget: null,
+      version: 3,
+    });
+    // The voided 10 bags left 2 of 100 (2%); 1.5 of 2.5 tons is 60%. No taka target, no taka %.
+    expect(row.units).toEqual([
+      { unitKey: 'bag', target: '100', delivered: '2', progress: 2 },
+      { unitKey: 'ton', target: '2.5', delivered: '1.5', progress: 60 },
+    ]);
+    expect(row).toMatchObject({ salesProgress: null, collectionProgress: null });
+
+    // Changing it replaces the unit lines; taka may come back alongside.
+    const changed = await target('manager', {
+      userId: ids['Karim'],
+      month,
+      quantities: [{ unitKey: 'bag', quantity: '50' }],
+      salesTarget: '200000',
+    }).expect(200);
+    const again = changed.body as Row;
+    expect(again.target?.quantities).toEqual([{ unitKey: 'bag', quantity: '50' }]);
+    expect(again.target?.salesTarget).toBe('200000.00');
+    // Tons were delivered without a target now: shown, with no percent.
+    expect(again.units).toEqual([
+      { unitKey: 'bag', target: '50', delivered: '2', progress: 4 },
+      { unitKey: 'ton', target: null, delivered: '1.5', progress: null },
+    ]);
+    const lines = await t.prisma.client.srTargetQuantity.findMany({
+      where: { businessId: shop.id },
+      select: { unitKey: true, quantity: true },
+    });
+    expect(lines.map((line) => [line.unitKey, line.quantity.toString()])).toEqual([['bag', '50']]);
+    const audit = await t.prisma.client.auditLog.findFirst({
+      where: { businessId: shop.id, entityType: 'sr_target' },
+      orderBy: { createdAt: 'desc' },
+      select: { changes: true },
+    });
+    expect(audit?.changes).toMatchObject({
+      before: { quantities: { bag: '100', ton: '2.5' }, salesTarget: null },
+      after: { quantities: { bag: '50' }, salesTarget: '200000.00' },
+    });
+    // The list and the salesman's own page say the same.
+    const page = await read('manager', `sr-performance?month=${month}`);
+    expect(rowOf(page, 'Karim')?.units).toEqual(again.units);
+    expect(rowOf(page, 'Rahim')?.units).toEqual([
+      { unitKey: 'bag', target: null, delivered: '4', progress: null },
+    ]);
+  });
+
+  it('refuses unit targets that do not fit', async () => {
+    const put = async (body: object) =>
+      codeOf((await target('manager', { userId: ids['Karim'], month, ...body }).expect(400)).body);
+    expect(await put({})).toMatchObject({ code: 'SR_TARGET_REQUIRED', field: undefined });
+    expect(await put({ quantities: [], salesTarget: null })).toMatchObject({
+      code: 'SR_TARGET_REQUIRED',
+    });
+    expect(await put({ quantities: [{ unitKey: 'crate', quantity: '5' }] })).toMatchObject({
+      code: 'UNIT_UNKNOWN',
+      field: 'quantities.0.unitKey',
+    });
+    expect(
+      await put({
+        quantities: [
+          { unitKey: 'bag', quantity: '5' },
+          { unitKey: 'bag', quantity: '6' },
+        ],
+      }),
+    ).toMatchObject({ code: 'UNIT_DUPLICATE', field: 'quantities.1.unitKey' });
+    // Bags are whole; nothing is a target of zero.
+    expect(await put({ quantities: [{ unitKey: 'bag', quantity: '1.5' }] })).toMatchObject({
+      code: 'QUANTITY_INVALID',
+      field: 'quantities.0.quantity',
+    });
+    expect(await put({ quantities: [{ unitKey: 'ton', quantity: '0' }] })).toMatchObject({
+      code: 'QUANTITY_INVALID',
+      field: 'quantities.0.quantity',
+    });
+    expect(await put({ quantities: [{ unitKey: 'ton', quantity: 'many' }] })).toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    // Nothing changed by the refusals.
+    const page = await read('manager', `sr-performance?month=${month}`);
+    expect(rowOf(page, 'Karim')?.target?.version).toBe(4);
   });
 });

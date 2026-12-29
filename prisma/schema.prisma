@@ -38,6 +38,7 @@ model Business {
   territories                Territory[]
   srAssignments              SrAssignment[]
   srTargets                  SrTarget[]
+  srTargetQuantities         SrTargetQuantity[]
   routes                     Route[]
   markets                    Market[]
   products                   Product[]
@@ -1997,8 +1998,9 @@ model SrTarget {
   userId           String   @map("user_id") @db.Uuid
   /// `YYYYMM`, as the other month counters (`periodOf`).
   period           Int
-  salesTarget      Decimal  @map("sales_target") @db.Decimal(14, 2)
-  collectionTarget Decimal  @map("collection_target") @db.Decimal(14, 2)
+  /// Taka targets are optional since 2026-12-29: the main target is per unit (`quantities`).
+  salesTarget      Decimal? @map("sales_target") @db.Decimal(14, 2)
+  collectionTarget Decimal? @map("collection_target") @db.Decimal(14, 2)
   note             String?  @db.VarChar(500)
   version          Int      @default(1)
   createdBy        String?  @map("created_by") @db.Uuid
@@ -2006,10 +2008,11 @@ model SrTarget {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  user     User     @relation("srTargets", fields: [userId], references: [id], onDelete: Restrict)
-  creator  User?    @relation("createdSrTargets", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?    @relation("updatedSrTargets", fields: [updatedBy], references: [id], onDelete: Restrict)
+  business   Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  user       User               @relation("srTargets", fields: [userId], references: [id], onDelete: Restrict)
+  creator    User?              @relation("createdSrTargets", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater    User?              @relation("updatedSrTargets", fields: [updatedBy], references: [id], onDelete: Restrict)
+  quantities SrTargetQuantity[]
 
   @@unique([businessId, id])
   // One target per salesman and month; also the month's report reads by it.
@@ -2019,4 +2022,22 @@ model SrTarget {
   @@index([createdBy])
   @@index([updatedBy])
   @@map("sr_targets")
+}
+
+/// A salesman's monthly target in one unit the business sells in (bags, tons): one row per target
+/// and unit. Achieved is the month's delivered quantity of products in that unit.
+model SrTargetQuantity {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  targetId   String   @map("target_id") @db.Uuid
+  /// A key of the business's `product-units` (settings), as `products.unit_key`.
+  unitKey    String   @map("unit_key") @db.VarChar(16)
+  quantity   Decimal  @db.Decimal(14, 3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  target   SrTarget @relation(fields: [businessId, targetId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, targetId, unitKey])
+  @@map("sr_target_quantities")
 }

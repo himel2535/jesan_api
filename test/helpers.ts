@@ -281,6 +281,7 @@ export class TestData {
       'products',
       'product_categories',
       'customers',
+      'sr_target_quantities',
       'sr_targets',
       'sr_assignments',
       'markets',

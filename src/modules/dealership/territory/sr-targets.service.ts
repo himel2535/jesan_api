@@ -6,7 +6,10 @@ import { moneyString, toDecimal } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { badRequest, notFoundError } from '../../../core/errors';
+import type { DealershipUnit } from '../dealership.config';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { fitsUnit } from '../purchases/purchases.service';
+import { quantityString } from '../stock/stock-ledger';
 import { DealershipContext } from '../master-data/master-data.context';
 import { SetSrTargetDto, SrPerformanceQueryDto } from './dto/sr-targets';
 import { SALESMAN_ROLE, TerritoryScope } from './territory-scope.service';
@@ -14,6 +17,7 @@ import { SALESMAN_ROLE, TerritoryScope } from './territory-scope.service';
 const ZERO = new Prisma.Decimal(0);
 const person = { select: { id: true, name: true } } as const;
 const targetSelect = {
+  id: true,
   userId: true,
   salesTarget: true,
   collectionTarget: true,
@@ -24,11 +28,27 @@ const targetSelect = {
 } satisfies Prisma.SrTargetSelect;
 type TargetRow = Prisma.SrTargetGetPayload<{ select: typeof targetSelect }>;
 
-function targetOut(row: TargetRow | undefined) {
+type Quantities = Map<string, Prisma.Decimal>;
+
+const moneyOrNull = (value: Prisma.Decimal | null) => (value ? moneyString(value) : null);
+
+/** Unit keys in the business's order; units no longer in the settings go last, as stored. */
+function inUnitOrder(units: DealershipUnit[], keys: Iterable<string>) {
+  const order = new Map(units.map((unit, index) => [unit.key, index]));
+  return [...new Set(keys)].sort(
+    (a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER),
+  );
+}
+
+function targetOut(row: TargetRow | undefined, quantities: Quantities, units: DealershipUnit[]) {
   if (!row) return null;
   return {
-    salesTarget: moneyString(row.salesTarget),
-    collectionTarget: moneyString(row.collectionTarget),
+    quantities: inUnitOrder(units, quantities.keys()).map((unitKey) => ({
+      unitKey,
+      quantity: quantityString(quantities.get(unitKey) ?? ZERO),
+    })),
+    salesTarget: moneyOrNull(row.salesTarget),
+    collectionTarget: moneyOrNull(row.collectionTarget),
     note: row.note,
     version: row.version,
     updatedBy: row.updater,
@@ -37,7 +57,10 @@ function targetOut(row: TargetRow | undefined) {
 }
 
 /** Whole percent of a target reached (rounded down); null without a target above zero. */
-function progress(achieved: Prisma.Decimal, target: Prisma.Decimal | undefined): number | null {
+function progress(
+  achieved: Prisma.Decimal,
+  target: Prisma.Decimal | null | undefined,
+): number | null {
   if (!target || target.lte(0)) return null;
   return achieved.mul(100).div(target).floor().toNumber();
 }
@@ -142,8 +165,13 @@ export class SrTargetsService {
       throw badRequest('SR_NOT_FOUND_OR_INACTIVE', 'Not an active salesman here', 'userId');
     }
     const period = periodOf(`${dto.month}-01`);
-    const salesTarget = toDecimal(dto.salesTarget);
-    const collectionTarget = toDecimal(dto.collectionTarget);
+    const { units } = await this.context.config(access.businessId);
+    const quantities = this.quantitiesOf(dto, units);
+    const salesTarget = dto.salesTarget ? toDecimal(dto.salesTarget) : null;
+    const collectionTarget = dto.collectionTarget ? toDecimal(dto.collectionTarget) : null;
+    if (quantities.size === 0 && !salesTarget && !collectionTarget) {
+      throw badRequest('SR_TARGET_REQUIRED', 'Set a target in a unit or in taka');
+    }
     const note = dto.note || null;
     const db = this.prisma.forBusiness(access.businessId);
     await db.$transaction(async (tx) => {
@@ -157,6 +185,12 @@ export class SrTargetsService {
         },
         select: { id: true, salesTarget: true, collectionTarget: true, note: true },
       });
+      const beforeQuantities = before
+        ? await tx.srTargetQuantity.findMany({
+            where: { targetId: before.id },
+            select: { unitKey: true, quantity: true },
+          })
+        : [];
       const saved = before
         ? await tx.srTarget.update({
             where: { id: before.id },
@@ -182,6 +216,19 @@ export class SrTargetsService {
             },
             select: { id: true },
           });
+      // The unit lines are replaced as a whole, after the target row (whose update holds its
+      // lock, so two saves of one target take turns); the audit keeps the lines before and after.
+      if (before) await tx.srTargetQuantity.deleteMany({ where: { targetId: saved.id } });
+      if (quantities.size > 0) {
+        await tx.srTargetQuantity.createMany({
+          data: [...quantities].map(([unitKey, quantity]) => ({
+            businessId: access.businessId,
+            targetId: saved.id,
+            unitKey,
+            quantity,
+          })),
+        });
+      }
       await this.audit.record(
         {
           businessId: access.businessId,
@@ -195,15 +242,21 @@ export class SrTargetsService {
             ...(before
               ? {
                   before: {
-                    salesTarget: moneyString(before.salesTarget),
-                    collectionTarget: moneyString(before.collectionTarget),
+                    quantities: Object.fromEntries(
+                      beforeQuantities.map((row) => [row.unitKey, quantityString(row.quantity)]),
+                    ),
+                    salesTarget: moneyOrNull(before.salesTarget),
+                    collectionTarget: moneyOrNull(before.collectionTarget),
                     note: before.note,
                   },
                 }
               : {}),
             after: {
-              salesTarget: moneyString(salesTarget),
-              collectionTarget: moneyString(collectionTarget),
+              quantities: Object.fromEntries(
+                [...quantities].map(([unitKey, quantity]) => [unitKey, quantityString(quantity)]),
+              ),
+              salesTarget: moneyOrNull(salesTarget),
+              collectionTarget: moneyOrNull(collectionTarget),
               note,
             },
           },
@@ -217,6 +270,35 @@ export class SrTargetsService {
     return { month: dto.month, ...row };
   }
 
+  /**
+   * The unit lines of a target, checked against the business's units: a known unit, once, and a
+   * quantity above zero that fits it (whole bags; tons with up to their decimals).
+   */
+  private quantitiesOf(dto: SetSrTargetDto, units: DealershipUnit[]): Quantities {
+    const decimalsOf = new Map(units.map((unit) => [unit.key, unit.decimals]));
+    const out: Quantities = new Map();
+    (dto.quantities ?? []).forEach((line, index) => {
+      const at = `quantities.${String(index)}`;
+      const decimals = decimalsOf.get(line.unitKey);
+      if (decimals === undefined) {
+        throw badRequest('UNIT_UNKNOWN', 'Not a unit of this business', `${at}.unitKey`);
+      }
+      if (out.has(line.unitKey)) {
+        throw badRequest('UNIT_DUPLICATE', 'One target per unit', `${at}.unitKey`);
+      }
+      const quantity = toDecimal(line.quantity);
+      if (!fitsUnit(quantity, decimals)) {
+        throw badRequest(
+          'QUANTITY_INVALID',
+          'Quantity must be above zero and fit the unit',
+          `${at}.quantity`,
+        );
+      }
+      out.set(line.unitKey, quantity);
+    });
+    return out;
+  }
+
   private async thisMonth(access: BusinessAccess) {
     const { timezone } = await this.context.config(access.businessId);
     return todayIn(timezone).slice(0, 7);
@@ -228,24 +310,38 @@ export class SrTargetsService {
     const db = this.prisma.forBusiness(access.businessId);
     const ids = users.map((user) => user.id);
     const { from, until } = monthWindow(month);
-    const [targets, sales, collected, customers] = await Promise.all([
-      db.srTarget.findMany({
-        where: { period: periodOf(`${month}-01`), userId: { in: ids } },
-        select: targetSelect,
-      }),
-      db.delivery.groupBy({
-        by: ['srId'],
-        where: { srId: { in: ids }, status: 'active', deliveryDate: { gte: from, lt: until } },
-        _sum: { totalAmount: true },
-      }),
-      db.collection.groupBy({
-        by: ['srId'],
-        where: { srId: { in: ids }, status: 'active', collectionDate: { gte: from, lt: until } },
-        _sum: { amount: true },
-      }),
-      this.customersOf(access, ids),
-    ]);
+    const period = periodOf(`${month}-01`);
+    const [targets, targetLines, sales, collected, customers, delivered, { units }] =
+      await Promise.all([
+        db.srTarget.findMany({
+          where: { period, userId: { in: ids } },
+          select: targetSelect,
+        }),
+        db.srTargetQuantity.findMany({
+          where: { target: { period, userId: { in: ids } } },
+          select: { targetId: true, unitKey: true, quantity: true },
+        }),
+        db.delivery.groupBy({
+          by: ['srId'],
+          where: { srId: { in: ids }, status: 'active', deliveryDate: { gte: from, lt: until } },
+          _sum: { totalAmount: true },
+        }),
+        db.collection.groupBy({
+          by: ['srId'],
+          where: { srId: { in: ids }, status: 'active', collectionDate: { gte: from, lt: until } },
+          _sum: { amount: true },
+        }),
+        this.customersOf(access, ids),
+        this.deliveredByUnit(access, ids, from, until),
+        this.context.config(access.businessId),
+      ]);
     const targetOf = new Map(targets.map((row) => [row.userId, row]));
+    const linesOf = new Map<string, Quantities>();
+    for (const line of targetLines) {
+      const lines = linesOf.get(line.targetId) ?? new Map<string, Prisma.Decimal>();
+      lines.set(line.unitKey, line.quantity);
+      linesOf.set(line.targetId, lines);
+    }
     const salesOf = new Map(sales.map((row) => [row.srId, row._sum.totalAmount ?? ZERO]));
     const collectedOf = new Map(collected.map((row) => [row.srId, row._sum.amount ?? ZERO]));
     return users.map((user) => {
@@ -253,9 +349,22 @@ export class SrTargetsService {
       const target = targetOf.get(user.id);
       const sold = salesOf.get(user.id) ?? ZERO;
       const got = collectedOf.get(user.id) ?? ZERO;
+      const goals: Quantities =
+        (target && linesOf.get(target.id)) ?? new Map<string, Prisma.Decimal>();
+      const sent: Quantities = delivered.get(user.id) ?? new Map<string, Prisma.Decimal>();
       return {
         user,
-        target: targetOut(target),
+        target: targetOut(target, goals, units),
+        units: inUnitOrder(units, [...goals.keys(), ...sent.keys()]).map((unitKey) => {
+          const goal = goals.get(unitKey) ?? null;
+          const done = sent.get(unitKey) ?? ZERO;
+          return {
+            unitKey,
+            target: goal && quantityString(goal),
+            delivered: quantityString(done),
+            progress: progress(done, goal),
+          };
+        }),
         salesAmount: moneyString(sold),
         salesProgress: progress(sold, target?.salesTarget),
         collectionAmount: moneyString(got),
@@ -265,6 +374,47 @@ export class SrTargetsService {
         dueCustomerCount: mine?.dueCount ?? 0,
       };
     });
+  }
+
+  /**
+   * Per salesman and unit: the quantity of the month's active delivery lines credited to them,
+   * by the unit of each line's product. One read per salesman (a page has at most 10), each on
+   * the `(business, sr, delivery date)` index; then one read for the products' units.
+   */
+  private async deliveredByUnit(access: BusinessAccess, ids: string[], from: Date, until: Date) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const perSr = await Promise.all(
+      ids.map((srId) =>
+        db.deliveryItem.groupBy({
+          by: ['productId'],
+          where: {
+            status: 'active',
+            delivery: { srId, status: 'active', deliveryDate: { gte: from, lt: until } },
+          },
+          _sum: { quantity: true },
+        }),
+      ),
+    );
+    const productIds = [...new Set(perSr.flat().map((row) => row.productId))];
+    const products =
+      productIds.length > 0
+        ? await db.product.findMany({
+            where: { id: { in: productIds } },
+            select: { id: true, unitKey: true },
+          })
+        : [];
+    const unitOf = new Map(products.map((product) => [product.id, product.unitKey]));
+    const result = new Map<string, Quantities>();
+    ids.forEach((srId, index) => {
+      const byUnit: Quantities = new Map();
+      for (const row of perSr[index] ?? []) {
+        const unitKey = unitOf.get(row.productId);
+        if (!unitKey) continue;
+        byUnit.set(unitKey, (byUnit.get(unitKey) ?? ZERO).add(row._sum.quantity ?? ZERO));
+      }
+      result.set(srId, byUnit);
+    });
+    return result;
   }
 
   /** Per salesman: their active customers now, and what those who owe still owe. */

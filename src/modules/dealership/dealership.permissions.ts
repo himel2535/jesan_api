@@ -16,6 +16,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'Market',
   'SrAssignment',
   'SrTarget',
+  'SrTargetQuantity',
   'Product',
   'Customer',
   'Supplier',
