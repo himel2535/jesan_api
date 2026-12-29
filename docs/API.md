@@ -1146,7 +1146,9 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "updatedAt": "2026-12-29T10:00:00.000Z"
       },
       "salesAmount": "6000.00",
+      "salesProgress": 5,
       "collectionAmount": "1500.00",
+      "collectionProgress": 1,
       "customerCount": 3,
       "dueAmount": "5500.00",
       "dueCustomerCount": 1
@@ -1159,6 +1161,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 ```
 
 - `target`: ওই মাসে বসানো না থাকলে `null`।
+- `salesProgress` / `collectionProgress`: লক্ষ্যের কত শতাংশ হলো, পূর্ণসংখ্যা (নিচের দিকে; ১০০ পার হতে পারে); লক্ষ্য না থাকলে বা ০ হলে `null`। হিসাব সার্ভারে (Decimal)।
 - `customerCount`: যে area-গুলোর দায়িত্বে তিনি **এখন** আছেন (নিজের area, আর নিজের territory-র যে area অন্য কারো নয়), সেখানকার সক্রিয় গ্রাহক।
 - `dueAmount` / `dueCustomerCount`: সেই গ্রাহকদের এখনকার পাওনা (শুধু ধনাত্মক ব্যালেন্সের যোগফল; অগ্রিম বাদ) ও কতজন বাকিতে। শুধু `customer.due.view` থাকলে; না থাকলে ঘর দুটোই নেই। কোন গ্রাহকের কত বাকি: `GET customers?srId=`।
 - `month` ভুল (`YYYY-MM` নয়): 400 `VALIDATION_FAILED` (`errors[]`-এ `MONTH_INVALID`)।

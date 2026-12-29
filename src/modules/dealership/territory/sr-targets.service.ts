@@ -36,6 +36,12 @@ function targetOut(row: TargetRow | undefined) {
   };
 }
 
+/** Whole percent of a target reached (rounded down); null without a target above zero. */
+function progress(achieved: Prisma.Decimal, target: Prisma.Decimal | undefined): number | null {
+  if (!target || target.lte(0)) return null;
+  return achieved.mul(100).div(target).floor().toNumber();
+}
+
 /** The first day of `YYYY-MM` and of the month after it, as business dates. */
 function monthWindow(month: string) {
   const year = Number(month.slice(0, 4));
@@ -224,11 +230,16 @@ export class SrTargetsService {
     const collectedOf = new Map(collected.map((row) => [row.srId, row._sum.amount ?? ZERO]));
     return users.map((user) => {
       const mine = customers.get(user.id);
+      const target = targetOf.get(user.id);
+      const sold = salesOf.get(user.id) ?? ZERO;
+      const got = collectedOf.get(user.id) ?? ZERO;
       return {
         user,
-        target: targetOut(targetOf.get(user.id)),
-        salesAmount: moneyString(salesOf.get(user.id) ?? ZERO),
-        collectionAmount: moneyString(collectedOf.get(user.id) ?? ZERO),
+        target: targetOut(target),
+        salesAmount: moneyString(sold),
+        salesProgress: progress(sold, target?.salesTarget),
+        collectionAmount: moneyString(got),
+        collectionProgress: progress(got, target?.collectionTarget),
         customerCount: mine?.count ?? 0,
         dueAmount: moneyString(mine?.due ?? ZERO),
         dueCustomerCount: mine?.dueCount ?? 0,

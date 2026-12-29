@@ -149,7 +149,9 @@ describe.skipIf(!hasDatabase)('salesmen targets and their month', () => {
       user: { id: ids['Karim'], name: 'Karim' },
       target: null,
       salesAmount: '6000.00',
+      salesProgress: null,
       collectionAmount: '1500.00',
+      collectionProgress: null,
       // A1's three; A2 is Rahim's although it is in Karim's territory.
       customerCount: 3,
       // 1000 + 6000 delivered − 1500 collected; the advance is left out.
@@ -203,6 +205,8 @@ describe.skipIf(!hasDatabase)('salesmen targets and their month', () => {
       note: null,
       version: 2,
     });
+    // 6,000 of 120,000 is 5%; 1,500 of 80,000 is 1.875%, shown as 1.
+    expect(second.body).toMatchObject({ salesProgress: 5, collectionProgress: 1 });
     const audit = await t.prisma.client.auditLog.findMany({
       where: { businessId: shop.id, entityType: 'sr_target' },
       orderBy: { createdAt: 'asc' },

@@ -64,8 +64,11 @@ export class SrPerformanceRowResponse {
   @Expose() @Type(() => SrTargetResponse) target!: SrTargetResponse | null;
   /** Active deliveries of the month credited to the salesman (phase 3). */
   @Expose() salesAmount!: string;
+  /** Whole percent of the sales target reached (rounded down, may pass 100); null without one. */
+  @Expose() salesProgress!: number | null;
   /** Active collections of the month credited to the salesman. */
   @Expose() collectionAmount!: string;
+  @Expose() collectionProgress!: number | null;
   /** Active customers in the salesman's areas now. */
   @Expose() customerCount!: number;
   /** What those customers owe now (positive balances only); advances are left out. */
