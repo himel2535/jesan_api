@@ -179,15 +179,25 @@ export class DeliveriesController {
   @Get()
   @RequirePermission('delivery.view')
   @SerializeWith(DeliveryListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: DeliveryListQueryDto) {
-    return this.deliveries.list(access, query);
+  list(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: DeliveryListQueryDto,
+  ) {
+    return this.deliveries.list(access, query, actorOf(auth, request));
   }
 
   @Get(':id')
   @RequirePermission('delivery.view')
   @SerializeWith(DeliveryResponse)
-  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
-    return this.deliveries.get(access, id);
+  get(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.deliveries.get(access, id, actorOf(auth, request));
   }
 
   @Patch(':id')
@@ -250,8 +260,13 @@ export class CollectionsController {
   @Get()
   @RequirePermission('collection.view')
   @SerializeWith(CollectionListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: CollectionListQueryDto) {
-    return this.collections.list(access, query);
+  list(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: CollectionListQueryDto,
+  ) {
+    return this.collections.list(access, query, actorOf(auth, request));
   }
 
   /**
@@ -268,8 +283,13 @@ export class CollectionsController {
   @Get(':id')
   @RequirePermission('collection.view')
   @SerializeWith(CollectionResponse)
-  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
-    return this.collections.get(access, id);
+  get(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.collections.get(access, id, actorOf(auth, request));
   }
 
   @Patch(':id')

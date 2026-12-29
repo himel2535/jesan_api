@@ -26,6 +26,7 @@ export const CODE_WIDTH = 4;
 
 const customerRef = { select: { id: true, code: true, nameEn: true, nameBn: true } } as const;
 const personRef = { select: { id: true, name: true } } as const;
+const placeRef = { select: { id: true, nameEn: true, nameBn: true } } as const;
 
 const listSelect = {
   id: true,
@@ -43,6 +44,10 @@ const listSelect = {
   // Same business by the composite foreign keys; one query.
   customer: customerRef,
   creator: personRef,
+  // The salesman and place the order counts for (phase 3); the users table is not business data.
+  sr: personRef,
+  area: placeRef,
+  territory: placeRef,
 } satisfies Prisma.SalesOrderSelect;
 
 const detailSelect = {
@@ -96,6 +101,9 @@ function listItem(row: ListRow) {
     totalAmount: moneyString(row.totalAmount),
     status: row.status,
     deliveryStatus: row.deliveryStatus,
+    sr: row.sr,
+    area: row.area,
+    territory: row.territory,
     createdBy: row.creator,
     createdAt: row.createdAt.toISOString(),
   };
@@ -208,6 +216,10 @@ export class OrdersService {
         'customerId',
       );
     }
+    // Where the order counts (phase 3): the customer's area and territory now; the salesman who
+    // takes it, or the one named, or the one in charge of that area.
+    const place = await this.scope.placeOfCustomer(db, customer.id);
+    const srId = await this.scope.saleSr(access, actor, dto.srId, place.srId);
     const byId = new Map(products.map((product) => [product.id, product]));
     const decimalsOf = new Map(config.units.map((unit) => [unit.key, unit.decimals]));
     const lines = dto.items.map((item, index) => {
@@ -256,6 +268,9 @@ export class OrdersService {
             totalAmount,
             note: dto.note || null,
             idempotencyKey: idempotencyKey ?? null,
+            srId,
+            areaId: place.areaId,
+            territoryId: place.territoryId,
             createdBy: actor.userId,
           },
           select: { id: true, code: true },
@@ -286,6 +301,7 @@ export class OrdersService {
               orderDate,
               totalQuantity: quantityString(totalQuantity),
               totalAmount: moneyString(totalAmount),
+              srId,
             },
             ip: actor.ip ?? null,
           },
@@ -314,9 +330,12 @@ export class OrdersService {
             ? { status: 'active', deliveryStatus: { in: ['pending', 'partial'] } }
             : { status: 'active', deliveryStatus: query.status };
     const where: Prisma.SalesOrderWhereInput = {
-      ...this.visibility(access, actor),
+      ...(await this.visibility(access, actor)),
       ...statusWhere,
       ...(query.customerId ? { customerId: query.customerId } : {}),
+      ...(query.srId ? { srId: query.srId } : {}),
+      ...(query.areaId ? { areaId: query.areaId } : {}),
+      ...(query.territoryId ? { territoryId: query.territoryId } : {}),
       ...(query.from || query.to
         ? {
             orderDate: {
@@ -341,7 +360,7 @@ export class OrdersService {
 
   async get(access: BusinessAccess, id: string, actor: Actor) {
     const row = await this.prisma.forBusiness(access.businessId).salesOrder.findFirst({
-      where: { id, ...this.visibility(access, actor) },
+      where: { id, ...(await this.visibility(access, actor)) },
       select: detailSelect,
     });
     if (!row) throw orderNotFound();
@@ -388,10 +407,15 @@ export class OrdersService {
     return this.get(access, id, actor);
   }
 
-  /** sale.view.all sees every order; sale.view.own only the person's own. */
-  visibility(access: BusinessAccess, actor: Actor): Prisma.SalesOrderWhereInput {
-    if (access.permissions.has('sale.view.all')) return {};
-    if (access.permissions.has('sale.view.own')) return { createdBy: actor.userId };
+  /**
+   * sale.view.all sees every order (without `territory.all`: their own and their areas' only);
+   * sale.view.own the orders the person took or that count for them as salesman.
+   */
+  async visibility(access: BusinessAccess, actor: Actor): Promise<Prisma.SalesOrderWhereInput> {
+    if (access.permissions.has('sale.view.all')) return this.scope.recordWhere(access, actor);
+    if (access.permissions.has('sale.view.own')) {
+      return { OR: [{ createdBy: actor.userId }, { srId: actor.userId }] };
+    }
     throw new ForbiddenException('Access denied');
   }
 

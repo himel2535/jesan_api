@@ -12,10 +12,9 @@ import {
   EndSrAssignmentDto,
   SrAssignmentListQueryDto,
 } from './dto/sr-assignments';
-import { TerritoryScope } from './territory-scope.service';
+import { SALESMAN_ROLE, TerritoryScope } from './territory-scope.service';
 
 /** The role whose members can be put in charge of areas (the SR). */
-const SALESMAN_ROLE = 'salesman';
 
 const place = { select: { id: true, nameEn: true, nameBn: true } } as const;
 const select = {

@@ -115,6 +115,9 @@ model User {
   createdTerritories       Territory[]               @relation("createdTerritories")
   updatedTerritories       Territory[]               @relation("updatedTerritories")
   srAssignments            SrAssignment[]            @relation("srAssignments")
+  srOrders                 SalesOrder[]              @relation("srOrders")
+  srDeliveries             Delivery[]                @relation("srDeliveries")
+  srCollections            Collection[]              @relation("srCollections")
   createdSrAssignments     SrAssignment[]            @relation("createdSrAssignments")
   endedSrAssignments       SrAssignment[]            @relation("endedSrAssignments")
   createdRoutes            Route[]                   @relation("createdRoutes")
@@ -379,6 +382,9 @@ model CustomerArea {
   // in the migration, which Prisma cannot express here).
   // Target of the composite foreign key from customers (same business only).
   srAssignments SrAssignment[]
+  salesOrders   SalesOrder[]
+  deliveries    Delivery[]
+  collections   Collection[]
 
   @@unique([businessId, id])
   @@index([businessId, isActive, sortOrder])
@@ -442,6 +448,9 @@ model Territory {
   updater       User?          @relation("updatedTerritories", fields: [updatedBy], references: [id], onDelete: Restrict)
   areas         CustomerArea[]
   srAssignments SrAssignment[]
+  salesOrders   SalesOrder[]
+  deliveries    Delivery[]
+  collections   Collection[]
 
   @@unique([businessId, id])
   @@index([businessId, isActive, sortOrder])
@@ -1209,6 +1218,13 @@ model SalesOrder {
   note              String?   @db.VarChar(500)
   idempotencyKey    String?   @map("idempotency_key") @db.VarChar(64)
   version           Int       @default(1)
+  /// The salesman (SR) the record counts for (territory phase 3): set when it is made, never
+  /// moved later. Orders: the salesman who took it, or the one chosen; deliveries: the order's;
+  /// collections: the collecting salesman, else the one chosen, else the order's or customer's.
+  srId              String?   @map("sr_id") @db.Uuid
+  /// The customer's area and its territory when the record was made (kept if they move later).
+  areaId            String?   @map("area_id") @db.Uuid
+  territoryId       String?   @map("territory_id") @db.Uuid
   createdBy         String    @map("created_by") @db.Uuid
   updatedBy         String?   @map("updated_by") @db.Uuid
   voidedBy          String?   @map("voided_by") @db.Uuid
@@ -1219,6 +1235,9 @@ model SalesOrder {
 
   business    Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
   customer    Customer         @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  sr          User?            @relation("srOrders", fields: [srId], references: [id], onDelete: Restrict)
+  area        CustomerArea?    @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  territory   Territory?       @relation(fields: [businessId, territoryId], references: [businessId, id], onDelete: Restrict)
   creator     User             @relation("createdOrders", fields: [createdBy], references: [id], onDelete: Restrict)
   updater     User?            @relation("updatedOrders", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider      User?            @relation("voidedOrders", fields: [voidedBy], references: [id], onDelete: Restrict)
@@ -1232,6 +1251,10 @@ model SalesOrder {
   @@index([businessId, status, deliveryStatus, orderDate(sort: Desc)])
   @@index([businessId, customerId, orderDate(sort: Desc)])
   @@index([businessId, createdBy, orderDate(sort: Desc)])
+  @@index([businessId, srId, orderDate(sort: Desc)])
+  @@index([businessId, areaId, orderDate(sort: Desc)])
+  @@index([businessId, territoryId, orderDate(sort: Desc)])
+  @@index([srId])
   @@index([createdBy])
   @@index([updatedBy])
   @@index([voidedBy])
@@ -1282,6 +1305,13 @@ model Delivery {
   note                String?   @db.VarChar(500)
   idempotencyKey      String?   @map("idempotency_key") @db.VarChar(64)
   version             Int       @default(1)
+  /// The salesman (SR) the record counts for (territory phase 3): set when it is made, never
+  /// moved later. Orders: the salesman who took it, or the one chosen; deliveries: the order's;
+  /// collections: the collecting salesman, else the one chosen, else the order's or customer's.
+  srId                String?   @map("sr_id") @db.Uuid
+  /// The customer's area and its territory when the record was made (kept if they move later).
+  areaId              String?   @map("area_id") @db.Uuid
+  territoryId         String?   @map("territory_id") @db.Uuid
   createdBy           String    @map("created_by") @db.Uuid
   updatedBy           String?   @map("updated_by") @db.Uuid
   voidedBy            String?   @map("voided_by") @db.Uuid
@@ -1293,6 +1323,9 @@ model Delivery {
   business           Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
   order              SalesOrder     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
   customer           Customer       @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  sr                 User?          @relation("srDeliveries", fields: [srId], references: [id], onDelete: Restrict)
+  area               CustomerArea?  @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  territory          Territory?     @relation(fields: [businessId, territoryId], references: [businessId, id], onDelete: Restrict)
   creator            User           @relation("createdDeliveries", fields: [createdBy], references: [id], onDelete: Restrict)
   updater            User?          @relation("updatedDeliveries", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider             User?          @relation("voidedDeliveries", fields: [voidedBy], references: [id], onDelete: Restrict)
@@ -1304,6 +1337,10 @@ model Delivery {
   @@index([businessId, deliveryDate(sort: Desc), id(sort: Desc)])
   @@index([businessId, customerId, deliveryDate(sort: Desc)])
   @@index([businessId, orderId])
+  @@index([businessId, srId, deliveryDate(sort: Desc)])
+  @@index([businessId, areaId, deliveryDate(sort: Desc)])
+  @@index([businessId, territoryId, deliveryDate(sort: Desc)])
+  @@index([srId])
   @@index([createdBy])
   @@index([updatedBy])
   @@index([voidedBy])
@@ -1377,6 +1414,13 @@ model Collection {
   note           String?   @db.VarChar(500)
   idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
   version        Int       @default(1)
+  /// The salesman (SR) the record counts for (territory phase 3): set when it is made, never
+  /// moved later. Orders: the salesman who took it, or the one chosen; deliveries: the order's;
+  /// collections: the collecting salesman, else the one chosen, else the order's or customer's.
+  srId           String?   @map("sr_id") @db.Uuid
+  /// The customer's area and its territory when the record was made (kept if they move later).
+  areaId         String?   @map("area_id") @db.Uuid
+  territoryId    String?   @map("territory_id") @db.Uuid
   createdBy      String    @map("created_by") @db.Uuid
   updatedBy      String?   @map("updated_by") @db.Uuid
   voidedBy       String?   @map("voided_by") @db.Uuid
@@ -1385,14 +1429,17 @@ model Collection {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  customer Customer        @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
-  order    SalesOrder?     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
-  delivery Delivery?       @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
-  creator  User            @relation("createdCollections", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?           @relation("updatedCollections", fields: [updatedBy], references: [id], onDelete: Restrict)
-  voider   User?           @relation("voidedCollections", fields: [voidedBy], references: [id], onDelete: Restrict)
-  account  PaymentAccount? @relation("Collection", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
+  business  Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  customer  Customer        @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  order     SalesOrder?     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  delivery  Delivery?       @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
+  sr        User?           @relation("srCollections", fields: [srId], references: [id], onDelete: Restrict)
+  area      CustomerArea?   @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict)
+  territory Territory?      @relation(fields: [businessId, territoryId], references: [businessId, id], onDelete: Restrict)
+  creator   User            @relation("createdCollections", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?           @relation("updatedCollections", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider    User?           @relation("voidedCollections", fields: [voidedBy], references: [id], onDelete: Restrict)
+  account   PaymentAccount? @relation("Collection", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1401,6 +1448,10 @@ model Collection {
   @@index([businessId, customerId, collectionDate(sort: Desc)])
   @@index([businessId, orderId])
   @@index([businessId, deliveryId])
+  @@index([businessId, srId, collectionDate(sort: Desc)])
+  @@index([businessId, areaId, collectionDate(sort: Desc)])
+  @@index([businessId, territoryId, collectionDate(sort: Desc)])
+  @@index([srId])
   @@index([createdBy])
   @@index([updatedBy])
   @@index([voidedBy])

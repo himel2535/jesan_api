@@ -27,6 +27,13 @@ class DocRef {
   @Expose() code!: string;
 }
 
+/** An area or a territory the record was made in (territory phase 3). */
+class PlaceRef {
+  @Expose() id!: string;
+  @Expose() nameEn!: string;
+  @Expose() nameBn!: string;
+}
+
 // --- Orders ------------------------------------------------------------------
 
 export class OrderListItemResponse {
@@ -42,6 +49,10 @@ export class OrderListItemResponse {
   @Expose() totalAmount!: string;
   @Expose() status!: string;
   @Expose() deliveryStatus!: string;
+  /** The salesman the record counts for, and its area and territory when it was made. */
+  @Expose() @Type(() => PersonRef) sr!: PersonRef | null;
+  @Expose() @Type(() => PlaceRef) area!: PlaceRef | null;
+  @Expose() @Type(() => PlaceRef) territory!: PlaceRef | null;
   @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
   @Expose() createdAt!: string;
 }
@@ -124,6 +135,10 @@ export class DeliveryListItemResponse {
   /** Vehicle fare collected at this delivery (active collections only). */
   @VisibleWith('collection.view') freightCollected!: string;
   @Expose() status!: string;
+  /** The salesman the record counts for, and its area and territory when it was made. */
+  @Expose() @Type(() => PersonRef) sr!: PersonRef | null;
+  @Expose() @Type(() => PlaceRef) area!: PlaceRef | null;
+  @Expose() @Type(() => PlaceRef) territory!: PlaceRef | null;
   @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
   @Expose() createdAt!: string;
 }
@@ -174,6 +189,10 @@ export class CollectionResponse {
   @Expose() note!: string | null;
   @Expose() status!: string;
   @Expose() version!: number;
+  /** The salesman the record counts for, and its area and territory when it was made. */
+  @Expose() @Type(() => PersonRef) sr!: PersonRef | null;
+  @Expose() @Type(() => PlaceRef) area!: PlaceRef | null;
+  @Expose() @Type(() => PlaceRef) territory!: PlaceRef | null;
   @Expose() @Type(() => PersonRef) createdBy!: PersonRef;
   @Expose() createdAt!: string;
   @Expose() voidedAt!: string | null;

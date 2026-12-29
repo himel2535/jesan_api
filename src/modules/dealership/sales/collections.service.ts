@@ -33,6 +33,7 @@ import { productsById } from '../statements';
 import { quantityString } from '../stock/stock-ledger';
 
 const personRef = { select: { id: true, name: true } } as const;
+const placeRef = { select: { id: true, nameEn: true, nameBn: true } } as const;
 
 const select = {
   id: true,
@@ -55,6 +56,10 @@ const select = {
   delivery: { select: { id: true, code: true } },
   creator: personRef,
   voider: personRef,
+  // The salesman and place the money counts for (phase 3).
+  sr: personRef,
+  area: placeRef,
+  territory: placeRef,
 } satisfies Prisma.CollectionSelect;
 
 /** A list row also says what its customer owes now, read with the customer's name. */
@@ -82,6 +87,9 @@ function toResponse(row: Row) {
     note: row.note,
     status: row.status,
     version: row.version,
+    sr: row.sr,
+    area: row.area,
+    territory: row.territory,
     createdBy: row.creator,
     createdAt: row.createdAt.toISOString(),
     voidedAt: row.voidedAt?.toISOString() ?? null,
@@ -163,7 +171,7 @@ export class CollectionsService {
       dto.orderId
         ? db.salesOrder.findUnique({
             where: { id: dto.orderId },
-            select: { id: true, customerId: true },
+            select: { id: true, customerId: true, srId: true },
           })
         : Promise.resolve(null),
     ]);
@@ -173,6 +181,10 @@ export class CollectionsService {
     if (dto.orderId && order?.customerId !== customer.id) {
       throw orderNotFound('orderId');
     }
+    // Where the money counts (phase 3): the customer's area and territory now; the collecting
+    // salesman, or the one named, or the order's, or the one in charge of the customer's area.
+    const place = await this.scope.placeOfCustomer(db, customer.id);
+    const srId = await this.scope.saleSr(access, actor, dto.srId, order?.srId ?? place.srId);
 
     try {
       const id = await db.$transaction(async (tx) => {
@@ -191,6 +203,9 @@ export class CollectionsService {
             reference: dto.reference || null,
             note: dto.note || null,
             idempotencyKey: idempotencyKey ?? null,
+            srId,
+            areaId: place.areaId,
+            territoryId: place.territoryId,
             createdBy: actor.userId,
           },
           select: { id: true, code: true },
@@ -230,6 +245,7 @@ export class CollectionsService {
               method: dto.method,
               accountId,
               amount: moneyString(amount),
+              srId,
             },
             ip: actor.ip ?? null,
           },
@@ -237,7 +253,7 @@ export class CollectionsService {
         );
         return collection.id;
       });
-      return { created: true, collection: await this.get(access, id) };
+      return { created: true, collection: await this.read(access, { id }) };
     } catch (error) {
       if (idempotencyKey && isUniqueViolation(error, 'idempotency')) {
         const existing = await this.findByKey(access, actor, idempotencyKey);
@@ -247,9 +263,13 @@ export class CollectionsService {
     }
   }
 
-  async list(access: BusinessAccess, query: CollectionListQueryDto) {
+  async list(access: BusinessAccess, query: CollectionListQueryDto, actor: Actor) {
     const db = this.prisma.forBusiness(access.businessId);
     const where: Prisma.CollectionWhereInput = {
+      ...(await this.scope.recordWhere(access, actor)),
+      ...(query.srId ? { srId: query.srId } : {}),
+      ...(query.areaId ? { areaId: query.areaId } : {}),
+      ...(query.territoryId ? { territoryId: query.territoryId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.orderId ? { orderId: query.orderId } : {}),
@@ -290,10 +310,16 @@ export class CollectionsService {
     };
   }
 
-  async get(access: BusinessAccess, id: string) {
+  /** One collection, if the person may see it (their own or their areas' without `territory.all`). */
+  async get(access: BusinessAccess, id: string, actor: Actor) {
+    return this.read(access, { id, ...(await this.scope.recordWhere(access, actor)) });
+  }
+
+  /** The collection just saved or changed, as the API returns it (no scope: the person made it). */
+  private async read(access: BusinessAccess, where: Prisma.CollectionWhereInput) {
     const row = await this.prisma
       .forBusiness(access.businessId)
-      .collection.findUnique({ where: { id }, select });
+      .collection.findFirst({ where, select });
     if (!row) throw collectionNotFound();
     return toResponse(row);
   }
@@ -310,7 +336,7 @@ export class CollectionsService {
       },
       actor,
     );
-    return this.get(access, id);
+    return this.read(access, { id });
   }
 
   async updateDirect(access: BusinessAccess, id: string, dto: UpdateCollectionDto, actor: Actor) {
@@ -337,7 +363,7 @@ export class CollectionsService {
       },
       actor,
     );
-    return this.get(access, id);
+    return this.read(access, { id });
   }
 
   /** A customer's statement: every balance change, newest first, with the totals. */
@@ -528,6 +554,6 @@ export class CollectionsService {
       where: { createdBy: actor.userId, idempotencyKey: key },
       select: { id: true },
     });
-    return row ? this.get(access, row.id) : null;
+    return row ? this.read(access, { id: row.id }) : null;
   }
 }

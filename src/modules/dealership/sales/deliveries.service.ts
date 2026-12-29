@@ -30,6 +30,7 @@ import { isPrint, pageInfo, rowWindow } from '../reports/report-window';
 
 const customerRef = { select: { id: true, code: true, nameEn: true, nameBn: true } } as const;
 const personRef = { select: { id: true, name: true } } as const;
+const placeRef = { select: { id: true, nameEn: true, nameBn: true } } as const;
 
 const listSelect = {
   id: true,
@@ -44,6 +45,10 @@ const listSelect = {
   order: { select: { id: true, code: true } },
   customer: customerRef,
   creator: personRef,
+  // The order's salesman and place (phase 3): a delivery counts for whoever took the order.
+  sr: personRef,
+  area: placeRef,
+  territory: placeRef,
 } satisfies Prisma.DeliverySelect;
 
 const detailSelect = {
@@ -83,6 +88,9 @@ function listItem(row: ListRow, freight: Prisma.Decimal | undefined) {
     creditLimitExceeded: row.creditLimitExceeded,
     freightCollected: moneyString(freight ?? new Prisma.Decimal(0)),
     status: row.status,
+    sr: row.sr,
+    area: row.area,
+    territory: row.territory,
     createdBy: row.creator,
     createdAt: row.createdAt.toISOString(),
   };
@@ -181,6 +189,7 @@ export class DeliveriesService {
         );
       }
     }
+    const freightSr = freight ? await this.scope.saleSr(access, actor, undefined, null) : null;
     const freightAccountId = freight
       ? await resolveAccount(db, {
           businessId: access.businessId,
@@ -217,6 +226,9 @@ export class DeliveriesService {
                 orderDate: true,
                 totalQuantity: true,
                 deliveredQuantity: true,
+                srId: true,
+                areaId: true,
+                territoryId: true,
                 items: {
                   select: {
                     id: true,
@@ -323,6 +335,9 @@ export class DeliveriesService {
             creditLimitExceeded: exceeded,
             note: dto.note || null,
             idempotencyKey: idempotencyKey ?? null,
+            srId: order.srId,
+            areaId: order.areaId,
+            territoryId: order.territoryId,
             createdBy: actor.userId,
           },
           select: { id: true, code: true },
@@ -440,6 +455,11 @@ export class DeliveriesService {
               accountId: freightAccountId,
               amount: freight,
               freightAmount: freight,
+              // The fare is collected by whoever delivers: a salesman for themselves, else it
+              // counts for the order's salesman. Its place is the delivery's.
+              srId: freightSr ?? order.srId,
+              areaId: order.areaId,
+              territoryId: order.territoryId,
               createdBy: actor.userId,
             },
             select: { id: true, code: true },
@@ -508,7 +528,7 @@ export class DeliveriesService {
         );
         return delivery.id;
       });
-      return { created: true, delivery: await this.get(access, id) };
+      return { created: true, delivery: await this.read(access, { id }) };
     } catch (error) {
       if (idempotencyKey && isUniqueViolation(error, 'idempotency')) {
         const existing = await this.findByKey(access, actor, idempotencyKey);
@@ -518,9 +538,13 @@ export class DeliveriesService {
     }
   }
 
-  async list(access: BusinessAccess, query: DeliveryListQueryDto) {
+  async list(access: BusinessAccess, query: DeliveryListQueryDto, actor: Actor) {
     const db = this.prisma.forBusiness(access.businessId);
     const where: Prisma.DeliveryWhereInput = {
+      ...(await this.scope.recordWhere(access, actor)),
+      ...(query.srId ? { srId: query.srId } : {}),
+      ...(query.areaId ? { areaId: query.areaId } : {}),
+      ...(query.territoryId ? { territoryId: query.territoryId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.orderId ? { orderId: query.orderId } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
@@ -563,10 +587,16 @@ export class DeliveriesService {
     };
   }
 
-  async get(access: BusinessAccess, id: string) {
+  /** One delivery, if the person may see it (their own or their areas' without `territory.all`). */
+  async get(access: BusinessAccess, id: string, actor: Actor) {
+    return this.read(access, { id, ...(await this.scope.recordWhere(access, actor)) });
+  }
+
+  /** The delivery just saved or changed, as the API returns it (no scope: the person made it). */
+  private async read(access: BusinessAccess, where: Prisma.DeliveryWhereInput) {
     const row = await this.prisma
       .forBusiness(access.businessId)
-      .delivery.findUnique({ where: { id }, select: detailSelect });
+      .delivery.findFirst({ where, select: detailSelect });
     if (!row) throw deliveryNotFound();
     return detail(row, (await this.freightOf(access, [row.id])).get(row.id));
   }
@@ -592,7 +622,7 @@ export class DeliveriesService {
       { entityType: 'delivery', entityId: id, kind: 'void', reason, notFound: deliveryNotFound },
       actor,
     );
-    return this.get(access, id);
+    return this.read(access, { id });
   }
 
   async updateDirect(access: BusinessAccess, id: string, dto: UpdateDeliveryDto, actor: Actor) {
@@ -615,7 +645,7 @@ export class DeliveriesService {
       },
       actor,
     );
-    return this.get(access, id);
+    return this.read(access, { id });
   }
 
   private async findByKey(access: BusinessAccess, actor: Actor, key: string) {
@@ -623,6 +653,6 @@ export class DeliveriesService {
       where: { createdBy: actor.userId, idempotencyKey: key },
       select: { id: true },
     });
-    return row ? this.get(access, row.id) : null;
+    return row ? this.read(access, { id: row.id }) : null;
   }
 }

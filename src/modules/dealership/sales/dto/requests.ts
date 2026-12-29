@@ -70,6 +70,14 @@ export class CreateOrderDto {
   @IsUUID()
   customerId!: string;
 
+  /**
+   * The salesman this counts for (territory phase 3). A salesman's own work is
+   * theirs; anyone else may name an active salesman, or leave it to the default.
+   */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
   @IsOptional()
   @Matches(DATE_PATTERN, { message: `orderDate ${DATE_MESSAGE}` })
   orderDate?: string;
@@ -98,6 +106,20 @@ export class CreateOrderDto {
 export const ORDER_STATUSES = ['open', 'pending', 'partial', 'delivered', 'void'] as const;
 
 export class OrderListQueryDto extends PageQuery {
+  /** The salesman the record counts for (territory phase 3). */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
+  /** The area or territory the record was made in (kept as it was then). */
+  @IsOptional()
+  @IsUUID()
+  areaId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
+
   @IsOptional()
   @IsUUID()
   customerId?: string;
@@ -215,6 +237,20 @@ export class DeliveryListQueryDto extends PageQuery {
   @PrintFlag()
   all?: 'true' | 'false';
 
+  /** The salesman the record counts for (territory phase 3). */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
+  /** The area or territory the record was made in (kept as it was then). */
+  @IsOptional()
+  @IsUUID()
+  areaId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
+
   @IsOptional()
   @IsUUID()
   orderId?: string;
@@ -268,6 +304,14 @@ export class CreateCollectionDto {
   @IsUUID()
   customerId!: string;
 
+  /**
+   * The salesman this counts for (territory phase 3). A salesman's own work is
+   * theirs; anyone else may name an active salesman, or leave it to the default.
+   */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
   /** Optional: the order this money is for (an advance). Not an allocation. */
   @IsOptional()
   @IsUUID()
@@ -307,6 +351,20 @@ export class CollectionListQueryDto extends PageQuery {
   /** `true` to print: every matching row on one page. */
   @PrintFlag()
   all?: 'true' | 'false';
+
+  /** The salesman the record counts for (territory phase 3). */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
+  /** The area or territory the record was made in (kept as it was then). */
+  @IsOptional()
+  @IsUUID()
+  areaId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  territoryId?: string;
 
   @IsOptional()
   @IsUUID()

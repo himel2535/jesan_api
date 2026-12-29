@@ -168,7 +168,15 @@ describe.skipIf(!hasDatabase)('collections page', () => {
     await count((access) => cards.collections(access)); // the settings are read (and kept) once
     // The four reports it stands for took 32.
     expect(await count((access) => cards.collections(access))).toBe(2);
-    const without = await count((access) => collections.list(access, page));
-    expect(await count((access) => collections.list(access, page), 'customer.view')).toBe(without);
+    // Every area (`territory.all`): the list reads no assignments either.
+    const actor = { userId: books.shop.id };
+    const without = await count((access) => collections.list(access, page, actor), 'territory.all');
+    expect(
+      await count(
+        (access) => collections.list(access, page, actor),
+        'territory.all',
+        'customer.view',
+      ),
+    ).toBe(without);
   });
 });
