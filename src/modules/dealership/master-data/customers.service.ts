@@ -13,6 +13,7 @@ import {
 import { CreateCustomerDto, CustomerListQueryDto, UpdateCustomerDto } from './dto/requests';
 import { DealershipContext } from './master-data.context';
 import { areaIdsFor, resolveCustomerLocation } from '../territory/customer-location';
+import { AreaScope, TerritoryScope } from '../territory/territory-scope.service';
 import {
   Actor,
   PAGE_SIZE,
@@ -70,6 +71,7 @@ const select = {
 } as const;
 
 type CustomerRow = Prisma.CustomerGetPayload<{ select: typeof select }>;
+type Db = ReturnType<PrismaService['forBusiness']>;
 
 const DUPLICATE = {
   phone: {
@@ -124,7 +126,34 @@ export class CustomersService {
     private readonly audit: AuditService,
     private readonly counters: DocumentCounterService,
     private readonly context: DealershipContext,
+    private readonly scope: TerritoryScope,
   ) {}
+
+  /** Rows with the SR in charge of each one's area (one read for the page). */
+  private async withSr(db: Db, rows: CustomerRow[]) {
+    const srOf = await this.scope.srOfAreas(
+      db,
+      rows.flatMap((row) => (row.areaId ? [row.areaId] : [])),
+    );
+    return rows.map((row) => ({
+      ...toResponse(row),
+      sr: (row.areaId && srOf.get(row.areaId)) || null,
+    }));
+  }
+
+  /**
+   * A salesman's customer must be in one of their areas: none is
+   * `AREA_ID_REQUIRED`, another's reads like an unknown area.
+   */
+  private assertPlaceInScope(scope: AreaScope, areaId: string | null) {
+    if (scope === null) return;
+    if (areaId === null) {
+      throw badRequest('AREA_ID_REQUIRED', 'Choose one of your areas', 'areaId');
+    }
+    if (!this.scope.covers(scope, areaId)) {
+      throw badRequest('AREA_NOT_FOUND_OR_INACTIVE', 'Area not found or inactive', 'areaId');
+    }
+  }
 
   /**
    * Search matches name (English or Bangla), phone and code. The default sort
@@ -132,10 +161,21 @@ export class CustomersService {
    * area-less customers last; `name` and `newest` override it. The place filters
    * (zone, territory, area, route, market, `hasArea`) narrow it together.
    */
-  async list(access: BusinessAccess, query: CustomerListQueryDto): Promise<Page<unknown>> {
+  async list(
+    access: BusinessAccess,
+    query: CustomerListQueryDto,
+    actor: Actor,
+  ): Promise<Page<unknown>> {
     const db = this.prisma.forBusiness(access.businessId);
-    const treeAreas = await areaIdsFor(db, query);
+    const [treeAreas, scope, srAreas] = await Promise.all([
+      areaIdsFor(db, query),
+      this.scope.areaIds(access, actor),
+      query.srId ? this.scope.areasOfUser(db, query.srId) : Promise.resolve(undefined),
+    ]);
     const areaFilters: Prisma.CustomerWhereInput[] = [
+      // A salesman sees only the customers of their own areas (phase 2).
+      ...(scope ? [{ areaId: { in: scope } }] : []),
+      ...(srAreas ? [{ areaId: { in: srAreas } }] : []),
       ...(treeAreas ? [{ areaId: { in: treeAreas } }] : []),
       ...(query.areaId ? [{ areaId: query.areaId }] : []),
       ...(query.hasArea ? [{ areaId: query.hasArea === 'true' ? { not: null } : null }] : []),
@@ -179,14 +219,19 @@ export class CustomersService {
       }),
       db.customer.count({ where }),
     ]);
-    return { items: rows.map(toResponse), page: query.page, pageSize: PAGE_SIZE, total };
+    return { items: await this.withSr(db, rows), page: query.page, pageSize: PAGE_SIZE, total };
   }
 
-  async get(access: BusinessAccess, id: string) {
-    const row = await this.prisma
-      .forBusiness(access.businessId)
-      .customer.findUnique({ where: { id }, select });
-    return row ? toResponse(row) : notFound('Customer');
+  async get(access: BusinessAccess, id: string, actor: Actor) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const [row, scope] = await Promise.all([
+      db.customer.findUnique({ where: { id }, select }),
+      this.scope.areaIds(access, actor),
+    ]);
+    // Outside a salesman's areas reads like a customer that does not exist.
+    if (!row || !this.scope.covers(scope, row.areaId)) notFound('Customer');
+    const [withSr] = await this.withSr(db, [row]);
+    return withSr;
   }
 
   async create(access: BusinessAccess, dto: CreateCustomerDto, actor: Actor) {
@@ -197,7 +242,11 @@ export class CustomersService {
     const phone = phoneOrThrow(dto.phone);
     const opening = toDecimal(dto.openingBalance ?? '0');
     const db = this.prisma.forBusiness(access.businessId);
-    const location = await resolveCustomerLocation(db, dto);
+    const [location, scope] = await Promise.all([
+      resolveCustomerLocation(db, dto),
+      this.scope.areaIds(access, actor),
+    ]);
+    this.assertPlaceInScope(scope, location.areaId);
     const config = await this.context.config(access.businessId);
 
     try {
@@ -240,7 +289,8 @@ export class CustomersService {
         );
         return created;
       });
-      return toResponse(row);
+      const [withSr] = await this.withSr(db, [row]);
+      return withSr;
     } catch (error) {
       rethrowUnique(error, DUPLICATE);
     }
@@ -253,8 +303,11 @@ export class CustomersService {
    */
   async update(access: BusinessAccess, id: string, dto: UpdateCustomerDto, actor: Actor) {
     const db = this.prisma.forBusiness(access.businessId);
-    const current = await db.customer.findUnique({ where: { id }, select });
-    if (!current) {
+    const [current, scope] = await Promise.all([
+      db.customer.findUnique({ where: { id }, select }),
+      this.scope.areaIds(access, actor),
+    ]);
+    if (!current || !this.scope.covers(scope, current.areaId)) {
       notFound('Customer');
     }
     const phone = dto.phone === undefined ? undefined : phoneOrThrow(dto.phone);
@@ -269,6 +322,7 @@ export class CustomersService {
       routeId: current.routeId,
       marketId: current.marketId,
     });
+    if (location.areaId !== current.areaId) this.assertPlaceInScope(scope, location.areaId);
     const changes = diff(
       {
         ...toResponse(current),
@@ -347,7 +401,8 @@ export class CustomersService {
         );
         return updated;
       });
-      return toResponse(row);
+      const [withSr] = await this.withSr(db, [row]);
+      return withSr;
     } catch (error) {
       rethrowUnique(error, DUPLICATE);
     }

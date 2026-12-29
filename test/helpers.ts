@@ -172,6 +172,37 @@ export class TestData {
     this.t.resolver.clear();
   }
 
+  /**
+   * Grants a role one more permission in a business (as the owner could in the roles screen).
+   * Tests whose salesman works across every area use it for `territory.all`.
+   */
+  async grant(businessId: string, roleKey: string, permissionKey: string): Promise<void> {
+    const role = await this.t.prisma.client.role.findUniqueOrThrow({
+      where: { key: roleKey },
+      select: { id: true },
+    });
+    await this.t.prisma.client.rolePermission.upsert({
+      where: {
+        businessId_roleId_permissionKey: { businessId, roleId: role.id, permissionKey },
+      },
+      create: { businessId, roleId: role.id, permissionKey, permissionOwnerOnly: false },
+      update: {},
+    });
+    this.t.resolver.clear();
+  }
+
+  /** Takes one permission away from a role in a business. */
+  async revoke(businessId: string, roleKey: string, permissionKey: string): Promise<void> {
+    const role = await this.t.prisma.client.role.findUniqueOrThrow({
+      where: { key: roleKey },
+      select: { id: true },
+    });
+    await this.t.prisma.client.rolePermission.deleteMany({
+      where: { businessId, roleId: role.id, permissionKey },
+    });
+    this.t.resolver.clear();
+  }
+
   async cleanup(): Promise<void> {
     const db = this.t.prisma.client;
     const userIds = this.userIds;
@@ -250,6 +281,7 @@ export class TestData {
       'products',
       'product_categories',
       'customers',
+      'sr_assignments',
       'markets',
       'routes',
       'customer_areas',

@@ -323,9 +323,11 @@ export class CustomerLedgerController {
   @SerializeWith(LedgerResponse)
   ledger(
     @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
     @Param('id', ParseIdPipe) id: string,
     @Query() query: LedgerQueryDto,
   ) {
-    return this.collections.ledger(access, id, query);
+    return this.collections.ledger(access, id, query, actorOf(auth, request));
   }
 }

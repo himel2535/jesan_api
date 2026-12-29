@@ -95,6 +95,9 @@ describe.skipIf(!hasDatabase)('error codes and fields', () => {
     await member('owner', null);
     await member('manager', 'manager', shop.id);
     await member('salesman', 'salesman', shop.id);
+    // The salesman here stands for staff without due access, in every area.
+    await data.grant(shop.id, 'salesman', 'territory.all');
+    await data.revoke(shop.id, 'salesman', 'customer.due.view');
     categoryId = (
       (
         await send(t.server, 'post', path('product-categories'), who('owner'), {

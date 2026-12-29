@@ -186,15 +186,25 @@ export class CustomersController {
   @Get()
   @RequirePermission('customer.view')
   @SerializeWith(CustomerListResponse)
-  list(@CurrentAccess() access: BusinessAccess, @Query() query: CustomerListQueryDto) {
-    return this.customers.list(access, query);
+  list(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: CustomerListQueryDto,
+  ) {
+    return this.customers.list(access, query, actorOf(auth, request));
   }
 
   @Get(':id')
   @RequirePermission('customer.view')
   @SerializeWith(CustomerResponse)
-  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
-    return this.customers.get(access, id);
+  get(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.customers.get(access, id, actorOf(auth, request));
   }
 
   @Post()

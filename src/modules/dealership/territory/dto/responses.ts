@@ -1,3 +1,4 @@
+import { SrRefResponse } from '../../master-data/dto/responses';
 import { Expose, Type } from 'class-transformer';
 
 /** What every level of the territory tree shows. */
@@ -38,11 +39,20 @@ export class TreeAreaResponse extends LevelResponse {
 export class TreeZone extends ZoneResponse {
   @Expose() customerCount!: number;
 }
+/** The salesman in charge of a tree node, with the assignment (to end it). */
+export class TreeSrResponse extends SrRefResponse {
+  @Expose() assignmentId!: string;
+}
+
 export class TreeTerritory extends TerritoryResponse {
   @Expose() customerCount!: number;
+  /** The salesman in charge of this territory (its areas follow, unless one has its own). */
+  @Expose() @Type(() => TreeSrResponse) sr!: TreeSrResponse | null;
 }
 export class TreeArea extends TreeAreaResponse {
   @Expose() customerCount!: number;
+  /** The salesman in charge of this area itself (null: its territory's, if any). */
+  @Expose() @Type(() => TreeSrResponse) sr!: TreeSrResponse | null;
 }
 export class TreeRoute extends RouteResponse {
   @Expose() customerCount!: number;

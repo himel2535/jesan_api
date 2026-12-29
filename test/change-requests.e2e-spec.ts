@@ -126,6 +126,10 @@ describe.skipIf(!hasDatabase)('change requests (maker-checker)', () => {
     await member('accountant', 'accountant', shop.id);
     await member('salesman', 'salesman', shop.id);
     await member('otherManager', 'manager', other.id);
+    // Here the salesman stands for staff without due access, working in every
+    // area (areas: sr-assignments.e2e-spec.ts; the default salesman sees dues).
+    await data.grant(shop.id, 'salesman', 'territory.all');
+    await data.revoke(shop.id, 'salesman', 'customer.due.view');
     categoryId = (
       (
         await send(t.server, 'post', path('product-categories'), who('owner'), {

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { fromDbDate, toDbDate } from '../../../core/common/business-time';
 import { moneyString } from '../../../core/common/money';
 import { BusinessAccess } from '../../../core/common/request-context';
+import { Actor } from '../master-data/master-data.common';
+import { TerritoryScope } from '../territory/territory-scope.service';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { notFoundError } from '../../../core/errors/app-error';
 import { accountRef, accountRefSelect } from '../accounts/payment-account-ref';
@@ -40,12 +42,24 @@ async function accountsById(db: ScopedDb, ids: (string | null)[]) {
  */
 @Injectable()
 export class PartyReportService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scope: TerritoryScope,
+  ) {}
 
-  async customer(access: BusinessAccess, customerId: string, query: PartyReportQueryDto) {
+  async customer(
+    access: BusinessAccess,
+    customerId: string,
+    query: PartyReportQueryDto,
+    actor: Actor,
+  ) {
     const db = this.prisma.forBusiness(access.businessId);
-    const found = await db.customer.findUnique({ where: { id: customerId }, select: { id: true } });
-    if (!found) throw notFoundError('CUSTOMER_NOT_FOUND', 'Customer not found');
+    const [found, inScope] = await Promise.all([
+      db.customer.findUnique({ where: { id: customerId }, select: { id: true } }),
+      this.scope.customerInScope(access, actor, customerId),
+    ]);
+    // Outside a salesman's areas reads like a customer that does not exist.
+    if (!found || !inScope) throw notFoundError('CUSTOMER_NOT_FOUND', 'Customer not found');
 
     const seesOrders = access.permissions.has('sale.view.all');
     const seesDeliveries = access.permissions.has('delivery.view');

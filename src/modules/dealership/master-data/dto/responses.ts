@@ -69,6 +69,12 @@ export class PlaceRefResponse {
   @Expose() nameBn!: string;
 }
 
+/** The salesman (SR) in charge: of the customer's area, or else of its territory. */
+export class SrRefResponse {
+  @Expose() id!: string;
+  @Expose() name!: string;
+}
+
 export class ProductResponse {
   @Expose() id!: string;
   @Expose() code!: string;
@@ -104,6 +110,8 @@ export class CustomerResponse {
   /** Read through the area (an area's territory and zone may change). */
   @Expose() @Type(() => PlaceRefResponse) territory!: PlaceRefResponse | null;
   @Expose() @Type(() => PlaceRefResponse) zone!: PlaceRefResponse | null;
+  /** The SR in charge of the customer's area now (none: null). */
+  @Expose() @Type(() => SrRefResponse) sr!: SrRefResponse | null;
   @VisibleWith('customer.due.view') openingBalance!: string;
   @VisibleWith('customer.due.view') currentBalance!: string;
   @VisibleWith('customer.due.view') creditLimit!: string | null;
