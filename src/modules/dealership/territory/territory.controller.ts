@@ -308,4 +308,16 @@ export class SrPerformanceController {
   ) {
     return this.targets.mine(access, query, actorOf(auth, request));
   }
+
+  /** One salesman's month, for their page. After `me`, which it would otherwise swallow. */
+  @Get(':userId')
+  @RequirePermission('sr.performance.view')
+  @SerializeWith(MySrPerformanceResponse)
+  one(
+    @CurrentAccess() access: BusinessAccess,
+    @Param('userId', ParseIdPipe) userId: string,
+    @Query() query: SrPerformanceQueryDto,
+  ) {
+    return this.targets.one(access, userId, query);
+  }
 }

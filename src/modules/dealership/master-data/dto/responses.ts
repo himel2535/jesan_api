@@ -175,6 +175,26 @@ export class SupplierSummaryResponse {
   @Expose() paidAmount!: string;
 }
 
+/**
+ * The customers of the list's filters added up (`GET customers/summary`,
+ * `customer.due.view`). Every amount is the server's; money as strings.
+ */
+export class CustomerSummaryResponse {
+  @Expose() customerCount!: number;
+  /** Positive balances only, and how many customers owe. */
+  @Expose() due!: string;
+  @Expose() dueCount!: number;
+  /** Negative balances as a positive amount (money we hold for them). */
+  @Expose() advance!: string;
+  @Expose() advanceCount!: number;
+  /** Credit limits added up, over the customers that have one. */
+  @Expose() creditLimit!: string;
+  @Expose() creditLimitCount!: number;
+  /** Customers owing more than their limit, and by how much in all. */
+  @Expose() overLimitCount!: number;
+  @Expose() overLimitAmount!: string;
+}
+
 export class SupplierListResponse {
   @Expose() @Type(() => SupplierResponse) items!: SupplierResponse[];
   @Expose() page!: number;

@@ -109,6 +109,26 @@ export class SrTargetsService {
     return { month, ...row };
   }
 
+  /**
+   * One salesman's month (the salesman's page): a member of this business with
+   * the salesman role, active or not, so an old salesman's page still opens.
+   * Anyone else, or another business's user, is 404 `SR_NOT_FOUND_OR_INACTIVE`.
+   */
+  async one(access: BusinessAccess, userId: string, query: SrPerformanceQueryDto) {
+    const [member, month] = await Promise.all([
+      this.prisma.client.userBusinessAccess.findUnique({
+        where: { userId_businessId: { userId, businessId: access.businessId } },
+        select: { role: { select: { key: true } }, user: person },
+      }),
+      query.month ? Promise.resolve(query.month) : this.thisMonth(access),
+    ]);
+    if (member?.role.key !== SALESMAN_ROLE) {
+      throw notFoundError('SR_NOT_FOUND_OR_INACTIVE', 'Not a salesman here');
+    }
+    const [row] = await this.rows(access, [member.user], month);
+    return { month, ...row };
+  }
+
   /** Set one salesman's targets for a month: created, or changed with the version raised. */
   async set(access: BusinessAccess, dto: SetSrTargetDto, actor: Actor) {
     const member = await this.prisma.client.userBusinessAccess.findUnique({

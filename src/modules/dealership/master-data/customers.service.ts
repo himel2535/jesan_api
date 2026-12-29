@@ -10,7 +10,12 @@ import {
   DocumentCounterService,
   formatCode,
 } from '../../../core/numbering/document-counter.service';
-import { CreateCustomerDto, CustomerListQueryDto, UpdateCustomerDto } from './dto/requests';
+import {
+  CreateCustomerDto,
+  CustomerFilterQueryDto,
+  CustomerListQueryDto,
+  UpdateCustomerDto,
+} from './dto/requests';
 import { DealershipContext } from './master-data.context';
 import { areaIdsFor, resolveCustomerLocation } from '../territory/customer-location';
 import { AreaScope, TerritoryScope } from '../territory/territory-scope.service';
@@ -161,12 +166,13 @@ export class CustomersService {
    * area-less customers last; `name` and `newest` override it. The place filters
    * (zone, territory, area, route, market, `hasArea`) narrow it together.
    */
-  async list(
+  /** The list's place, salesman and active filters, inside a salesman's own areas. */
+  private async filterWhere(
+    db: Db,
     access: BusinessAccess,
-    query: CustomerListQueryDto,
+    query: CustomerFilterQueryDto,
     actor: Actor,
-  ): Promise<Page<unknown>> {
-    const db = this.prisma.forBusiness(access.businessId);
+  ): Promise<Prisma.CustomerWhereInput> {
     const [treeAreas, scope, srAreas] = await Promise.all([
       areaIdsFor(db, query),
       this.scope.areaIds(access, actor),
@@ -180,11 +186,24 @@ export class CustomersService {
       ...(query.areaId ? [{ areaId: query.areaId }] : []),
       ...(query.hasArea ? [{ areaId: query.hasArea === 'true' ? { not: null } : null }] : []),
     ];
-    const where: Prisma.CustomerWhereInput = {
+    return {
       ...activeFilter(query.active),
       ...(areaFilters.length > 0 ? { AND: areaFilters } : {}),
       ...(query.routeId ? { routeId: query.routeId } : {}),
       ...(query.marketId ? { marketId: query.marketId } : {}),
+    };
+  }
+
+  async list(
+    access: BusinessAccess,
+    query: CustomerListQueryDto,
+    actor: Actor,
+  ): Promise<Page<unknown>> {
+    // Sorting by balance would show who owes most without the right to see it.
+    if (query.sort === 'balance') requirePermission(access, 'customer.due.view');
+    const db = this.prisma.forBusiness(access.businessId);
+    const where: Prisma.CustomerWhereInput = {
+      ...(await this.filterWhere(db, access, query, actor)),
       ...(query.search
         ? {
             OR: [
@@ -199,16 +218,18 @@ export class CustomersService {
     const orderBy: Prisma.CustomerOrderByWithRelationInput[] =
       query.sort === 'name'
         ? [{ nameEn: 'asc' }, { id: 'asc' }]
-        : query.sort === 'newest'
-          ? newestAdded
-          : // area: the area's order, then keep one area's rows together even if
-            // two areas share a number, then newest first within the area.
-            [
-              { area: { sortOrder: 'asc' } },
-              { areaId: 'asc' },
-              { createdAt: 'desc' },
-              { id: 'desc' },
-            ];
+        : query.sort === 'balance'
+          ? [{ currentBalance: 'desc' }, { id: 'asc' }]
+          : query.sort === 'newest'
+            ? newestAdded
+            : // area: the area's order, then keep one area's rows together even if
+              // two areas share a number, then newest first within the area.
+              [
+                { area: { sortOrder: 'asc' } },
+                { areaId: 'asc' },
+                { createdAt: 'desc' },
+                { id: 'desc' },
+              ];
     const [rows, total] = await Promise.all([
       db.customer.findMany({
         where,
@@ -220,6 +241,60 @@ export class CustomersService {
       db.customer.count({ where }),
     ]);
     return { items: await this.withSr(db, rows), page: query.page, pageSize: PAGE_SIZE, total };
+  }
+
+  /**
+   * The customers of the list's filters added up (search and page aside): what
+   * they owe, what we hold for them, their credit limits and who is over one.
+   * A salesman's figures are of their own areas only.
+   */
+  async summary(access: BusinessAccess, query: CustomerFilterQueryDto, actor: Actor) {
+    const db = this.prisma.forBusiness(access.businessId);
+    const where = await this.filterWhere(db, access, query, actor);
+    const zero = toDecimal('0');
+    const [all, owed, ahead, limited, over] = await Promise.all([
+      db.customer.count({ where }),
+      db.customer.aggregate({
+        where: { AND: [where, { currentBalance: { gt: 0 } }] },
+        _count: { _all: true },
+        _sum: { currentBalance: true },
+      }),
+      db.customer.aggregate({
+        where: { AND: [where, { currentBalance: { lt: 0 } }] },
+        _count: { _all: true },
+        _sum: { currentBalance: true },
+      }),
+      db.customer.aggregate({
+        where: { AND: [where, { creditLimit: { not: null } }] },
+        _count: { _all: true },
+        _sum: { creditLimit: true },
+      }),
+      // Owing more than the limit: the balance compared with the row's own limit.
+      db.customer.aggregate({
+        where: {
+          AND: [
+            where,
+            { creditLimit: { not: null } },
+            { currentBalance: { gt: this.prisma.client.customer.fields.creditLimit } },
+          ],
+        },
+        _count: { _all: true },
+        _sum: { currentBalance: true, creditLimit: true },
+      }),
+    ]);
+    return {
+      customerCount: all,
+      due: moneyString(owed._sum.currentBalance ?? zero),
+      dueCount: owed._count._all,
+      advance: moneyString((ahead._sum.currentBalance ?? zero).negated()),
+      advanceCount: ahead._count._all,
+      creditLimit: moneyString(limited._sum.creditLimit ?? zero),
+      creditLimitCount: limited._count._all,
+      overLimitCount: over._count._all,
+      overLimitAmount: moneyString(
+        (over._sum.currentBalance ?? zero).minus(over._sum.creditLimit ?? zero),
+      ),
+    };
   }
 
   async get(access: BusinessAccess, id: string, actor: Actor) {

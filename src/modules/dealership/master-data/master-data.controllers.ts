@@ -14,6 +14,7 @@ import {
   CreateProductDto,
   AreaListQueryDto,
   CreateSupplierDto,
+  CustomerFilterQueryDto,
   CustomerListQueryDto,
   ListQueryDto,
   ProductListQueryDto,
@@ -30,6 +31,7 @@ import {
   CategoryListResponse,
   CategoryResponse,
   CustomerListResponse,
+  CustomerSummaryResponse,
   CustomerResponse,
   ProductListResponse,
   ProductResponse,
@@ -193,6 +195,19 @@ export class CustomersController {
     @Query() query: CustomerListQueryDto,
   ) {
     return this.customers.list(access, query, actorOf(auth, request));
+  }
+
+  /** Before `:id`, or "summary" would be read as an id. */
+  @Get('summary')
+  @RequirePermission('customer.view', 'customer.due.view')
+  @SerializeWith(CustomerSummaryResponse)
+  summary(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: CustomerFilterQueryDto,
+  ) {
+    return this.customers.summary(access, query, actorOf(auth, request));
   }
 
   @Get(':id')
