@@ -14,6 +14,7 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
   InventoryBackfillRun: 'a technical log of one-time repairs',
   SrAssignment: 'who is in charge of which area: staff organisation, not money or stock',
   SrTarget: "salesmen's monthly targets: staff goals, not money or stock",
+  SrTargetQuantity: "the unit lines of salesmen's monthly targets: staff goals as well",
 };
 
 /**
