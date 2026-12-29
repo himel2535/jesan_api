@@ -15,6 +15,7 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { checkBusinessDate } from '../business-dates';
 import { Actor } from '../master-data/master-data.common';
+import { TerritoryScope } from '../territory/territory-scope.service';
 import { DealershipContext } from '../master-data/master-data.context';
 import { fitsUnit, lineTotalOf } from '../purchases/purchases.service';
 import { StockLedger, quantityString } from '../stock/stock-ledger';
@@ -140,6 +141,7 @@ export class DeliveriesService {
     private readonly businessLedger: BusinessLedgerService,
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
+    private readonly scope: TerritoryScope,
   ) {}
 
   async create(
@@ -152,6 +154,10 @@ export class DeliveriesService {
     if (idempotencyKey) {
       const existing = await this.findByKey(access, actor, idempotencyKey);
       if (existing) return { created: false, delivery: existing };
+    }
+    // A salesman delivers only to the customers of their own areas (phase 2).
+    if (!(await this.scope.orderInScope(access, actor, dto.orderId))) {
+      throw orderNotFound('orderId');
     }
     const config = await this.context.config(access.businessId);
     const freight = dto.freightAmount ? toDecimal(dto.freightAmount) : null;

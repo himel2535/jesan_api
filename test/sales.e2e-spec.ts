@@ -155,6 +155,9 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
     await member('salesman2', 'salesman');
     await member('accountant', 'accountant');
     await member('otherManager', 'manager', other.id);
+    // These tests are about money and stock; the salesman's areas are tested in
+    // sr-assignments.e2e-spec.ts, so here the salesman works in every area.
+    await data.grant(shop.id, 'salesman', 'territory.all');
     categoryId = (
       (
         await send(t.server, 'post', path('product-categories'), who('owner'), {
@@ -576,7 +579,8 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
         items: [{ orderItemId: placed.items[0]?.id, quantity: '1' }],
       }).expect(404);
       expect(missing.body).toMatchObject({ code: 'ORDER_NOT_FOUND', field: 'orderId' });
-      await post('salesman', 'deliveries', { orderId: placed.id, items: [] }).expect(403);
+      // The accountant takes collections but does not deliver.
+      await post('accountant', 'deliveries', { orderId: placed.id, items: [] }).expect(403);
       expect((await customerNow(shopId)).currentBalance).toBe('1000.00');
     });
 
@@ -600,7 +604,7 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
           (role) => role.key === 'salesman',
         )?.permissions ?? [];
       await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
-        permissions: [...salesman, 'delivery.view'],
+        permissions: [...salesman.filter((key) => key !== 'customer.due.view'), 'delivery.view'],
       }).expect(200);
       const seen = await get(
         t.server,
@@ -759,11 +763,14 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
         amount: '1',
       }).expect(404);
       expect(wrongOrder.body).toMatchObject({ code: 'ORDER_NOT_FOUND', field: 'orderId' });
+      // The salesman (SR) collects too since phase 2; the collection list stays
+      // with collection.view.
       await post('salesman', 'collections', {
-        customerId: shopId,
+        customerId: otherShop,
         method: 'cash',
         amount: '1',
-      }).expect(403);
+      }).expect(201);
+      await get(t.server, path('collections'), who('salesman')).expect(403);
       const list = await get(
         t.server,
         path(`collections?customerId=${shopId}`),
@@ -773,16 +780,33 @@ describe.skipIf(!hasDatabase)('orders, deliveries and collections', () => {
       await get(t.server, path('collections'), who('salesman')).expect(403);
     });
 
-    it('hides balances from the salesman but shows bags still to deliver', async () => {
+    it('hides balances without customer.due.view but shows bags still to deliver', async () => {
       const shopId = await customer();
       const opc = await product();
       await order('salesman', shopId, [{ productId: opc, quantity: '7', unitPrice: '560' }]);
-      const seen = await customerNow(shopId, 'salesman');
-      expect(seen.pendingDeliveryQuantity).toBe('7');
-      expect(seen).not.toHaveProperty('deliveredAmount');
-      expect(seen).not.toHaveProperty('collectedAmount');
-      expect(seen).not.toHaveProperty('currentBalance');
-      await get(t.server, path(`customers/${shopId}/ledger`), who('salesman')).expect(403);
+      // A salesman sees their own customers' dues by default (phase 2); take that away here.
+      const matrix = await get(t.server, path('roles/permissions'), who('owner')).expect(200);
+      const salesman =
+        (matrix.body as { roles: { key: string; permissions: string[] }[] }).roles.find(
+          (role) => role.key === 'salesman',
+        )?.permissions ?? [];
+      await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+        permissions: salesman.filter((key) => key !== 'customer.due.view'),
+      }).expect(200);
+      try {
+        const seen = await customerNow(shopId, 'salesman');
+        expect(seen.pendingDeliveryQuantity).toBe('7');
+        expect(seen).not.toHaveProperty('deliveredAmount');
+        expect(seen).not.toHaveProperty('collectedAmount');
+        expect(seen).not.toHaveProperty('currentBalance');
+        await get(t.server, path(`customers/${shopId}/ledger`), who('salesman')).expect(403);
+      } finally {
+        await send(t.server, 'put', path('roles/salesman/permissions'), who('owner'), {
+          permissions: salesman,
+        }).expect(200);
+      }
+      const withDue = await customerNow(shopId, 'salesman');
+      expect(withDue).toHaveProperty('currentBalance');
     });
   });
 

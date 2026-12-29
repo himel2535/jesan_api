@@ -342,10 +342,18 @@ export class TerritoryLevelsService {
    * counted, then the `active` filter applies, so a territory still counts the
    * customers of an inactive area.
    */
-  async tree(access: BusinessAccess, active: 'true' | 'false' | 'all') {
+  /**
+   * `scope`: a salesman's areas; their counts cover only those customers (the
+   * names of every level stay visible). `sr` on an area or territory: who is in
+   * charge of that node itself (an area without one follows its territory's).
+   */
+  async tree(access: BusinessAccess, active: 'true' | 'false' | 'all', scope: string[] | null) {
     const db = this.prisma.forBusiness(access.businessId);
-    const activeCustomers = { isActive: true };
-    const [zones, territories, areas, routes, markets, byArea, byRoute, byMarket] =
+    const activeCustomers = {
+      isActive: true,
+      ...(scope === null ? {} : { areaId: { in: scope } }),
+    };
+    const [zones, territories, areas, routes, markets, byArea, byRoute, byMarket, open] =
       await Promise.all([
         storeOf(db, 'zone').findMany({ orderBy: TREE_ORDER, select: selectOf('zone') }),
         storeOf(db, 'territory').findMany({ orderBy: TREE_ORDER, select: selectOf('territory') }),
@@ -366,7 +374,20 @@ export class TerritoryLevelsService {
           where: { ...activeCustomers, marketId: { not: null } },
           _count: { _all: true },
         }),
+        db.srAssignment.findMany({
+          where: { endsOn: null },
+          select: {
+            id: true,
+            areaId: true,
+            territoryId: true,
+            user: { select: { id: true, name: true } },
+          },
+        }),
       ]);
+    const srOf = new Map<string, { id: string; name: string; assignmentId: string }>();
+    for (const row of open) {
+      srOf.set((row.areaId ?? row.territoryId) as string, { ...row.user, assignmentId: row.id });
+    }
 
     const areaCount = new Map(byArea.map((row) => [row.areaId, row._count._all]));
     const routeCount = new Map(byRoute.map((row) => [row.routeId, row._count._all]));
@@ -397,6 +418,7 @@ export class TerritoryLevelsService {
       rows.filter(keep).map((row) => ({
         ...toLevelResponse(row),
         customerCount: counts.get(row.id) ?? 0,
+        sr: srOf.get(row.id) ?? null,
       }));
 
     return {

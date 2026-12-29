@@ -183,6 +183,8 @@ export class PageBooks {
       this.logins.set(who, user.email ?? '');
       this.passwords.set(who, user.password);
     }
+    // These pages are about money, not territory: the salesman here works in every area.
+    await data.grant(this.shop.id, 'salesman', 'territory.all');
 
     // --- The last day of fiscal year 2025-26 --------------------------------------------------
     await this.at(noon(LAST_YEAR));

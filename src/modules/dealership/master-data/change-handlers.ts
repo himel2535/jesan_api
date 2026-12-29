@@ -13,6 +13,7 @@ import {
   moneyStringOrNull,
   toDecimal,
 } from '../../../core/common/money';
+import { areasOfUser } from '../territory/territory-scope.service';
 import { DEALERSHIP_TYPE } from '../dealership.permissions';
 
 /**
@@ -177,6 +178,7 @@ export const customerChangeHandler: ChangeHandler = {
       select: {
         code: true,
         nameEn: true,
+        areaId: true,
         version: true,
         openingBalance: true,
         currentBalance: true,
@@ -184,6 +186,12 @@ export const customerChangeHandler: ChangeHandler = {
         isActive: true,
       },
     });
+    // A salesman works only with the customers of their own areas (phase 2):
+    // one outside reads like one that does not exist.
+    if (row && !ctx.permissions.has('territory.all')) {
+      const mine = await areasOfUser(tx, ctx.actorUserId);
+      if (!row.areaId || !mine.includes(row.areaId)) return null;
+    }
     return row
       ? {
           version: row.version,

@@ -123,9 +123,13 @@ import {
   MarketsController,
   RoutesController,
   TerritoriesController,
+  SrAssignmentsController,
+  TerritoryScopeController,
   TerritoryTreeController,
   ZonesController,
 } from './territory/territory.controller';
+import { SrAssignmentsService } from './territory/sr-assignments.service';
+import { TerritoryScope } from './territory/territory-scope.service';
 import { TerritoryLevelsService } from './territory/territory.service';
 
 @Module({
@@ -134,6 +138,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     ProductUnitsController,
     ProductCategoriesController,
     CustomerAreasController,
+    SrAssignmentsController,
+    TerritoryScopeController,
     TerritoryTreeController,
     ZonesController,
     TerritoriesController,
@@ -178,6 +184,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     CategoriesService,
     CustomerAreasService,
     TerritoryLevelsService,
+    SrAssignmentsService,
+    TerritoryScope,
     ProductsService,
     CustomersService,
     SuppliersService,

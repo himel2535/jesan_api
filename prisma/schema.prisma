@@ -36,6 +36,7 @@ model Business {
   customerAreas              CustomerArea[]
   zones                      Zone[]
   territories                Territory[]
+  srAssignments              SrAssignment[]
   routes                     Route[]
   markets                    Market[]
   products                   Product[]
@@ -113,6 +114,9 @@ model User {
   updatedZones             Zone[]                    @relation("updatedZones")
   createdTerritories       Territory[]               @relation("createdTerritories")
   updatedTerritories       Territory[]               @relation("updatedTerritories")
+  srAssignments            SrAssignment[]            @relation("srAssignments")
+  createdSrAssignments     SrAssignment[]            @relation("createdSrAssignments")
+  endedSrAssignments       SrAssignment[]            @relation("endedSrAssignments")
   createdRoutes            Route[]                   @relation("createdRoutes")
   updatedRoutes            Route[]                   @relation("updatedRoutes")
   createdMarkets           Market[]                  @relation("createdMarkets")
@@ -374,6 +378,8 @@ model CustomerArea {
   // Names are unique per business, case-insensitively (a lower(name_en) index
   // in the migration, which Prisma cannot express here).
   // Target of the composite foreign key from customers (same business only).
+  srAssignments SrAssignment[]
+
   @@unique([businessId, id])
   @@index([businessId, isActive, sortOrder])
   @@index([businessId, territoryId])
@@ -430,11 +436,12 @@ model Territory {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  zone     Zone?          @relation(fields: [businessId, zoneId], references: [businessId, id], onDelete: Restrict)
-  creator  User?          @relation("createdTerritories", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User?          @relation("updatedTerritories", fields: [updatedBy], references: [id], onDelete: Restrict)
-  areas    CustomerArea[]
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  zone          Zone?          @relation(fields: [businessId, zoneId], references: [businessId, id], onDelete: Restrict)
+  creator       User?          @relation("createdTerritories", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater       User?          @relation("updatedTerritories", fields: [updatedBy], references: [id], onDelete: Restrict)
+  areas         CustomerArea[]
+  srAssignments SrAssignment[]
 
   @@unique([businessId, id])
   @@index([businessId, isActive, sortOrder])
@@ -1887,4 +1894,42 @@ model LoanRepayment {
   @@index([businessId, entryDate(sort: Desc), id(sort: Desc)], map: "loan_repayments_business_date_idx")
   @@index([businessId, loanId, status], map: "loan_repayments_business_loan_idx")
   @@map("loan_repayments")
+}
+
+/// Which salesman (SR) is in charge of an area or of a whole territory, with
+/// history: an assignment is never deleted, it ends (ends_on). At most one
+/// open assignment per area and per territory (partial unique indexes in the
+/// migration); an area's own assignment wins over its territory's. CHECKs:
+/// exactly one of area/territory, ends_on not before starts_on.
+model SrAssignment {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  areaId      String?   @map("area_id") @db.Uuid
+  territoryId String?   @map("territory_id") @db.Uuid
+  /// Business dates (YYYY-MM-DD in the business's time zone).
+  startsOn    DateTime  @map("starts_on") @db.Date
+  endsOn      DateTime? @map("ends_on") @db.Date
+  endReason   String?   @map("end_reason") @db.VarChar(500)
+  createdBy   String?   @map("created_by") @db.Uuid
+  endedBy     String?   @map("ended_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business  Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  user      User          @relation("srAssignments", fields: [userId], references: [id], onDelete: Restrict)
+  area      CustomerArea? @relation(fields: [businessId, areaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  territory Territory?    @relation(fields: [businessId, territoryId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  creator   User?         @relation("createdSrAssignments", fields: [createdBy], references: [id], onDelete: Restrict)
+  ender     User?         @relation("endedSrAssignments", fields: [endedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  // A person's assignments (the scope of every request of a scoped user).
+  @@index([businessId, userId, endsOn])
+  @@index([businessId, areaId])
+  @@index([businessId, territoryId])
+  @@index([userId])
+  @@index([createdBy])
+  @@index([endedBy])
+  @@map("sr_assignments")
 }

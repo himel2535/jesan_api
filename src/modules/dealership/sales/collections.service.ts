@@ -14,6 +14,7 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { checkBusinessDate } from '../business-dates';
 import { Actor } from '../master-data/master-data.common';
+import { TerritoryScope } from '../territory/territory-scope.service';
 import { DealershipContext } from '../master-data/master-data.context';
 import { BusinessLedgerService } from '../accounts/business-ledger.service';
 import { CustomerAccounts } from './customer-accounts';
@@ -116,6 +117,7 @@ export class CollectionsService {
     private readonly businessLedger: BusinessLedgerService,
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
+    private readonly scope: TerritoryScope,
   ) {}
 
   async methods(access: BusinessAccess) {
@@ -165,7 +167,7 @@ export class CollectionsService {
           })
         : Promise.resolve(null),
     ]);
-    if (!customer) {
+    if (!customer || !(await this.scope.customerInScope(access, actor, customer.id))) {
       throw notFoundError('CUSTOMER_NOT_FOUND', 'Customer not found', 'customerId');
     }
     if (dto.orderId && order?.customerId !== customer.id) {
@@ -339,8 +341,11 @@ export class CollectionsService {
   }
 
   /** A customer's statement: every balance change, newest first, with the totals. */
-  async ledger(access: BusinessAccess, customerId: string, query: LedgerQueryDto) {
+  async ledger(access: BusinessAccess, customerId: string, query: LedgerQueryDto, actor: Actor) {
     const db = this.prisma.forBusiness(access.businessId);
+    if (!(await this.scope.customerInScope(access, actor, customerId))) {
+      throw notFoundError('CUSTOMER_NOT_FOUND', 'Customer not found');
+    }
     const where: Prisma.CustomerLedgerEntryWhereInput = {
       customerId,
       ...(query.from || query.to

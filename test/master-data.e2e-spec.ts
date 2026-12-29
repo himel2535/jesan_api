@@ -107,6 +107,10 @@ describe.skipIf(!hasDatabase)('dealership master data API', () => {
     await member('manager', 'manager', [shop.id]);
     await member('accountant', 'accountant', [shop.id]);
     await member('salesman', 'salesman', [shop.id]);
+    // The salesman here stands for staff without due access, in every area
+    // (areas: sr-assignments.e2e-spec.ts; the default salesman sees their dues).
+    await data.grant(shop.id, 'salesman', 'territory.all');
+    await data.revoke(shop.id, 'salesman', 'customer.due.view');
     await member('otherManager', 'manager', [other.id]);
 
     categoryId = (

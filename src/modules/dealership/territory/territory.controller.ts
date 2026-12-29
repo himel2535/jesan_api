@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
 import { ParseIdPipe } from '../../../core/errors';
 import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
@@ -24,6 +24,17 @@ import {
   ZoneCreatedResponse,
   ZoneResponse,
 } from './dto/responses';
+import {
+  CreateSrAssignmentDto,
+  EndSrAssignmentDto,
+  SalesmenResponse,
+  SrAssignmentListQueryDto,
+  SrAssignmentListResponse,
+  SrAssignmentResponse,
+  TerritoryScopeResponse,
+} from './dto/sr-assignments';
+import { SrAssignmentsService } from './sr-assignments.service';
+import { TerritoryScope } from './territory-scope.service';
 import { TerritoryLevelsService } from './territory.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
@@ -33,13 +44,22 @@ function actorOf(auth: AuthContext, request: AppRequest): Actor {
 /** The whole tree, every level in one read (the customer form and the tree page). */
 @Controller('b/:businessSlug/territory')
 export class TerritoryTreeController {
-  constructor(private readonly levels: TerritoryLevelsService) {}
+  constructor(
+    private readonly levels: TerritoryLevelsService,
+    private readonly scope: TerritoryScope,
+  ) {}
 
   @Get()
   @RequirePermission('territory.view')
   @SerializeWith(TerritoryTreeResponse)
-  tree(@CurrentAccess() access: BusinessAccess, @Query() query: TerritoryTreeQueryDto) {
-    return this.levels.tree(access, query.active);
+  async tree(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+    @Query() query: TerritoryTreeQueryDto,
+  ) {
+    const scope = await this.scope.areaIds(access, actorOf(auth, request));
+    return this.levels.tree(access, query.active, scope);
   }
 }
 
@@ -160,5 +180,69 @@ export class MarketsController {
     @Req() request: AppRequest,
   ) {
     return this.levels.update(access, 'market', id, body, actorOf(auth, request));
+  }
+}
+
+/** Which salesman is in charge of which area or territory (phase 2). */
+@Controller('b/:businessSlug/sr-assignments')
+export class SrAssignmentsController {
+  constructor(private readonly assignments: SrAssignmentsService) {}
+
+  @Get()
+  @RequirePermission('territory.view')
+  @SerializeWith(SrAssignmentListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: SrAssignmentListQueryDto) {
+    return this.assignments.list(access, query);
+  }
+
+  /** Members with the salesman role: who can be put in charge. */
+  @Get('salesmen')
+  @RequirePermission('sr.assign')
+  @SerializeWith(SalesmenResponse)
+  salesmen(@CurrentAccess() access: BusinessAccess) {
+    return this.assignments.salesmen(access);
+  }
+
+  @Post()
+  @RequirePermission('sr.assign')
+  @SerializeWith(SrAssignmentResponse)
+  create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateSrAssignmentDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.assignments.create(access, body, actorOf(auth, request));
+  }
+
+  @Post(':id/end')
+  @HttpCode(200)
+  @RequirePermission('sr.assign')
+  @SerializeWith(SrAssignmentResponse)
+  end(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: EndSrAssignmentDto,
+    @Req() request: AppRequest,
+  ) {
+    return this.assignments.end(access, id, body, actorOf(auth, request));
+  }
+}
+
+/** The areas the caller works in (a salesman: their own; everyone else: all). */
+@Controller('b/:businessSlug/territory-scope')
+export class TerritoryScopeController {
+  constructor(private readonly assignments: SrAssignmentsService) {}
+
+  @Get()
+  @RequirePermission('customer.view')
+  @SerializeWith(TerritoryScopeResponse)
+  scope(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
+  ) {
+    return this.assignments.scopeOf(access, actorOf(auth, request));
   }
 }

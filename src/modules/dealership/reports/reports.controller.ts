@@ -1,7 +1,7 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import { ParseIdPipe } from '../../../core/errors';
-import type { BusinessAccess } from '../../../core/common/request-context';
-import { CurrentAccess } from '../../../core/permissions/current.decorators';
+import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
+import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
 import { RequirePermission } from '../../../core/permissions/decorators';
 import { SerializeWith } from '../../../core/permissions/serialize/serialize.interceptor';
 import {
@@ -180,10 +180,12 @@ export class ReportsController {
   @SerializeWith(CustomerReportResponse)
   customerReport(
     @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: AppRequest,
     @Param('id', ParseIdPipe) id: string,
     @Query() query: PartyReportQueryDto,
   ) {
-    return this.partyReport.customer(access, id, query);
+    return this.partyReport.customer(access, id, query, { userId: auth.userId, ip: request.ip });
   }
 
   @Get('suppliers/:id')

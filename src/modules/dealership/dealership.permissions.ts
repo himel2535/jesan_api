@@ -14,6 +14,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'Territory',
   'Route',
   'Market',
+  'SrAssignment',
   'Product',
   'Customer',
   'Supplier',
@@ -65,7 +66,9 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'product.deactivate' },
     { key: 'customer.view', defaultRoles: ['manager', 'salesman', 'accountant'] },
     { key: 'customer.manage', defaultRoles: ['manager', 'salesman'] },
-    { key: 'customer.due.view', defaultRoles: ['manager', 'accountant'] },
+    // A salesman sees the dues of their own customers (phase 2): every read of
+    // a customer is limited to the person's areas unless they hold territory.all.
+    { key: 'customer.due.view', defaultRoles: ['manager', 'accountant', 'salesman'] },
     { key: 'customer.balance.edit' },
     { key: 'customer.deactivate' },
     // Territory tree (zone, territory, area, route, market): everyone who works
@@ -73,7 +76,13 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     // level is deactivated with customer.deactivate and a reason (owner level).
     { key: 'territory.view', defaultRoles: ['manager', 'salesman', 'accountant'] },
     { key: 'territory.manage', defaultRoles: ['manager'] },
-    { key: 'collection.create', defaultRoles: ['manager', 'accountant'] },
+    // Salesmen (SR) in charge of areas or territories (phase 2): who is in
+    // charge is the manager's call. territory.all: every area's customers;
+    // without it a person works only with the customers of their own areas.
+    { key: 'sr.assign', defaultRoles: ['manager'] },
+    { key: 'territory.all', defaultRoles: ['manager', 'accountant'] },
+    // The SR takes orders, delivers and collects (owner, 2026-12-29).
+    { key: 'collection.create', defaultRoles: ['manager', 'accountant', 'salesman'] },
     { key: 'collection.view', defaultRoles: ['manager', 'accountant'] },
     // Correcting or voiding a collection: owner level by default.
     { key: 'collection.edit' },
@@ -106,7 +115,7 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'sale.edit' },
     { key: 'sale.void' },
     { key: 'delivery.view', defaultRoles: ['manager'] },
-    { key: 'delivery.create', defaultRoles: ['manager'] },
+    { key: 'delivery.create', defaultRoles: ['manager', 'salesman'] },
     { key: 'delivery.edit' },
     { key: 'delivery.void' },
     // Deliver beyond the customer's credit limit when the business blocks it.

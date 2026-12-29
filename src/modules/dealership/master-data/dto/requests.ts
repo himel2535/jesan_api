@@ -144,6 +144,11 @@ export class CustomerListQueryDto {
   @IsIn(['true', 'false'])
   hasArea?: 'true' | 'false';
 
+  /** The customers of one salesman: of the areas (or territories) in their charge now. */
+  @IsOptional()
+  @IsUUID()
+  srId?: string;
+
   /** Grouped by area order by default; `newest` or `name` to override. */
   @IsOptional()
   @IsIn(CUSTOMER_SORTS)

@@ -185,7 +185,12 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | PATCH  | `/b/:businessSlug/routes/:id`                                                                                                         | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
 | POST   | `/b/:businessSlug/markets`                                                                                                            | হ্যাঁ                 | `territory.manage`                                                                                                      | 201                                               |
 | PATCH  | `/b/:businessSlug/markets/:id`                                                                                                        | হ্যাঁ                 | `territory.manage` (+ নিষ্ক্রিয়ে `customer.deactivate`)                                                                | 200                                               |
-| GET    | `/b/:businessSlug/customers?search=&active=&zoneId=&territoryId=&areaId=&routeId=&marketId=&hasArea=&sort=&page=`                     | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/sr-assignments?status=&userId=&areaId=&territoryId=&page=`                                                          | হ্যাঁ                 | `territory.view`                                                                                                        | 200                                               |
+| GET    | `/b/:businessSlug/sr-assignments/salesmen`                                                                                            | হ্যাঁ                 | `sr.assign`                                                                                                             | 200                                               |
+| POST   | `/b/:businessSlug/sr-assignments`                                                                                                     | হ্যাঁ                 | `sr.assign`                                                                                                             | 201                                               |
+| POST   | `/b/:businessSlug/sr-assignments/:id/end`                                                                                             | হ্যাঁ                 | `sr.assign`                                                                                                             | 200                                               |
+| GET    | `/b/:businessSlug/territory-scope`                                                                                                    | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
+| GET    | `/b/:businessSlug/customers?search=&active=&zoneId=&territoryId=&areaId=&routeId=&marketId=&hasArea=&srId=&sort=&page=`              | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | GET    | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.view`                                                                                                         | 200                                               |
 | POST   | `/b/:businessSlug/customers`                                                                                                          | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.due.view`)                                                                    | 201                                               |
 | PATCH  | `/b/:businessSlug/customers/:id`                                                                                                      | হ্যাঁ                 | `customer.manage` (+ বাকি/সীমায় `customer.balance.edit`, নিষ্ক্রিয়ে `customer.deactivate`)                                | 200                                               |
@@ -1010,6 +1015,56 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 `PATCH zones/:id`, `territories/:id` (+ `zoneId`, `null` = zone থেকে বের), `routes/:id` (+ `areaId`), `markets/:id` (+ `routeId`): `nameEn`, `nameBn`, `sortOrder`; নিষ্ক্রিয় করতে `{ "isActive": false, "reason": "..." }`। কিছু না বদলালে 400 `NOTHING_TO_CHANGE`। নতুন উপরের স্তর ওই ব্যবসার ও সক্রিয় হতে হবে। নিষ্ক্রিয় স্তর নতুন করে বাছা যায় না, তবে যেসব গ্রাহক আগে থেকে সেখানে, তারা থাকে।
 
 ত্রুটি: 409 `ZONE_NAME_DUPLICATE` / `TERRITORY_NAME_DUPLICATE` / `SALES_ROUTE_NAME_DUPLICATE` / `MARKET_NAME_DUPLICATE` (`nameEn`); 400 `ZONE_NOT_FOUND_OR_INACTIVE` (`zoneId`), `TERRITORY_NOT_FOUND_OR_INACTIVE` (`territoryId`), `AREA_NOT_FOUND_OR_INACTIVE` (`areaId`), `SALES_ROUTE_NOT_FOUND_OR_INACTIVE` (`routeId`); 409 `SALES_ROUTE_ALREADY_USED` (`areaId`), `MARKET_ALREADY_USED` (`routeId`); 404 `ZONE_NOT_FOUND` / `TERRITORY_NOT_FOUND` / `SALES_ROUTE_NOT_FOUND` / `MARKET_NOT_FOUND` (অন্য ব্যবসার id-তেও একই)। route-এর code-এ `SALES_ROUTE` কারণ `ROUTE_NOT_FOUND` আগে থেকেই "এমন API পথ নেই" অর্থে প্রকাশিত।
+
+### বিক্রয়কর্মী (SR) ও তাঁর এলাকা (নতুন ২০২৬-১২-২৯, phase 2)
+
+একজন বিক্রয়কর্মীকে (role `salesman`) এক বা একাধিক area বা territory-র দায়িত্ব দেওয়া যায়। territory দিলে তার সব area তাঁর, তবে ওই territory-র কোনো area আলাদা করে অন্য কাউকে দিলে সেই area তাঁর (area-র নিজের দায়িত্ব territory-র চেয়ে আগে)। একটা area বা territory-তে একসময়ে একজনই। দায়িত্ব শুরু ও শেষ হয় ব্যবসার "আজ"-এর তারিখে; পুরনো দায়িত্ব মোছে না, ইতিহাসে থাকে।
+
+**কে কী দেখে (territory scope):** `territory.all` (ডিফল্টে ম্যানেজার ও হিসাবরক্ষক; মালিক-স্তর সবসময়) থাকলে সব গ্রাহক। না থাকলে (ডিফল্টে বিক্রয়কর্মী) শুধু নিজের এলাকার গ্রাহক; কোনো দায়িত্ব না থাকলে **কোনো গ্রাহকই নয়**, area ছাড়া গ্রাহকও নয়। এর প্রভাব:
+
+- `GET customers` শুধু নিজের এলাকার; `GET customers/:id`, `customers/:id/ledger`, `reports/customers/:id`, `PATCH customers/:id` এলাকার বাইরের গ্রাহকে 404 `CUSTOMER_NOT_FOUND` (না-থাকা গ্রাহকের মতো)।
+- `POST customers`: `areaId` বাধ্যতামূলক (নইলে 400 `AREA_ID_REQUIRED`, `areaId`) এবং নিজের এলাকার হতে হবে (নইলে 400 `AREA_NOT_FOUND_OR_INACTIVE`)। `PATCH`-এ area বদলালেও একই; `areaId: null` 400 `AREA_ID_REQUIRED`।
+- `POST orders`: এলাকার বাইরের গ্রাহক 400 `CUSTOMER_NOT_FOUND_OR_INACTIVE` (`customerId`)। `POST collections`: 404 `CUSTOMER_NOT_FOUND` (`customerId`)। `POST deliveries`: বাইরের গ্রাহকের অর্ডার 404 `ORDER_NOT_FOUND` (`orderId`)।
+- গ্রাহকের সংশোধন-অনুরোধ (`entityType: "customer"`): বাইরের গ্রাহক 404 `RECORD_NOT_FOUND`।
+- `GET territory`: গ্রাহকের সংখ্যা শুধু নিজের এলাকার; `customersWithoutArea` 0।
+
+**বিক্রয়কর্মীর ডিফল্ট অনুমতিতে যোগ (বদল ২০২৬-১২-২৯):** `delivery.create`, `collection.create`, `customer.due.view` (নিজের গ্রাহকের বাকি দেখা; ফলে গ্রাহক তৈরির সময় প্রারম্ভিক বাকি দেওয়াও যায়)। আগে থেকে চলা ব্যবসায় migration এগুলো যোগ করে (`audit_logs`-এ `role_permissions.updated`); মালিক রোলের ছকে সরাতে পারেন। নতুন অনুমতি: `sr.assign` (দায়িত্ব দেওয়া ও শেষ করা; ডিফল্টে ম্যানেজার), `territory.all` (সব এলাকা; ডিফল্টে ম্যানেজার, হিসাবরক্ষক)।
+
+`GET territory-scope` (`customer.view`) → 200, ফর্মে area বাছাইয়ের জন্য: `all: true` হলে `areaIds` খালি (সব area), নইলে নিজের area-গুলো।
+
+```json
+{ "all": false, "areaIds": ["0196f3a0-0000-7000-8000-000000000001"] }
+```
+
+`GET sr-assignments/salesmen` (`sr.assign`) → 200, দায়িত্ব দেওয়ার মতো সক্রিয় বিক্রয়কর্মী, নামের ক্রমে: `{ "items": [{ "id": "…", "name": "Karim" }] }`।
+
+`GET sr-assignments?status=open|ended|all&userId=&areaId=&territoryId=&page=` (`territory.view`; ডিফল্ট `open`) → 200, প্রতি পাতায় ১০, শেষেরটা আগে:
+
+```json
+{
+  "items": [
+    {
+      "id": "…",
+      "user": { "id": "…", "name": "Karim" },
+      "area": null,
+      "territory": { "id": "…", "nameEn": "Bhairab Territory", "nameBn": "ভৈরব টেরিটরি" },
+      "startsOn": "2026-12-29",
+      "endsOn": null,
+      "endReason": null,
+      "createdAt": "2026-12-29T08:00:00.000Z"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 10
+}
+```
+
+`POST sr-assignments` (`sr.assign`) `{ userId, areaId? , territoryId?, replace? }` → 201, উপরের একটা item। `areaId` ও `territoryId`-এর ঠিক একটা দিতে হবে (নইলে 400 `SR_TARGET_INVALID`)। অন্য কারো দায়িত্বে থাকলে 409 `AREA_ALREADY_ASSIGNED` (`areaId`) / `TERRITORY_ALREADY_ASSIGNED` (`territoryId`); `replace: true` দিলে আগের জনের দায়িত্ব আজ শেষ হয় (`endReason: "Handed over"`) ও নতুনজনের শুরু, একই transaction-এ। একই জন আগে থেকেই থাকলে 409 `SR_ASSIGNMENT_DUPLICATE` (`userId`)। বিক্রয়কর্মী নন, নিষ্ক্রিয়, বা এই ব্যবসার নন: 400 `SR_NOT_FOUND_OR_INACTIVE` (`userId`); area বা territory নেই বা নিষ্ক্রিয়: 400 `AREA_NOT_FOUND_OR_INACTIVE` / `TERRITORY_NOT_FOUND_OR_INACTIVE`।
+
+`POST sr-assignments/:id/end` (`sr.assign`) `{ reason? }` (৩–৫০০ অক্ষর) → 200, শেষ হওয়া item। নেই বা অন্য ব্যবসার: 404 `SR_ASSIGNMENT_NOT_FOUND`; আগেই শেষ: 409 `SR_ASSIGNMENT_ALREADY_ENDED`। দায়িত্ব দেওয়া ও শেষ `audit_logs`-এ (`sr_assignment.created` / `sr_assignment.ended`)।
+
+**উত্তরে SR:** `GET territory`-র প্রতিটা territory ও area-তে `sr` (`{ id, name, assignmentId }` বা `null`, ওই স্তরের নিজের দায়িত্ব); গ্রাহকের উত্তরে `sr` (`{ id, name }` বা `null`: area-র নিজের, না থাকলে তার territory-র বিক্রয়কর্মী)। `GET customers?srId=` সেই বিক্রয়কর্মীর এলাকার গ্রাহক।
 
 ### পণ্য
 
@@ -4041,6 +4096,14 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | `TERRITORY_NOT_FOUND`                                                                             | 404       | -                                                                        | territory নেই বা এই ব্যবসার নয় (PATCH `territories/:id`)                                                                                             |
 | `SALES_ROUTE_NOT_FOUND`                                                                           | 404       | -                                                                        | route নেই বা এই ব্যবসার নয় (PATCH `routes/:id`)                                                                                                      |
 | `MARKET_NOT_FOUND`                                                                                | 404       | -                                                                        | market নেই বা এই ব্যবসার নয় (PATCH `markets/:id`)                                                                                                    |
+| `SR_TARGET_INVALID`                                                                               | 400       | -                                                                        | SR-এর দায়িত্বে `areaId` ও `territoryId`-এর ঠিক একটা নয়                                                                                              |
+| `SR_NOT_FOUND_OR_INACTIVE`                                                                        | 400       | `userId`                                                                 | দায়িত্ব যাঁকে দেওয়া হচ্ছে তিনি এই ব্যবসার সক্রিয় বিক্রয়কর্মী নন                                                                                   |
+| `AREA_ALREADY_ASSIGNED`                                                                           | 409       | `areaId`                                                                 | area অন্য বিক্রয়কর্মীর দায়িত্বে; হস্তান্তরে `replace: true`                                                                                         |
+| `TERRITORY_ALREADY_ASSIGNED`                                                                      | 409       | `territoryId`                                                            | territory অন্য বিক্রয়কর্মীর দায়িত্বে; হস্তান্তরে `replace: true`                                                                                    |
+| `SR_ASSIGNMENT_DUPLICATE`                                                                         | 409       | `userId`                                                                 | একই বিক্রয়কর্মী আগে থেকেই এই area বা territory-র দায়িত্বে                                                                                           |
+| `SR_ASSIGNMENT_NOT_FOUND`                                                                         | 404       | -                                                                        | দায়িত্বের রেকর্ড নেই বা এই ব্যবসার নয়                                                                                                               |
+| `SR_ASSIGNMENT_ALREADY_ENDED`                                                                     | 409       | -                                                                        | দায়িত্ব আগেই শেষ হয়েছে                                                                                                                              |
+| `AREA_ID_REQUIRED`                                                                                | 400       | `areaId`                                                                 | সব এলাকার অনুমতি (`territory.all`) ছাড়া গ্রাহক তৈরি বা বদলে area বাধ্যতামূলক                                                                         |
 | `UNIT_UNKNOWN`                                                                                    | 400       | `unitKey`                                                                | ব্যবসার Settings-এ এই একক নেই                                                                                                                        |
 | `PRODUCT_NOT_FOUND`                                                                               | 404       | -                                                                        | পণ্য নেই (বা অন্য ব্যবসার)                                                                                                                             |
 | `CATEGORY_NOT_FOUND`                                                                              | 404       | -                                                                        | ক্যাটাগরি নেই (বা অন্য ব্যবসার)                                                                                                                        |

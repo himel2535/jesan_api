@@ -12,6 +12,7 @@ export const LEFT_OUT_OF_BACKUP: Partial<Record<TenantModel, string>> = {
   InventoryBatchEvent: 'the inner working of FIFO costing; the batches left are listed',
   DeliveryItemAllocation: 'the inner working of FIFO costing; the cost is on each delivery line',
   InventoryBackfillRun: 'a technical log of one-time repairs',
+  SrAssignment: 'who is in charge of which area: staff organisation, not money or stock',
 };
 
 /**

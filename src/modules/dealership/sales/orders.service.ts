@@ -14,6 +14,7 @@ import {
 } from '../../../core/numbering/document-counter.service';
 import { checkBusinessDate } from '../business-dates';
 import { Actor, PAGE_SIZE } from '../master-data/master-data.common';
+import { TerritoryScope } from '../territory/territory-scope.service';
 import { DealershipContext } from '../master-data/master-data.context';
 import { fitsUnit, lineTotalOf } from '../purchases/purchases.service';
 import { quantityString } from '../stock/stock-ledger';
@@ -145,6 +146,7 @@ export class OrdersService {
     private readonly accounts: CustomerAccounts,
     private readonly audit: AuditService,
     private readonly changes: ChangeRequestsService,
+    private readonly scope: TerritoryScope,
   ) {}
 
   async create(
@@ -197,7 +199,9 @@ export class OrdersService {
         select: { id: true, isActive: true, unitKey: true },
       }),
     ]);
-    if (!customer?.isActive) {
+    // A salesman orders only for the customers of their own areas (phase 2);
+    // one outside reads like one that does not exist.
+    if (!customer?.isActive || !(await this.scope.customerInScope(access, actor, customer.id))) {
       throw badRequest(
         'CUSTOMER_NOT_FOUND_OR_INACTIVE',
         'Customer not found or inactive',
