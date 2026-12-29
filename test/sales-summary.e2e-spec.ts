@@ -130,18 +130,23 @@ describe.skipIf(!hasDatabase)('sales page cards', () => {
       return { groups: Object.keys(answer).sort(), queries: queries.length };
     };
     await read('sale.view.all'); // the business settings are read (and kept) the first time
-    // The ten calls it stands for took 62 queries.
-    expect(await read('sale.view.all', 'delivery.view', 'report.view')).toEqual({
+    // The ten calls it stands for took 62 queries. A manager sees every area (`territory.all`).
+    expect(await read('sale.view.all', 'territory.all', 'delivery.view', 'report.view')).toEqual({
       groups: ['deliveries', 'orders', 'sales'],
       queries: 3,
     });
     expect(await read('sale.view.own')).toEqual({ groups: ['orders'], queries: 1 });
-    expect(await read('sale.view.all', 'delivery.view')).toEqual({
+    expect(await read('sale.view.all', 'territory.all', 'delivery.view')).toEqual({
       groups: ['deliveries', 'orders'],
       queries: 2,
     });
-    expect(await read('sale.view.all', 'report.view')).toEqual({
+    expect(await read('sale.view.all', 'territory.all', 'report.view')).toEqual({
       groups: ['orders', 'sales'],
+      queries: 3,
+    });
+    // Without it the orders card counts their own areas: one more read, for those areas.
+    expect(await read('sale.view.all', 'delivery.view')).toEqual({
+      groups: ['deliveries', 'orders'],
       queries: 3,
     });
   });

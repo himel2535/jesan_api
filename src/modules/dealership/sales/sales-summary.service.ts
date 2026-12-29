@@ -49,7 +49,7 @@ export class SalesSummaryService {
 
   async read(access: BusinessAccess, actor: Actor) {
     // Refuses a caller who may see no orders; limits a salesman to their own.
-    const visible = this.orders.visibility(access, actor);
+    const visible = await this.orders.visibility(access, actor);
     const maySales = access.permissions.has('report.view');
     const mayDeliveries = access.permissions.has('delivery.view');
     const { timezone } = await this.context.config(access.businessId);

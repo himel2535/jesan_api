@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { BusinessAccess } from '../../../core/common/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
+import { badRequest } from '../../../core/errors';
 import { Actor } from '../master-data/master-data.common';
 
 type Db = ReturnType<PrismaService['forBusiness']>;
@@ -40,6 +41,16 @@ export async function areasOfUser(client: ScopeReader, userId: string): Promise<
     for (const area of areas) if (!taken.has(area.id)) areaIds.add(area.id);
   }
   return [...areaIds];
+}
+
+/** The role key of a salesman (SR): global roles, granted per business. */
+export const SALESMAN_ROLE = 'salesman';
+
+/** Where a sale counts (phase 3): a place and the salesman, as kept on the record. */
+export interface SalePlace {
+  srId: string | null;
+  areaId: string | null;
+  territoryId: string | null;
 }
 
 /** Every area (`null`), or only these areas (a salesman's scope; may be empty). */
@@ -103,6 +114,70 @@ export class TerritoryScope {
       .forBusiness(access.businessId)
       .salesOrder.findUnique({ where: { id: orderId }, select: { customerId: true } });
     return order !== null && this.customerInScope(access, actor, order.customerId);
+  }
+
+  /**
+   * The list filter for records that keep their salesman and area (orders,
+   * deliveries, collections; phase 3): `{}` with `territory.all`, else the
+   * person's own records and those of their areas now.
+   */
+  async recordWhere(
+    access: BusinessAccess,
+    actor: Actor,
+  ): Promise<{ OR?: ({ srId: string } | { areaId: { in: string[] } })[] }> {
+    const scope = await this.areaIds(access, actor);
+    if (scope === null) return {};
+    return { OR: [{ srId: actor.userId }, { areaId: { in: scope } }] };
+  }
+
+  /** The customer's area and territory now, and the salesman in charge of that area. */
+  async placeOfCustomer(client: Client, customerId: string): Promise<SalePlace> {
+    const customer = await client.customer.findUnique({
+      where: { id: customerId },
+      select: { areaId: true },
+    });
+    if (!customer?.areaId) return { srId: null, areaId: null, territoryId: null };
+    const [area, srs] = await Promise.all([
+      client.customerArea.findUnique({
+        where: { id: customer.areaId },
+        select: { territoryId: true },
+      }),
+      this.srOfAreas(client, [customer.areaId]),
+    ]);
+    return {
+      srId: srs.get(customer.areaId)?.id ?? null,
+      areaId: customer.areaId,
+      territoryId: area?.territoryId ?? null,
+    };
+  }
+
+  /**
+   * The salesman a new order or collection counts for. A salesman's own work
+   * counts for them (naming anyone else: 400 `SR_ID_NOT_ALLOWED`). Anyone
+   * else may name an active salesman of the business (400
+   * `SR_NOT_FOUND_OR_INACTIVE`); otherwise `fallback` decides.
+   */
+  async saleSr(
+    access: BusinessAccess,
+    actor: Actor,
+    requested: string | undefined,
+    fallback: string | null,
+  ): Promise<string | null> {
+    if (access.role?.key === SALESMAN_ROLE) {
+      if (requested && requested !== actor.userId) {
+        throw badRequest('SR_ID_NOT_ALLOWED', 'A salesman records their own work', 'srId');
+      }
+      return actor.userId;
+    }
+    if (!requested) return fallback;
+    const member = await this.prisma.client.userBusinessAccess.findUnique({
+      where: { userId_businessId: { userId: requested, businessId: access.businessId } },
+      select: { role: { select: { key: true } }, user: { select: { isActive: true } } },
+    });
+    if (member?.role.key !== SALESMAN_ROLE || !member.user.isActive) {
+      throw badRequest('SR_NOT_FOUND_OR_INACTIVE', 'Not an active salesman here', 'srId');
+    }
+    return requested;
   }
 
   /**
