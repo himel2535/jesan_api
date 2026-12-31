@@ -4216,7 +4216,7 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 - **`POST batch`** (`salary.payment.create`): `{ "periodMonth", "method", "accountId"?, "paymentDate"?, "items": [{ "employeeId", "amount", "method"?, "accountId"?, "note"? }] }` (১–১০০ জন) → `{ created, payments: [...] }`। **একটাই transaction**: একটা লাইনেও ভুল থাকলে কেউই লেখা হয় না। লাইনে `method` না দিলে উপরেরটা চলে। এক `Idempotency-Key` পুরো run-এর জন্য।
 - **`POST :id/void`** (`salary.payment.void` + `reason`) → 200: পরিশোধ, তার খরচ আর ledger-এর লাইন একসাথে বাতিল হয়। কিছুই মোছা হয় না; বাতিল সারি তালিকায় থাকে (`?status=void`), কোনো যোগে নয়।
 
-পরিশোধের ঘর: `{ id, code, employee: { id, code, name, designation }, periodMonth, paymentDate, method, account: { id, name } | null, amount, agreedSalary, note, status, version, expenseId, createdBy, createdAt, voidedAt, voidReason, voidedBy, updatedAt }`।
+পরিশোধের ঘর: `{ id, code, employee: { id, code, name, designation }, periodMonth, paymentDate, method, account: { id, channel, bankName, accountName, numberLast4 } | null, amount, agreedSalary, note, status, version, expenseId, createdBy, createdAt, voidedAt, voidReason, voidedBy, updatedAt }`।
 
 ### সংশোধনের অনুরোধ: বেতন পরিশোধ
 
