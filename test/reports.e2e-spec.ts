@@ -85,7 +85,7 @@ describe.skipIf(!hasDatabase)('reports', () => {
   let categoryId: string;
   let productId: string;
   let customerId: string;
-  let salary: string;
+  let electricity: string;
 
   const who = (name: string) => as[name] ?? {};
   const path = (suffix: string) => `/b/${shop.slug}/${suffix}`;
@@ -155,10 +155,12 @@ describe.skipIf(!hasDatabase)('reports', () => {
     await post('owner', 'collections', { customerId, method: 'cash', amount: '5000' }).expect(201);
     const seeded = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    salary = seeded.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
-    await post('owner', 'expenses', { categoryId: salary, method: 'cash', amount: '800' }).expect(
-      201,
-    );
+    electricity = seeded.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
+    await post('owner', 'expenses', {
+      categoryId: electricity,
+      method: 'cash',
+      amount: '800',
+    }).expect(201);
   });
 
   afterAll(async () => {
@@ -504,7 +506,7 @@ describe.skipIf(!hasDatabase)('reports', () => {
       )
     ).body as ExpensesReportBody;
     expect(byCategory.groupBy).toBe('category');
-    expect(byCategory.items.some((row) => row.label === 'Salary')).toBe(true);
+    expect(byCategory.items.some((row) => row.label === 'Electricity')).toBe(true);
 
     const byMonth = (
       await get(

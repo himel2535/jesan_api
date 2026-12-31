@@ -134,7 +134,7 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
     ).id;
     const categories = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    const salary = categories.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    const electricity = categories.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
 
     async function sell(date: string, quantity: string) {
       const order = (
@@ -174,12 +174,12 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
     }).expect(201);
     await post('collections', { customerId, method: 'cash', amount: '5000' }).expect(201);
     await post('expenses', {
-      categoryId: salary,
+      categoryId: electricity,
       method: 'cash',
       amount: '1000',
       expenseDate: YESTERDAY,
     }).expect(201);
-    await post('expenses', { categoryId: salary, method: 'cash', amount: '800' }).expect(201);
+    await post('expenses', { categoryId: electricity, method: 'cash', amount: '800' }).expect(201);
     await post('commission-entries', {
       amount: '500',
       receivedDate: YESTERDAY,

@@ -136,10 +136,18 @@ try {
   for (const business of needCategories.rows) {
     for (const [index, category] of expenseCategoriesFor(business.config).entries()) {
       await client.query(
-        `INSERT INTO expense_categories (id, business_id, name_en, name_bn, sort_order, updated_at)
-         VALUES ($1, $2, $3, $4, $5, now())
+        `INSERT INTO expense_categories
+           (id, business_id, name_en, name_bn, sort_order, system_key, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now())
          ON CONFLICT (business_id, name_en) DO NOTHING`,
-        [uuidv7(), business.id, category.nameEn, category.nameBn, index + 1],
+        [
+          uuidv7(),
+          business.id,
+          category.nameEn,
+          category.nameBn,
+          index + 1,
+          category.systemKey ?? null,
+        ],
       );
       created += 1;
     }

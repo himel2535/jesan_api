@@ -313,6 +313,15 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST   | `/b/:businessSlug/employees/:id/salary`                                                                                               | হ্যাঁ                 | `employee.salary.view` + `employee.salary.edit` + `reason`                                                              | 201                                               |
 | POST   | `/b/:businessSlug/employees/:id/deactivate`                                                                                           | হ্যাঁ                 | `employee.view` + `employee.deactivate` + `reason`                                                                      | 201                                               |
 | POST   | `/b/:businessSlug/employees/:id/activate`                                                                                             | হ্যাঁ                 | `employee.view` + `employee.deactivate` + `reason`                                                                      | 201                                               |
+| GET    | `/b/:businessSlug/salary-payments?employeeId=&periodMonth=&method=&status=&from=&to=&page=&all=`                                       | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/salary-payments/methods`                                                                                            | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/salary-payments/summary?periodMonth=`                                                                               | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/salary-payments/month?periodMonth=&designationId=&page=`                                                             | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/salary-payments/monthly?year=` বা `?fiscalYear=`                                                                    | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| GET    | `/b/:businessSlug/salary-payments/:id`                                                                                                | হ্যাঁ                 | `salary.payment.view`                                                                                                   | 200                                               |
+| POST   | `/b/:businessSlug/salary-payments`                                                                                                    | হ্যাঁ                 | `salary.payment.create` (`Idempotency-Key` ঐচ্ছিক)                                                                      | 201 / 201 (`created:false`)                       |
+| POST   | `/b/:businessSlug/salary-payments/batch`                                                                                              | হ্যাঁ                 | `salary.payment.create` (`Idempotency-Key` ঐচ্ছিক)                                                                      | 201 / 201 (`created:false`)                       |
+| POST   | `/b/:businessSlug/salary-payments/:id/void`                                                                                           | হ্যাঁ                 | `salary.payment.void` + `reason`                                                                                        | 200                                               |
 
 `/b/:businessSlug/...` পথে আগে যাচাই হয় ইউজার ওই ব্যবসায় ঢুকতে পারেন কি না, তারপর অনুমতি। অজানা ব্যবসা আর ঢোকার অনুমতি নেই, দুটোই একই 403।
 
@@ -2745,7 +2754,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 
 ব্যবসা-ভিত্তিক তালিকা (বেতন, ভাড়া, বিদ্যুৎ, যানবাহন ও জ্বালানি, আপ্যায়ন, অন্যান্য — ব্যবসার Settings-এ বদলানো যায়)। মোছা নেই, শুধু নিষ্ক্রিয় (কারণ বাধ্যতামূলক); ইতিমধ্যে বসানো খরচ তার ধরন দেখাতেই থাকে।
 
-**`GET expense-categories?active=`** (`expense.view`): তালিকা পাতাভাগ ছাড়া (ধরন অল্প, মাস্টার ডেটার ক্যাটাগরির মতো)।
+**`GET expense-categories?active=`** (`expense.view`): তালিকা পাতাভাগ ছাড়া (ধরন অল্প, মাস্টার ডেটার ক্যাটাগরির মতো)। প্রতিটা সারিতে `isSystem` আছে: `true` মানে ধরনটা অন্য module-এর নিজের (এখন শুধু বেতন, §১৪-ছ) — খরচের ফর্মে সেটা দেখানো যাবে না, কিন্তু ফিল্টার ও রিপোর্টে অন্য ধরনের মতোই থাকে।
 
 **`POST expense-categories`** (`expense.category.manage`):
 
@@ -2753,7 +2762,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 { "nameEn": "Office supplies", "nameBn": "অফিস সরঞ্জাম", "sortOrder": 7 }
 ```
 
-**`PATCH expense-categories/:id`** (`expense.category.manage`): নাম বা `sortOrder` বদলাতে `reason` লাগে না; `isActive` বদলাতে `reason` (৩–৫০০ অক্ষর) বাধ্যতামূলক।
+**`PATCH expense-categories/:id`** (`expense.category.manage`): নাম বা `sortOrder` বদলাতে `reason` লাগে না; `isActive` বদলাতে `reason` (৩–৫০০ অক্ষর) বাধ্যতামূলক। `isSystem: true` ধরনের নাম বদলানো যায়, নিষ্ক্রিয় করা যায় না (400 `EXPENSE_CATEGORY_RESERVED`) — তাহলে ওই module-এর বসানোর জায়গা থাকত না। সংরক্ষিত ধরনে সাধারণ খরচ বসানো বা সরানোও একই code-এ আটকায়।
 
 ### খরচ
 
@@ -4190,6 +4199,48 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 | `REASON_REQUIRED`                            | 400    | `reason`          | বেতন বদল, নিষ্ক্রিয় বা সক্রিয় করায় কারণ নেই                    |
 | `NOTHING_TO_CHANGE`                          | 400    | —                 | একই মান আবার পাঠানো                                         |
 
+### বেতন পরিশোধ: `b/:businessSlug/salary-payments` (নতুন ২০২৬-১২-৩১)
+
+**একটা পরিশোধ মানেই একটা খরচ।** প্রতিটা সক্রিয় `salary_payments` সারির সঙ্গে একই transaction-এ একটা `expenses` সারি তৈরি হয় — ব্যবসার সংরক্ষিত "Salary / বেতন" খরচের ধরনে — আর ledger-এর লাইন ওই খরচের সঙ্গেই ঝোলে। তাই বেতন আপনা থেকেই ক্যাশবুক, তহবিল (ও "টাকা নেই" বাধা), ব্যালেন্স শিট, খরচ ও মুনাফার সব রিপোর্টে গোনা হয়; টাকার জন্য দ্বিতীয় কোনো পথ নেই, অথচ ধরনটা আলাদা বলে রিপোর্টে বেতন আলাদা লাইনেই দেখা যায়।
+
+- **সংরক্ষিত ধরন।** `expense_categories.system_key = 'salary'` যে ধরনে, সেটা payroll-এর। `GET expense-categories`-এ সেটা `isSystem: true` হয়ে আসে, সাধারণ খরচের ফর্মে দেওয়া যায় না (400 `EXPENSE_CATEGORY_RESERVED`), অন্য খরচ ওই ধরনে সরানোও যায় না, আর নিষ্ক্রিয় করা যায় না। ব্যবসার শুরুর তালিকায় "Salary" থাকলে সেটাই সংরক্ষিত হয় (seed ও migration); না থাকলে প্রথম পরিশোধের সময় "Salary / বেতন" নামে একটা তৈরি হয়।
+- **ওই খরচ একা সংশোধন বা বাতিল হয় না** (409 `EXPENSE_FROM_SALARY`): পরিশোধটাই সংশোধন বা বাতিল করতে হয়, তাতে খরচ ও ledger একসাথে নড়ে।
+- **অঙ্ক মন মতো।** `amount` ধার্য বেতনের সমান হতে হয় না — অগ্রিম, আংশিক বা বেশি, সবই চলে। যা ধার্য ছিল, তা `agreedSalary`-তে সারিতেই রাখা হয়, তাই পরে বেতন বাড়লেও আগের মাস বদলায় না।
+- **`periodMonth` (`YYYY-MM`) কোন মাসের বেতন**, কোন মাসে দেওয়া হলো তা নয় (`paymentDate`)। এক মাসে একাধিকবার দেওয়া যায় (আংশিক), কোনো বাধা নেই।
+- **`GET`** → `{ items: [পরিশোধের ঘর], page, pageSize, total }`; `?all=true`-তে ছাপার জন্য সব সারি + `totalAmount` (সক্রিয় সারির যোগ)।
+- **`GET methods`** → `{ items: [...] }` — ব্যবসার `config.expenseMethods`, খরচের মতোই।
+- **`GET summary?periodMonth=`** → `{ periodMonth?, totalPaid, paymentCount, employeeCount, totalAgreed, totalRemaining }`। `totalAgreed` = এখনকার সব সক্রিয় কর্মচারীর ধার্য বেতনের যোগ; `totalRemaining` কখনো ঋণাত্মক হয় না (ধার্যের বেশি দেওয়া দেনা নয়)। `periodMonth` ছাড়া সব সময়ের যোগ।
+- **`GET month?periodMonth=&designationId=&page=`** → `{ periodMonth, items: [{ employee: { id, code, name, designation }, agreedSalary, paidThisMonth, remaining, paymentCount }], page, pageSize, total }`। শুধু সক্রিয় কর্মচারী; `periodMonth` না দিলে ব্যবসার সময়-অঞ্চলের চলতি মাস। মাসিক পরিশোধের পর্দা এটা দিয়েই বানানো (পাতায় ১০ জন)।
+- **`GET monthly?year=` / `?fiscalYear=`** → `{ year | fiscalYear, months: [{ month, totalAmount, paymentCount }] (১২টা, খালি মাসও), totalAmount }`। দুটো একসাথে দিলে 400 `FISCAL_YEAR_NOT_ALLOWED`।
+- **`POST`** (`salary.payment.create`): `{ "employeeId", "periodMonth", "amount" (> 0, স্ট্রিং), "method", "accountId"?, "paymentDate"? (ডিফল্ট আজ), "note"? }` → `{ created, payment }`। `Idempotency-Key` দিলে একই key-তে দ্বিতীয়বার কিছু লেখা হয় না (`created: false`)।
+- **`POST batch`** (`salary.payment.create`): `{ "periodMonth", "method", "accountId"?, "paymentDate"?, "items": [{ "employeeId", "amount", "method"?, "accountId"?, "note"? }] }` (১–১০০ জন) → `{ created, payments: [...] }`। **একটাই transaction**: একটা লাইনেও ভুল থাকলে কেউই লেখা হয় না। লাইনে `method` না দিলে উপরেরটা চলে। এক `Idempotency-Key` পুরো run-এর জন্য।
+- **`POST :id/void`** (`salary.payment.void` + `reason`) → 200: পরিশোধ, তার খরচ আর ledger-এর লাইন একসাথে বাতিল হয়। কিছুই মোছা হয় না; বাতিল সারি তালিকায় থাকে (`?status=void`), কোনো যোগে নয়।
+
+পরিশোধের ঘর: `{ id, code, employee: { id, code, name, designation }, periodMonth, paymentDate, method, account: { id, name } | null, amount, agreedSalary, note, status, version, expenseId, createdBy, createdAt, voidedAt, voidReason, voidedBy, updatedAt }`।
+
+### সংশোধনের অনুরোধ: বেতন পরিশোধ
+
+`entityType: "salary_payment"` — বদলানো যায় `amount`, `paymentDate`, `periodMonth`, `method`, `accountId`, `note` (সবগুলোরই সরাসরি অনুমতি `salary.payment.edit`, দেখতে `salary.payment.view`); বাতিল `salary.payment.void`। অনুমোদনে পরিশোধ ও তার খরচ একসাথে বদলায়, আর ledger-এর লাইন restate হয় (টাকা পুরনো নগদ/ব্যাংকের খোপ থেকে সরে নতুনটায় গোনা হয়)।
+
+### ত্রুটি (বেতন পরিশোধ)
+
+| code                            | status | field                      | কখন                                                               |
+| ------------------------------- | ------ | -------------------------- | ----------------------------------------------------------------- |
+| `SALARY_PAYMENT_NOT_FOUND`      | 404    | —                          | নেই, বা অন্য ব্যবসার id                                             |
+| `SALARY_PAYMENT_ALREADY_VOID`   | 409    | —                          | আগেই বাতিল হওয়া পরিশোধ আবার বাতিল বা সংশোধন                         |
+| `EMPLOYEE_NOT_FOUND_OR_INACTIVE`| 400    | `employeeId` / `items.N.employeeId` | কর্মচারী নেই, বা অন্য ব্যবসার id                           |
+| `EMPLOYEE_DUPLICATE`            | 400    | `items.N.employeeId`       | একই মানুষ একই run-এ দুইবার                                         |
+| `AMOUNT_TOO_SMALL`              | 400    | `amount` / `items.N.amount`| শূন্য বা তার কম                                                    |
+| `PERIOD_MONTH_INVALID`          | 400    | `periodMonth`              | `YYYY-MM` নয় (যেমন `2026-13`)                                      |
+| `SALARY_METHOD_UNKNOWN`         | 400    | `method` / `items.N.method`| ব্যবসার `expenseMethods`-এ নেই                                      |
+| `SALARY_BATCH_EMPTY`            | 400    | `items`                    | কাউকে দেওয়া হয়নি                                                   |
+| `SALARY_BATCH_TOO_LARGE`        | 400    | `items`                    | ১০০ জনের বেশি এক অনুরোধে                                            |
+| `PAYMENT_DATE_INVALID` / `_IN_FUTURE` / `_TOO_OLD` | 400 | `paymentDate` | ভুল, ভবিষ্যতের, বা অনুমোদিত সীমার চেয়ে পুরনো তারিখ |
+| `PAYMENT_ACCOUNT_NOT_FOUND_OR_INACTIVE` | 400 | `accountId` / `items.N.accountId` | অ্যাকাউন্ট এই ব্যবসার নয়, নিষ্ক্রিয়, বা ভুল চ্যানেলের |
+| `EXPENSE_CATEGORY_RESERVED`     | 400    | `categoryId` / `isActive`  | সংরক্ষিত ধরনে সাধারণ খরচ, বা সেটা নিষ্ক্রিয় করার চেষ্টা                |
+| `EXPENSE_FROM_SALARY`           | 409    | —                          | বেতনের খরচ একা সংশোধন বা বাতিলের চেষ্টা                              |
+| `FUND_INSUFFICIENT`             | 409    | —                          | তহবিলে টাকা নেই (ব্যবসার "টাকা নেই" বাধা চালু থাকলে)                   |
+
 ---
 
 ## ১৫. ত্রুটির রূপ ও কোড
@@ -4536,10 +4587,14 @@ Retry-After: 60
 | `employee.salary.edit`        | dealership |            |         |            |          | ধার্য বেতন বসানো সরাসরি বা অনুমোদন (কারণসহ)                                                                                     |
 | `employee.deactivate`         | dealership |            |         |            |          | কর্মচারী ও পদবি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
 | `employee.designation.manage` | dealership |            | ✓       |            |          | পদবি তৈরি ও বদল                                                                                                               |
+| `salary.payment.view`         | dealership |            | ✓       | ✓          |          | দেওয়া বেতনের তালিকা, সারাংশ, মাস ও চার্ট দেখা                                                                                    |
+| `salary.payment.create`       | dealership |            |         | ✓          |          | বেতন পরিশোধ করা (একক বা মাসের পুরো run)                                                                                         |
+| `salary.payment.edit`         | dealership |            |         |            |          | পরিশোধ সংশোধন সরাসরি বা অনুমোদন (কারণসহ)                                                                                        |
+| `salary.payment.void`         | dealership |            |         |            |          | পরিশোধ বাতিল সরাসরি বা অনুমোদন (কারণসহ)                                                                                         |
 
 `dealership` module-এর অনুমতি শুধু `type: "dealership"` ব্যবসায় প্রযোজ্য; ভবিষ্যতের অন্য ধরনের ব্যবসা (যেমন manufacturing) নিজের অনুমতি আনবে। এখন পর্যন্ত মাস্টার ডেটা, কেনা ও স্টক (অংশ ১০), অর্ডার, ডেলিভারি ও আদায় (অংশ ১১), খরচ, ক্যাশ বই ও রিপোর্ট (অংশ ১৩), আর Akij কমিশনে পাওয়া টাকা ও কারণ (অংশ ১০-এর শেষে) তৈরি হয়েছে; `summary.finance.view` ও `reports.finance.view` ভবিষ্যতের লাভের ধাপের জন্য আগে থেকে ঘোষণা করা আছে, এখনো কোনো endpoint নেই।
 
-তৈরির পরে বাকি বা সীমা বদল আর নিষ্ক্রিয় করার তিনটা অনুমতি (`customer.balance.edit`, `product.deactivate`, `customer.deactivate`), কেনার সংশোধন ও বাতিল (`purchase.edit`, `purchase.void`), বড় স্টক সমন্বয় (`stock.adjust.large`), অর্ডার, ডেলিভারি ও আদায়ের সংশোধন ও বাতিল (`sale.edit`, `sale.void`, `delivery.edit`, `delivery.void`, `collection.edit`, `collection.void`), খরচের সংশোধন ও বাতিল (`expense.edit`, `expense.void`), ধার্য বেতন বসানো ও কর্মচারী নিষ্ক্রিয় করা (`employee.salary.edit`, `employee.deactivate`), ক্রেডিট সীমা পারের অনুমতি (`delivery.credit.override`), আর `change.view.all` ও `change.approve`, কোনো স্টাফ রোলের ডিফল্টে নেই; ব্যবসা-স্তরের `owner` রোল ও platform owner এগুলো পান (owner-only নয়, তাই মালিক চাইলে কাউকে দিতে পারেন)। স্টাফ এসব বদল অনুরোধের মাধ্যমে করেন (অংশ ১২)।
+তৈরির পরে বাকি বা সীমা বদল আর নিষ্ক্রিয় করার তিনটা অনুমতি (`customer.balance.edit`, `product.deactivate`, `customer.deactivate`), কেনার সংশোধন ও বাতিল (`purchase.edit`, `purchase.void`), বড় স্টক সমন্বয় (`stock.adjust.large`), অর্ডার, ডেলিভারি ও আদায়ের সংশোধন ও বাতিল (`sale.edit`, `sale.void`, `delivery.edit`, `delivery.void`, `collection.edit`, `collection.void`), খরচের সংশোধন ও বাতিল (`expense.edit`, `expense.void`), ধার্য বেতন বসানো ও কর্মচারী নিষ্ক্রিয় করা (`employee.salary.edit`, `employee.deactivate`), বেতন পরিশোধের সংশোধন ও বাতিল (`salary.payment.edit`, `salary.payment.void`), ক্রেডিট সীমা পারের অনুমতি (`delivery.credit.override`), আর `change.view.all` ও `change.approve`, কোনো স্টাফ রোলের ডিফল্টে নেই; ব্যবসা-স্তরের `owner` রোল ও platform owner এগুলো পান (owner-only নয়, তাই মালিক চাইলে কাউকে দিতে পারেন)। স্টাফ এসব বদল অনুরোধের মাধ্যমে করেন (অংশ ১২)।
 
 ### frontend-এ কীভাবে ব্যবহার করবেন
 

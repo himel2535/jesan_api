@@ -15,11 +15,17 @@ export const SALARY_CATEGORY = {
   nameBn: 'বেতন',
 } as const;
 
+/** Salary payment codes are four digits wide, like every other document (SAL-0001). */
+export const SALARY_CODE_WIDTH = 4;
+
 /** Returns the error (never throws), so it also serves as `notFound` for a direct change. */
 export const employeeNotFound = () => notFoundError('EMPLOYEE_NOT_FOUND', 'Employee not found');
 
 export const designationNotFound = () =>
   notFoundError('EMPLOYEE_DESIGNATION_NOT_FOUND', 'Designation not found');
+
+export const salaryPaymentNotFound = () =>
+  notFoundError('SALARY_PAYMENT_NOT_FOUND', 'Salary payment not found');
 
 /** `SELECT ... FOR UPDATE` on one employee of this business (raw SQL: business filter written out). */
 export async function lockEmployee(

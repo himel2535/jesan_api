@@ -137,13 +137,23 @@ export class ExpensesService {
     });
     const category = await db.expenseCategory.findUnique({
       where: { id: dto.categoryId },
-      select: { id: true, isActive: true },
+      select: { id: true, isActive: true, systemKey: true },
     });
     if (!category?.isActive) {
       // Missing, inactive and another business's id all read the same.
       throw badRequest(
         'EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE',
         'Expense kind not found or inactive',
+        'categoryId',
+      );
+    }
+    // A reserved kind belongs to the module that books it (salary to payroll,
+    // loan interest to loans): recording it by hand here would count the same
+    // money twice, so the kind is refused in the ordinary expense form.
+    if (category.systemKey) {
+      throw badRequest(
+        'EXPENSE_CATEGORY_RESERVED',
+        'This expense kind is recorded by its own module, not here',
         'categoryId',
       );
     }

@@ -21,6 +21,7 @@ const select = {
   nameBn: true,
   sortOrder: true,
   isActive: true,
+  systemKey: true,
   version: true,
   createdAt: true,
   updatedAt: true,
@@ -45,13 +46,22 @@ type Row = {
   nameBn: string;
   sortOrder: number;
   isActive: boolean;
+  systemKey: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 };
 
 function toResponse(row: Row) {
-  return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+  const { systemKey, ...rest } = row;
+  return {
+    ...rest,
+    // The key itself stays inside: what the form needs to know is only whether
+    // the kind belongs to a module, never which one.
+    isSystem: systemKey !== null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 /**
@@ -116,6 +126,15 @@ export class ExpenseCategoriesService {
     const current = await db.expenseCategory.findUnique({ where: { id }, select });
     if (!current) {
       notFound('Expense category');
+    }
+    // A reserved kind is the module's own (salary, loan interest): renaming it is
+    // fine, turning it off is not — the module would have nowhere to book into.
+    if (current.systemKey && dto.isActive === false) {
+      throw badRequest(
+        'EXPENSE_CATEGORY_RESERVED',
+        'This expense kind is recorded by its own module and cannot be turned off',
+        'isActive',
+      );
     }
     const changes = diff(current, {
       nameEn: dto.nameEn,

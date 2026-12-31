@@ -130,13 +130,19 @@ import {
   TerritoryTreeController,
   ZonesController,
 } from './territory/territory.controller';
-import { EmployeeDesignationsController, EmployeesController } from './payroll/payroll.controllers';
+import {
+  EmployeeDesignationsController,
+  EmployeesController,
+  SalaryPaymentsController,
+} from './payroll/payroll.controllers';
 import { DesignationsService } from './payroll/designations.service';
 import { EmployeesService } from './payroll/employees.service';
 import {
   employeeChangeHandler,
   employeeDesignationChangeHandler,
 } from './payroll/payroll-change-handlers';
+import { SalaryPaymentChangeHandler } from './payroll/salary-payment-change-handler';
+import { SalaryPaymentsService } from './payroll/salary-payments.service';
 import { SrAssignmentsService } from './territory/sr-assignments.service';
 import { SrTargetsService } from './territory/sr-targets.service';
 import { TerritoryScope } from './territory/territory-scope.service';
@@ -192,6 +198,7 @@ import { TerritoryLevelsService } from './territory/territory.service';
     BalanceSheetController,
     EmployeeDesignationsController,
     EmployeesController,
+    SalaryPaymentsController,
   ],
   providers: [
     DealershipContext,
@@ -252,6 +259,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     BalanceSheetService,
     DesignationsService,
     EmployeesService,
+    SalaryPaymentsService,
+    SalaryPaymentChangeHandler,
     DealershipBackupSource,
   ],
 })
@@ -266,6 +275,7 @@ export class DealershipModule {
     deliveryHandler: DeliveryChangeHandler,
     collectionHandler: CollectionChangeHandler,
     expenseHandler: ExpenseChangeHandler,
+    salaryPaymentHandler: SalaryPaymentChangeHandler,
     backups: BackupRegistry,
     backupSource: DealershipBackupSource,
   ) {
@@ -292,6 +302,9 @@ export class DealershipModule {
     // so staff without the direct permission send a request.
     changeHandlers.register(employeeChangeHandler);
     changeHandlers.register(employeeDesignationChangeHandler);
+    // Salary payments: correcting or voiding one moves the cash book, so it goes
+    // through the same workflow as every other money record.
+    changeHandlers.register(salaryPaymentHandler);
     // Settings → full backup: everything a dealership has recorded, in readable files.
     backups.register(backupSource);
   }

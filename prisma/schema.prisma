@@ -78,6 +78,7 @@ model Business {
   employeeDesignations       EmployeeDesignation[]
   employees                  Employee[]
   employeeSalaryChanges      EmployeeSalaryChange[]
+  salaryPayments             SalaryPayment[]
 
   @@map("businesses")
 }
@@ -185,6 +186,9 @@ model User {
   createdEmployees         Employee[]                @relation("createdEmployees")
   updatedEmployees         Employee[]                @relation("updatedEmployees")
   salaryChanges            EmployeeSalaryChange[]    @relation("createdSalaryChanges")
+  createdSalaryPayments    SalaryPayment[]           @relation("createdSalaryPayments")
+  updatedSalaryPayments    SalaryPayment[]           @relation("updatedSalaryPayments")
+  voidedSalaryPayments     SalaryPayment[]           @relation("voidedSalaryPayments")
 
   @@map("users")
 }
@@ -1646,6 +1650,7 @@ model Expense {
   voider        User?           @relation("voidedExpenses", fields: [voidedBy], references: [id], onDelete: Restrict)
   account       PaymentAccount? @relation("Expense", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
   loanRepayment LoanRepayment?
+  salaryPayment SalaryPayment?
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1878,6 +1883,7 @@ model PaymentAccount {
   ledgerEntries       BusinessLedgerEntry[] @relation("BusinessLedgerEntry")
   collections         Collection[]          @relation("Collection")
   expenses            Expense[]             @relation("Expense")
+  salaryPayments      SalaryPayment[]       @relation("SalaryPayment")
   purchases           Purchase[]            @relation("Purchase")
   capitalEntries      CapitalEntry[]        @relation("CapitalEntry")
   fundTransfers       FundTransfer[]        @relation("FundTransfer")
@@ -2132,12 +2138,13 @@ model Employee {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business      Business               @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  designation   EmployeeDesignation    @relation(fields: [businessId, designationId], references: [businessId, id], onDelete: Restrict)
-  user          User?                  @relation("employeeUser", fields: [userId], references: [id], onDelete: Restrict)
-  creator       User                   @relation("createdEmployees", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater       User?                  @relation("updatedEmployees", fields: [updatedBy], references: [id], onDelete: Restrict)
-  salaryChanges EmployeeSalaryChange[]
+  business       Business               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  designation    EmployeeDesignation    @relation(fields: [businessId, designationId], references: [businessId, id], onDelete: Restrict)
+  user           User?                  @relation("employeeUser", fields: [userId], references: [id], onDelete: Restrict)
+  creator        User                   @relation("createdEmployees", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater        User?                  @relation("updatedEmployees", fields: [updatedBy], references: [id], onDelete: Restrict)
+  salaryChanges  EmployeeSalaryChange[]
+  salaryPayments SalaryPayment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -2178,4 +2185,74 @@ model EmployeeSalaryChange {
   @@index([businessId, employeeId, effectiveFrom(sort: Desc), id(sort: Desc)])
   @@index([createdBy])
   @@map("employee_salary_changes")
+}
+
+// ---------------------------------------------------------------------------
+// Payroll, part two (2026-12-31): paying the people. Business data, never
+// deleted (void). Every active row owns exactly one active `expenses` row —
+// salary IS an expense, under the business's reserved "Salary" kind — and that
+// expense owns the `business_ledger_entries` line, all in one transaction. So
+// the cash book, the fund (and its "not enough money" block), the balance
+// sheet and every expense or profit report count salary with no second path
+// for the money, while a report can still split it out by its own kind.
+// ---------------------------------------------------------------------------
+
+/// One payment to one person for one month. The amount is free: it need not be
+/// the agreed pay (an advance, a part payment or a bonus month all fit), and
+/// what was agreed at the time is kept on the row next to it.
+model SalaryPayment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  /// From document_counters, e.g. SAL-0001.
+  code           String    @db.VarChar(32)
+  employeeId     String    @map("employee_id") @db.Uuid
+  /// The month the pay is FOR, `YYYY-MM` (CHECK constraint in the migration);
+  /// not always the month it is paid in.
+  periodMonth    String    @map("period_month") @db.VarChar(7)
+  /// The day the money went out, in the business's time zone.
+  paymentDate    DateTime  @map("payment_date") @db.Date
+  /// One of the business's expense methods (config.expenseMethods).
+  method         String    @db.VarChar(16)
+  /// The bank or mobile account the money went through; null for cash.
+  accountId      String?   @map("account_id") @db.Uuid
+  /// Always more than zero (CHECK constraint in the migration).
+  amount         Decimal   @db.Decimal(14, 2)
+  /// What the person was agreed to get a month when this was paid, kept for the
+  /// record: the agreed pay can change later, a paid month never does.
+  agreedSalary   Decimal   @map("agreed_salary") @db.Decimal(14, 2)
+  /// The expense this payment booked. One each way: correcting or voiding the
+  /// payment moves both rows and the ledger line, in the same transaction.
+  expenseId      String    @map("expense_id") @db.Uuid
+  note           String?   @db.VarChar(500)
+  status         String    @default("active") @db.VarChar(8)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  employee Employee        @relation(fields: [businessId, employeeId], references: [businessId, id], onDelete: Restrict)
+  expense  Expense         @relation(fields: [businessId, expenseId], references: [businessId, id], onDelete: Restrict)
+  account  PaymentAccount? @relation("SalaryPayment", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
+  creator  User            @relation("createdSalaryPayments", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?           @relation("updatedSalaryPayments", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?           @relation("voidedSalaryPayments", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@unique([businessId, expenseId])
+  @@index([businessId, paymentDate(sort: Desc), id(sort: Desc)])
+  @@index([businessId, periodMonth, status])
+  @@index([businessId, employeeId, periodMonth, status])
+  @@index([businessId, status, paymentDate(sort: Desc)])
+  @@index([businessId, method, paymentDate(sort: Desc)])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@index([voidedBy])
+  @@map("salary_payments")
 }

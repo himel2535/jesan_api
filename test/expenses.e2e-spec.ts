@@ -36,6 +36,7 @@ interface CategoryBody {
   nameBn: string;
   sortOrder: number;
   isActive: boolean;
+  isSystem: boolean;
   version: number;
 }
 interface ListBody<T> {
@@ -59,7 +60,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
   let other: { id: string; slug: string };
   let rods: { id: string; slug: string };
   const as: Record<string, Cookies> = {};
-  let salary: string;
+  let electricity: string;
   let rent: string;
 
   const who = (name: string) => as[name] ?? {};
@@ -95,7 +96,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
       await post(
         who_,
         'expenses',
-        { categoryId: salary, method: 'cash', amount: '5000', ...body },
+        { categoryId: electricity, method: 'cash', amount: '5000', ...body },
         {},
         slug,
       ).expect(201)
@@ -132,7 +133,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
     await member('otherManager', 'manager', other.id);
     await member('rodManager', 'manager', rods.id);
     const seeded = (await categories()).items;
-    salary = seeded.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    electricity = seeded.find((row) => row.nameEn === 'Electricity')?.id ?? '';
     rent = seeded.find((row) => row.nameEn === 'Rent')?.id ?? '';
   });
 
@@ -153,6 +154,9 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
         'Other',
       ]);
       expect(seeded[0]).toMatchObject({ nameBn: 'বেতন', isActive: true, version: 1 });
+      // Salary is the kind payroll books into, so the expense form never offers it.
+      expect(seeded[0]).toMatchObject({ isSystem: true });
+      expect(seeded.slice(1).some((row) => row.isSystem)).toBe(false);
       // The rod business asked for its own list: no code knows either list.
       const rodKinds = (await categories('rodManager', rods.slug, '?sort=name')).items;
       expect(rodKinds.map((row) => row.nameEn)).toEqual(['Wages', 'Freight']);
@@ -221,8 +225,8 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
     it('refuses a change that changes nothing, and an unknown id', async () => {
       const nothing = (
-        await send(t.server, 'patch', path(`expense-categories/${salary}`), who('manager'), {
-          nameEn: 'Salary',
+        await send(t.server, 'patch', path(`expense-categories/${electricity}`), who('manager'), {
+          nameEn: 'Electricity',
         }).expect(400)
       ).body as ErrorBody;
       expect(nothing.code).toBe('NOTHING_TO_CHANGE');
@@ -265,7 +269,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
         note: 'November salary',
         proofNote: 'Voucher 12, file A',
       });
-      expect(created.category).toMatchObject({ nameEn: 'Salary', nameBn: 'বেতন' });
+      expect(created.category).toMatchObject({ nameEn: 'Electricity', nameBn: 'বিদ্যুৎ' });
 
       // The rod business uses its own prefix and its own methods.
       const rodKinds = (await categories('rodManager', rods.slug, '?sort=name')).items;
@@ -339,7 +343,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
     it('refuses an amount of zero or less, and an unknown method', async () => {
       const zero = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'cash',
           amount: '0',
         }).expect(400)
@@ -349,7 +353,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
       // A negative amount never reaches the service: the money pattern rejects it.
       const negative = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'cash',
           amount: '-5',
         }).expect(400)
@@ -358,7 +362,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
       const method = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'barter',
           amount: '10',
         }).expect(400)
@@ -367,7 +371,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
       // bkash is a method here but not in the rod business.
       await post('manager', 'expenses', {
-        categoryId: salary,
+        categoryId: electricity,
         method: 'bkash',
         amount: '10',
       }).expect(201);
@@ -387,7 +391,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
     it('refuses a date in the future and too far back for staff', async () => {
       const future = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'cash',
           amount: '10',
           expenseDate: addDays(TODAY, 1),
@@ -397,7 +401,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
       const old = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'cash',
           amount: '10',
           expenseDate: addDays(TODAY, -30),
@@ -411,7 +415,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
       const nonsense = (
         await post('manager', 'expenses', {
-          categoryId: salary,
+          categoryId: electricity,
           method: 'cash',
           amount: '10',
           expenseDate: '2026-02-30',
@@ -422,7 +426,7 @@ describe.skipIf(!hasDatabase)('expenses and expense kinds', () => {
 
     it('lets no salesman record or read expenses', async () => {
       await post('salesman', 'expenses', {
-        categoryId: salary,
+        categoryId: electricity,
         method: 'cash',
         amount: '10',
       }).expect(403);

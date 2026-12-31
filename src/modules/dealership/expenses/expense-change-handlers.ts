@@ -143,6 +143,18 @@ export class ExpenseChangeHandler implements ChangeHandler {
         'This expense is the interest of a loan repayment; void the repayment instead',
       );
     }
+    // The same for a salary payment: the payment and its expense are one payment,
+    // so the payment is what gets corrected or voided.
+    const salaryPayment = await tx.salaryPayment.findFirst({
+      where: { businessId: ctx.businessId, expenseId: id, status: 'active' },
+      select: { id: true },
+    });
+    if (salaryPayment) {
+      throw conflict(
+        'EXPENSE_FROM_SALARY',
+        'This expense is a salary payment; correct or void the payment instead',
+      );
+    }
     const record: LoadedRecord = {
       version: row.version,
       label: `${row.code} (${fromDbDate(row.expenseDate)})`,
@@ -389,12 +401,20 @@ export class ExpenseChangeHandler implements ChangeHandler {
   ): Promise<{ nameEn: string }> {
     const category = await tx.expenseCategory.findUnique({
       where: { id },
-      select: { nameEn: true, isActive: true },
+      select: { nameEn: true, isActive: true, systemKey: true },
     });
     if (!category?.isActive) {
       throw badRequest(
         'EXPENSE_CATEGORY_NOT_FOUND_OR_INACTIVE',
         'Expense kind not found or inactive',
+        `${ctx.fieldPrefix}${key}`,
+      );
+    }
+    // A reserved kind belongs to its own module, so an expense is never moved into it.
+    if (category.systemKey) {
+      throw badRequest(
+        'EXPENSE_CATEGORY_RESERVED',
+        'This expense kind is recorded by its own module, not here',
         `${ctx.fieldPrefix}${key}`,
       );
     }
