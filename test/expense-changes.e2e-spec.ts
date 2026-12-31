@@ -62,7 +62,7 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
   let data: TestData;
   let shop: { id: string; slug: string };
   const as: Record<string, Cookies> = {};
-  let salary: string;
+  let electricity: string;
   let rent: string;
 
   const who = (name: string) => as[name] ?? {};
@@ -83,10 +83,10 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
   async function expense(body: object = {}) {
     return (
       await post('accountant', 'expenses', {
-        categoryId: salary,
+        categoryId: electricity,
         method: 'cash',
         amount: '5000',
-        note: 'Salary',
+        note: 'Electricity',
         ...body,
       }).expect(201)
     ).body as ExpenseBody;
@@ -110,7 +110,7 @@ describe.skipIf(!hasDatabase)('voiding and correcting expenses', () => {
     await member('accountant', 'accountant');
     const seeded = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: CategoryBody[] };
-    salary = seeded.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    electricity = seeded.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
     rent = seeded.items.find((row) => row.nameEn === 'Rent')?.id ?? '';
   });
 

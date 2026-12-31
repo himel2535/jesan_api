@@ -77,7 +77,7 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
   let data: TestData;
   let shop: { id: string; slug: string };
   const as: Record<string, Cookies> = {};
-  let salary: string;
+  let electricity: string;
 
   const who = (name: string) => as[name] ?? {};
   const path = (suffix: string) => `/b/${shop.slug}/${suffix}`;
@@ -135,7 +135,7 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
     await member('accountant', 'accountant');
     const seeded = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    salary = seeded.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    electricity = seeded.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
   });
 
   afterAll(async () => {
@@ -149,9 +149,11 @@ describe.skipIf(!hasDatabase)('dashboard aggregates', () => {
       await post('owner', 'collections', { customerId: id, method: 'cash', amount: '400' }).expect(
         201,
       );
-      await post('owner', 'expenses', { categoryId: salary, method: 'bkash', amount: '90' }).expect(
-        201,
-      );
+      await post('owner', 'expenses', {
+        categoryId: electricity,
+        method: 'bkash',
+        amount: '90',
+      }).expect(201);
       const { body } = await cashbook();
       for (const bucket of [body.cash, body.bank, body.unassigned]) {
         expect(Number(bucket.closing)).toBeCloseTo(

@@ -47,6 +47,7 @@ const TABLES = [
   { table: 'purchase_items' },
   { table: 'purchases' },
   { table: 'monthly_purchase_counters' },
+  { table: 'salary_payments' },
   { table: 'employee_salary_changes' },
   { table: 'employees' },
   { table: 'employee_designations' },

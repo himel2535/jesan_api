@@ -76,7 +76,7 @@ describe.skipIf(!hasDatabase)('ledger backfill', () => {
     const customerId = await created('customers', { nameEn: 'Buyer', phone: newPhone() });
     const kinds = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    const salary = kinds.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    const electricity = kinds.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
 
     const old = addDays(TODAY, -40);
     ids['purchase'] = await created('purchases', {
@@ -90,7 +90,7 @@ describe.skipIf(!hasDatabase)('ledger backfill', () => {
       collectionDate: old,
     });
     ids['expense'] = await created('expenses', {
-      categoryId: salary,
+      categoryId: electricity,
       method: 'bank',
       amount: '700',
       expenseDate: old,

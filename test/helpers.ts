@@ -271,6 +271,7 @@ export class TestData {
       'opening_balances',
       'business_ledger_entries',
       'commission_receipts',
+      'salary_payments',
       'employees',
       'employee_designations',
       'expenses',

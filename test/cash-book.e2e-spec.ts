@@ -76,7 +76,7 @@ describe.skipIf(!hasDatabase)('cash book', () => {
   let shop: { id: string; slug: string };
   const as: Record<string, Cookies> = {};
   let categoryId: string;
-  let salary: string;
+  let electricity: string;
 
   const who = (name: string) => as[name] ?? {};
   const path = (suffix: string) => `/b/${shop.slug}/${suffix}`;
@@ -138,7 +138,7 @@ describe.skipIf(!hasDatabase)('cash book', () => {
     ).id;
     const seeded = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    salary = seeded.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    electricity = seeded.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
   });
 
   afterAll(async () => {
@@ -158,9 +158,11 @@ describe.skipIf(!hasDatabase)('cash book', () => {
       items: [{ productId, quantity: '10', unitPrice: '600' }],
     }).expect(201);
     await post('owner', 'collections', { customerId, method: 'cash', amount: '3000' }).expect(201);
-    await post('owner', 'expenses', { categoryId: salary, method: 'cash', amount: '1200' }).expect(
-      201,
-    );
+    await post('owner', 'expenses', {
+      categoryId: electricity,
+      method: 'cash',
+      amount: '1200',
+    }).expect(201);
 
     const book = await cashBook(`?from=${TODAY}&to=${TODAY}`);
     const today = book.days.find((row) => row.date === TODAY);
@@ -177,9 +179,11 @@ describe.skipIf(!hasDatabase)('cash book', () => {
   it('splits by method and keeps the cash/bank split from config', async () => {
     const customerId = await customer();
     await post('owner', 'collections', { customerId, method: 'bank', amount: '500' }).expect(201);
-    await post('owner', 'expenses', { categoryId: salary, method: 'bkash', amount: '150' }).expect(
-      201,
-    );
+    await post('owner', 'expenses', {
+      categoryId: electricity,
+      method: 'bkash',
+      amount: '150',
+    }).expect(201);
 
     const book = await cashBook(`?from=${TODAY}&to=${TODAY}`);
     const cash = book.byMethod.find((row) => row.method === 'cash');

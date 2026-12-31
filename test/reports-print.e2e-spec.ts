@@ -172,8 +172,8 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
     await post('collections', { customerId, method: 'cash', amount: '5000' }).expect(201);
     const categories = (await get(t.server, path('expense-categories'), who('owner')).expect(200))
       .body as { items: { id: string; nameEn: string }[] };
-    const salary = categories.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
-    await post('expenses', { categoryId: salary, method: 'cash', amount: '800' }).expect(201);
+    const electricity = categories.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
+    await post('expenses', { categoryId: electricity, method: 'cash', amount: '800' }).expect(201);
     await post('commission-entries', {
       amount: '1000',
       receivedDate: TODAY,
@@ -244,7 +244,11 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
       const expenses = await read<ExpensesBody>(
         `reports/expenses?groupBy=transaction&from=${TODAY}&to=${TODAY}`,
       );
-      expect(expenses.items[0]).toMatchObject({ label: 'Salary', amount: '800.00', date: TODAY });
+      expect(expenses.items[0]).toMatchObject({
+        label: 'Electricity',
+        amount: '800.00',
+        date: TODAY,
+      });
       expect(expenses).toMatchObject({ page: 1, pageSize: 10, total: 1, totalAmount: '800.00' });
       // The other groupings keep their unpaged answer.
       const byCategory = await read<ExpensesBody>(`reports/expenses?from=${TODAY}&to=${TODAY}`);
@@ -373,7 +377,7 @@ describe.skipIf(!hasDatabase)('printable, purchase, commission and combined repo
         collectionAmount: '5000.00',
         collectionByMethod: [{ key: 'cash', count: 1, amount: '5000.00' }],
         expenseAmount: '800.00',
-        expenseByCategory: [expect.objectContaining({ label: 'Salary', amount: '800.00' })],
+        expenseByCategory: [expect.objectContaining({ label: 'Electricity', amount: '800.00' })],
         purchaseCount: 2,
         purchaseQuantity: '300',
         purchaseAmount: '151000.00',

@@ -329,6 +329,33 @@ export function recordSheets(
       ],
       voided,
     ),
+    sheetOf(
+      'salary-payments',
+      say('Salary paid', 'দেওয়া বেতন'),
+      data.salaryPayments,
+      [
+        { header: title.date, kind: 'date', value: (row) => words.day(row.paymentDate) },
+        code(),
+        {
+          header: say('Person', 'যাঁকে'),
+          kind: 'text',
+          weight: 2,
+          value: (row) => employeeOf(data, row.employeeId),
+        },
+        { header: say('For the month', 'যে মাসের'), kind: 'text', value: (row) => row.periodMonth },
+        {
+          header: title.method,
+          kind: 'text',
+          value: (row) => words.method(row.method, row.accountId),
+        },
+        { header: say('Agreed', 'ধার্য'), ...money, value: (row) => row.agreedSalary },
+        { header: say('Paid', 'দেওয়া'), ...money, value: (row) => row.amount },
+        status(),
+        { ...note(), excelOnly: true, weight: 2 },
+        ...trail(),
+      ],
+      voided,
+    ),
     sheetOf('commissions', say('Commission received', 'পাওয়া কমিশন'), data.commissions, [
       { header: title.date, kind: 'date', value: (row) => words.day(row.receivedDate) },
       code(),
@@ -610,4 +637,10 @@ export function recordSheets(
       { excelOnly: true },
     ),
   ];
+}
+
+/** "EMP-0001 Karim" for a salary payment line. */
+function employeeOf(data: BusinessData, id: string): string {
+  const row = data.employees.find((person) => person.id === id);
+  return row ? `${row.code} ${row.name}` : '';
 }

@@ -106,7 +106,7 @@ describe.skipIf(!hasDatabase)('profit and cash agree', () => {
   let shop: { id: string; slug: string };
   const as: Record<string, Cookies> = {};
   let categoryId: string;
-  let salary: string;
+  let electricity: string;
 
   const who = (name: string) => as[name] ?? {};
   const path = (suffix: string) => `/b/${shop.slug}/${suffix}`;
@@ -156,12 +156,12 @@ describe.skipIf(!hasDatabase)('profit and cash agree', () => {
         }).expect(201)
       ).body as { id: string }
     ).id;
-    salary =
+    electricity =
       (
         (await get(t.server, path('expense-categories'), who('owner')).expect(200)).body as {
           items: { id: string; nameEn: string }[];
         }
-      ).items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+      ).items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
 
     // One of everything that moves money, so no path can be left out by accident.
     const opc = await product();
@@ -185,7 +185,7 @@ describe.skipIf(!hasDatabase)('profit and cash agree', () => {
       items: [{ orderItemId: order.items[0]?.id, quantity: '40' }],
     }).expect(201);
     await post('collections', { customerId, method: 'cash', amount: '9000' }).expect(201);
-    await post('expenses', { categoryId: salary, method: 'cash', amount: '1200' }).expect(201);
+    await post('expenses', { categoryId: electricity, method: 'cash', amount: '1200' }).expect(201);
     await post('commission-entries', {
       amount: '7500',
       receivedDate: TODAY,

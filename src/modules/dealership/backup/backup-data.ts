@@ -58,6 +58,7 @@ export const BACKUP_TABLES: readonly string[] = [
   'employee_designations',
   'employees',
   'employee_salary_changes',
+  'salary_payments',
   'change_requests',
 ];
 
@@ -340,6 +341,30 @@ export async function readBusiness(tx: Prisma.TransactionClient, businessId: str
           },
         }),
       (a, b) => +a.effectiveFrom - +b.effectiveFrom,
+    ),
+    salaryPayments: await readAll(
+      (after) =>
+        tx.salaryPayment.findMany({
+          where: { ...where, ...after },
+          ...page,
+          select: {
+            id: true,
+            code: true,
+            employeeId: true,
+            periodMonth: true,
+            paymentDate: true,
+            method: true,
+            accountId: true,
+            amount: true,
+            agreedSalary: true,
+            expenseId: true,
+            note: true,
+            status: true,
+            voidReason: true,
+            createdBy: true,
+          },
+        }),
+      (a, b) => +a.paymentDate - +b.paymentDate,
     ),
     expenses: await readAll(
       (after) =>

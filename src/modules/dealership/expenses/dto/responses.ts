@@ -18,6 +18,12 @@ export class ExpenseCategoryResponse {
   @Expose() nameBn!: string;
   @Expose() sortOrder!: number;
   @Expose() isActive!: boolean;
+  /**
+   * A kind its own module books into (salary, loan interest). The expense form
+   * does not offer it and the API refuses it there, so the same money is never
+   * recorded twice; filters and reports still show it like any other kind.
+   */
+  @Expose() isSystem!: boolean;
   @Expose() version!: number;
   @Expose() createdAt!: string;
   @Expose() updatedAt!: string;

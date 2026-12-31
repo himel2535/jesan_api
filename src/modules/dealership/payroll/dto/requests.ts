@@ -1,5 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -8,11 +11,15 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { MONEY_MESSAGE, MONEY_PATTERN } from '../../../../core/common/money';
+import { MAX_FISCAL_YEAR, MIN_FISCAL_YEAR } from '../../fiscal-period';
 import { SORTS, type Sort } from '../../master-data/master-data.common';
+import { PrintFlag } from '../../reports/report-window';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -253,4 +260,188 @@ export class SalaryHistoryQueryDto {
   @IsInt()
   @Min(1)
   page: number = 1;
+}
+
+// --- Salary payments ---------------------------------------------------------
+
+/** `"2026-12"`: the month the pay is FOR, which need not be the month it is paid in. */
+const MONTH_MESSAGE = 'must be a month like "2026-12"';
+
+export class SalaryPaymentListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(7)
+  periodMonth?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(16)
+  method?: string;
+
+  @IsOptional()
+  @IsIn(['active', 'void'])
+  status?: 'active' | 'void';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  from?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  to?: string;
+
+  /** Every row for printing; capped, as everywhere else. */
+  @PrintFlag()
+  all?: 'true' | 'false';
+}
+
+export class SalaryMonthQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(7)
+  periodMonth?: string;
+
+  @IsOptional()
+  @IsUUID()
+  designationId?: string;
+
+  @PrintFlag()
+  all?: 'true' | 'false';
+}
+
+export class SalaryYearQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_FISCAL_YEAR)
+  @Max(MAX_FISCAL_YEAR)
+  year?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_FISCAL_YEAR)
+  @Max(MAX_FISCAL_YEAR)
+  fiscalYear?: number;
+}
+
+export class CreateSalaryPaymentDto {
+  @IsUUID()
+  employeeId!: string;
+
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: `periodMonth ${MONTH_MESSAGE}` })
+  periodMonth!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16)
+  method!: string;
+
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
+  /** Defaults to today in the business's time zone. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  paymentDate?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** One person on a monthly run; what it leaves out comes from the top of the request. */
+export class SalaryBatchItemDto {
+  @IsUUID()
+  employeeId!: string;
+
+  @IsString()
+  @Matches(MONEY_PATTERN, { message: `amount ${MONEY_MESSAGE}` })
+  amount!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16)
+  method?: string;
+
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class CreateSalaryBatchDto {
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: `periodMonth ${MONTH_MESSAGE}` })
+  periodMonth!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16)
+  method!: string;
+
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  paymentDate?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => SalaryBatchItemDto)
+  items!: SalaryBatchItemDto[];
+}
+
+export class VoidSalaryPaymentDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
 }

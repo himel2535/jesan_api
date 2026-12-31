@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import type { AppRequest, AuthContext, BusinessAccess } from '../../../core/common/request-context';
 import { ParseIdPipe } from '../../../core/errors';
 import { CurrentAccess, CurrentAuth } from '../../../core/permissions/current.decorators';
@@ -10,13 +22,19 @@ import {
   ActivateEmployeeDto,
   CreateDesignationDto,
   CreateEmployeeDto,
+  CreateSalaryBatchDto,
+  CreateSalaryPaymentDto,
   DeactivateEmployeeDto,
   DesignationListQueryDto,
   EmployeeListQueryDto,
   SalaryHistoryQueryDto,
+  SalaryMonthQueryDto,
+  SalaryPaymentListQueryDto,
+  SalaryYearQueryDto,
   SetSalaryDto,
   UpdateDesignationDto,
   UpdateEmployeeDto,
+  VoidSalaryPaymentDto,
 } from './dto/requests';
 import {
   DesignationListResponse,
@@ -24,9 +42,18 @@ import {
   EmployeeListResponse,
   EmployeeResponse,
   EmployeeSummaryResponse,
+  SalaryBatchCreatedResponse,
   SalaryHistoryResponse,
+  SalaryMethodListResponse,
+  SalaryMonthResponse,
+  SalaryMonthlyResponse,
+  SalaryPaymentCreatedResponse,
+  SalaryPaymentListResponse,
+  SalaryPaymentResponse,
+  SalarySummaryResponse,
 } from './dto/responses';
 import { EmployeesService } from './employees.service';
+import { SalaryPaymentsService } from './salary-payments.service';
 
 function actorOf(auth: AuthContext, request: AppRequest): Actor {
   return { userId: auth.userId, ip: request.ip };
@@ -178,5 +205,100 @@ export class EmployeesController {
     @Req() request: AppRequest,
   ) {
     return this.employees.setActive(access, id, true, body, actorOf(auth, request));
+  }
+}
+
+@Controller('b/:businessSlug/salary-payments')
+export class SalaryPaymentsController {
+  constructor(private readonly payments: SalaryPaymentsService) {}
+
+  /** The ways this business pays money out; the same list expenses use. */
+  @Get('methods')
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalaryMethodListResponse)
+  methods(@CurrentAccess() access: BusinessAccess) {
+    return this.payments.methods(access);
+  }
+
+  /** The page's cards: paid, to how many people, and what is left of the month. */
+  @Get('summary')
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalarySummaryResponse)
+  summary(@CurrentAccess() access: BusinessAccess, @Query() query: SalaryMonthQueryDto) {
+    return this.payments.summary(access, query);
+  }
+
+  /** One month, person by person: agreed, paid so far, left. The monthly run. */
+  @Get('month')
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalaryMonthResponse)
+  month(@CurrentAccess() access: BusinessAccess, @Query() query: SalaryMonthQueryDto) {
+    return this.payments.month(access, query);
+  }
+
+  /** Twelve months of salary paid, for the owner's chart. */
+  @Get('monthly')
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalaryMonthlyResponse)
+  monthly(@CurrentAccess() access: BusinessAccess, @Query() query: SalaryYearQueryDto) {
+    return this.payments.monthly(access, query);
+  }
+
+  @Get()
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalaryPaymentListResponse)
+  list(@CurrentAccess() access: BusinessAccess, @Query() query: SalaryPaymentListQueryDto) {
+    return this.payments.list(access, query);
+  }
+
+  @Post()
+  @RequirePermission('salary.payment.create')
+  @SerializeWith(SalaryPaymentCreatedResponse)
+  create(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateSalaryPaymentDto,
+    @Req() request: AppRequest,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.payments.create(access, body, actorOf(auth, request), idempotencyKey);
+  }
+
+  /** A whole month at once: one transaction, so all of them or none. */
+  @Post('batch')
+  @RequirePermission('salary.payment.create')
+  @SerializeWith(SalaryBatchCreatedResponse)
+  createBatch(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: CreateSalaryBatchDto,
+    @Req() request: AppRequest,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.payments.createBatch(access, body, actorOf(auth, request), idempotencyKey);
+  }
+
+  @Get(':id')
+  @RequirePermission('salary.payment.view')
+  @SerializeWith(SalaryPaymentResponse)
+  get(@CurrentAccess() access: BusinessAccess, @Param('id', ParseIdPipe) id: string) {
+    return this.payments.get(access, id);
+  }
+
+  /** Voids the payment, its expense and its ledger line together. */
+  @Post(':id/void')
+  @RequirePermission('salary.payment.void')
+  @SerializeWith(SalaryPaymentResponse)
+  voidPayment(
+    @CurrentAccess() access: BusinessAccess,
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseIdPipe) id: string,
+    @Body() body: VoidSalaryPaymentDto,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    // Nothing new is created: the record that was already there changed.
+    response.status(200);
+    return this.payments.voidDirect(access, id, body.reason, actorOf(auth, request));
   }
 }

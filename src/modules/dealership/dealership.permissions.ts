@@ -47,6 +47,7 @@ export const DEALERSHIP_TENANT_MODELS = [
   'EmployeeDesignation',
   'Employee',
   'EmployeeSalaryChange',
+  'SalaryPayment',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
@@ -175,5 +176,12 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'employee.salary.edit' },
     { key: 'employee.deactivate' },
     { key: 'employee.designation.manage', defaultRoles: ['manager'] },
+    // Paying the people (2026-12-31). Paying is money going out, so the accountant
+    // records it and the manager sees it; correcting or voiding a payment moves the
+    // cash book and is owner level by default, like every other money correction.
+    { key: 'salary.payment.view', defaultRoles: ['manager', 'accountant'] },
+    { key: 'salary.payment.create', defaultRoles: ['accountant'] },
+    { key: 'salary.payment.edit' },
+    { key: 'salary.payment.void' },
   ],
 };

@@ -86,7 +86,7 @@ describe.skipIf(!hasDatabase)('rows add up to the totals; due and advance are ne
     });
     const ahead = await created('customers', { nameEn: 'Ahead', phone: newPhone() });
     const kinds = await read<{ items: { id: string; nameEn: string }[] }>('expense-categories');
-    const salary = kinds.items.find((row) => row.nameEn === 'Salary')?.id ?? '';
+    const electricity = kinds.items.find((row) => row.nameEn === 'Electricity')?.id ?? '';
 
     await created('purchases', {
       items: [{ productId, quantity: '10', unitPrice: '400' }],
@@ -106,7 +106,7 @@ describe.skipIf(!hasDatabase)('rows add up to the totals; due and advance are ne
       collectionDate: MONTH_END,
     });
     await created('expenses', {
-      categoryId: salary,
+      categoryId: electricity,
       method: 'cash',
       amount: '450',
       expenseDate: MONTH_END,

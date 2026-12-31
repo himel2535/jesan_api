@@ -58,7 +58,9 @@ export function prefixFor(config, kind, fallback) {
  * any of them afterwards.
  */
 export const DEFAULT_EXPENSE_CATEGORIES = [
-  { nameEn: 'Salary', nameBn: 'বেতন' },
+  // `systemKey` marks a kind that a module books into, never the expense form:
+  // salary goes in through payroll, so the same money is never recorded twice.
+  { nameEn: 'Salary', nameBn: 'বেতন', systemKey: 'salary' },
   { nameEn: 'Rent', nameBn: 'ভাড়া' },
   { nameEn: 'Electricity', nameBn: 'বিদ্যুৎ' },
   { nameEn: 'Vehicle and fuel', nameBn: 'যানবাহন ও জ্বালানি' },
@@ -77,6 +79,9 @@ export function expenseCategoriesFor(config) {
             typeof item.nameBn === 'string' && item.nameBn.trim() !== ''
               ? item.nameBn.trim()
               : item.nameEn.trim(),
+          // Only a config may say a starting kind belongs to a module; anything
+          // else it sends is ignored, so a typo cannot reserve a kind by accident.
+          systemKey: item.systemKey === 'salary' ? 'salary' : null,
         }))
     : [];
   return listed.length > 0 ? listed : DEFAULT_EXPENSE_CATEGORIES;
