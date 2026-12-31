@@ -24,6 +24,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
     14-খ. [শুরুর হিসাব (Opening balances)](#১৪-খ-শুরুর-হিসাব-opening-balances)
     14-ঘ. [Development: ডাটাবেস রিসেট](#১৪-ঘ-development-ডাটাবেস-রিসেট)
     14-ঙ. [ব্যাংক ও মোবাইল অ্যাকাউন্ট](#১৪-ঙ-ব্যাংক-ও-মোবাইল-অ্যাকাউন্ট-নতুন-২০২৬-১২-২২)
+    14-ছ. [কর্মচারী ও বেতন (payroll)](#১৪-ছ-কর্মচারী-ও-বেতন-payroll-নতুন-২০২৬-১২-৩১)
 15. [ত্রুটির রূপ ও কোড](#১৫-ত্রুটির-রূপ-ও-কোড)
 16. [রোল ও অনুমতি](#১৬-রোল-ও-অনুমতি)
 
@@ -300,6 +301,18 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | GET    | `/b/:businessSlug/opening-balances?fiscalYear=&page=`                                                                                 | হ্যাঁ                 | `opening.balance.view` বা `opening.balance.manage`                                                                      | 200                                               |
 | POST   | `/b/:businessSlug/opening-balances`                                                                                                   | হ্যাঁ                 | `opening.balance.manage`                                                                                                | 201                                               |
 | PATCH  | `/b/:businessSlug/opening-balances/:id`                                                                                               | হ্যাঁ                 | `opening.balance.manage` + `reason`                                                                                     | 200                                               |
+| GET    | `/b/:businessSlug/employee-designations?active=&sort=`                                                                                | হ্যাঁ                 | `employee.view`                                                                                                         | 200                                               |
+| POST   | `/b/:businessSlug/employee-designations`                                                                                              | হ্যাঁ                 | `employee.designation.manage`                                                                                           | 201                                               |
+| PATCH  | `/b/:businessSlug/employee-designations/:id`                                                                                          | হ্যাঁ                 | `employee.designation.manage` (+ নিষ্ক্রিয়ে `employee.deactivate` ও `reason`)                                             | 200                                               |
+| GET    | `/b/:businessSlug/employees?search=&designationId=&active=&sort=&page=`                                                               | হ্যাঁ                 | `employee.view` (বেতনের ঘর `employee.salary.view`)                                                                      | 200                                               |
+| GET    | `/b/:businessSlug/employees/summary`                                                                                                  | হ্যাঁ                 | `employee.view` (মাসিক বেতনের মোট `employee.salary.view`)                                                               | 200                                               |
+| GET    | `/b/:businessSlug/employees/:id`                                                                                                      | হ্যাঁ                 | `employee.view` (বেতনের ঘর `employee.salary.view`)                                                                      | 200                                               |
+| POST   | `/b/:businessSlug/employees`                                                                                                          | হ্যাঁ                 | `employee.manage` (+ বেতন দিলে `employee.salary.view`)                                                                  | 201                                               |
+| PATCH  | `/b/:businessSlug/employees/:id`                                                                                                      | হ্যাঁ                 | `employee.manage`                                                                                                       | 200                                               |
+| GET    | `/b/:businessSlug/employees/:id/salary-history?page=`                                                                                 | হ্যাঁ                 | `employee.salary.view`                                                                                                  | 200                                               |
+| POST   | `/b/:businessSlug/employees/:id/salary`                                                                                               | হ্যাঁ                 | `employee.salary.view` + `employee.salary.edit` + `reason`                                                              | 201                                               |
+| POST   | `/b/:businessSlug/employees/:id/deactivate`                                                                                           | হ্যাঁ                 | `employee.view` + `employee.deactivate` + `reason`                                                                      | 201                                               |
+| POST   | `/b/:businessSlug/employees/:id/activate`                                                                                             | হ্যাঁ                 | `employee.view` + `employee.deactivate` + `reason`                                                                      | 201                                               |
 
 `/b/:businessSlug/...` পথে আগে যাচাই হয় ইউজার ওই ব্যবসায় ঢুকতে পারেন কি না, তারপর অনুমতি। অজানা ব্যবসা আর ঢোকার অনুমতি নেই, দুটোই একই 403।
 
@@ -4121,6 +4134,64 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 | `DATE_INVALID` / `DATE_IN_FUTURE`                 | 400    | `date`                   | ব্যালেন্সশিটের তারিখ                        |
 | `COMPARE_DATE_INVALID` / `COMPARE_DATE_IN_FUTURE` | 400    | `compareDate`            | তুলনার তারিখ (`date`-এর আগের হতে হবে)      |
 
+---
+
+## ১৪-ছ. কর্মচারী ও বেতন (payroll) (নতুন ২০২৬-১২-৩১)
+
+ব্যবসা যাঁদের রাখে, তাঁদের তালিকা আর প্রতি মাসে কাকে কত দেওয়া হলো।
+
+### মূল নিয়ম
+
+- **বেতন পদবির নয়, মানুষের।** `employees.monthlySalary` প্রতিটা কর্মচারীর নিজের; পদবি (`employee-designations`) শুধু একটা নাম, তাতে কোনো টাকা নেই। তাই দুইজন "ম্যানেজার" ভিন্ন বেতনে থাকতে পারেন, এবং পরিশোধের সময়ও অঙ্ক হাতে বদলানো যায়।
+- **ইতিহাস রাখা হয়।** ধার্য বেতন প্রতিবার বসানোর সময় `employee_salary_changes`-এ একটা সারি লেখা হয়: কত হলো, **আগে কত ছিল**, কোন তারিখ থেকে, আর কেন। এই টেবিল শুধু-যোগ-হয় (trigger), তাই ইতিহাস কখনো বদলায় না। `GET employees/:id/salary-history` দিয়ে পড়া যায়।
+- **কিছু মোছা হয় না।** যিনি চলে গেছেন, তাঁকে কারণসহ নিষ্ক্রিয় করা হয় (`deactivate`); কারণটা সারিতেই থাকে (`inactiveReason`), পরে ফিরলে `activate`।
+- **বেতনের ঘর সার্ভারে লুকানো।** `employee.salary.view` ছাড়া `monthlySalary` ও `monthlySalaryTotal` উত্তরেই থাকে না (কেবল frontend-এ লুকানো নয়)। `salary-history` পুরোটাই ওই অনুমতির পেছনে।
+- **ধার্য বেতন বদল আর্থিক সংশোধন:** `employee.salary.edit` লাগে (ডিফল্টে মালিক-স্তর) এবং `reason` বাধ্যতামূলক। যাঁর সরাসরি অনুমতি নেই, তিনি সংশোধনের অনুরোধ পাঠান (`entityType: "employee"`, §১২)।
+
+### পদবি: `b/:businessSlug/employee-designations`
+
+- **`GET ?active=true|false|all&sort=newest|name`** → `{ items: [{ id, nameEn, nameBn, sortOrder, isActive, employeeCount, version, createdAt, updatedAt }] }`। `employeeCount` = ওই পদবির সক্রিয় কর্মচারীর সংখ্যা। তালিকা ছোট, তাই পাতা নেই।
+- **`POST`** (`employee.designation.manage`): `{ "nameEn" (১–৮০), "nameBn" (১–৮০), "sortOrder"? }` → 201।
+- **`PATCH :id`**: নাম ও ক্রম `employee.designation.manage`; `isActive` বদলাতে `employee.deactivate` **ও** `reason`। নিষ্ক্রিয় পদবিতে নতুন কর্মচারী যোগ করা যায় না (400 `EMPLOYEE_DESIGNATION_NOT_FOUND_OR_INACTIVE`)।
+
+### কর্মচারী: `b/:businessSlug/employees`
+
+একজন কর্মচারী সিস্টেমের ইউজার **নয়** — ড্রাইভার, লোডার, গার্ড কেউ লগইন করেন না। যাঁরা করেন, তাঁদের `userId` দিয়ে জোড়া যায় (এক ব্যবসায় এক ইউজারের একটাই কর্মচারী-সারি)।
+
+- **`GET ?search=&designationId=&active=&sort=&page=`** (`employee.view`) → `{ items, page, pageSize, total }`, প্রতি পাতায় ১০। `search` নাম, ফোন ও কোডে মেলে। `sort=name` ফর্মের বাছাই-তালিকার জন্য; ডিফল্ট শেষেরটা আগে।
+- **`GET summary`** (`employee.view`) → `{ employeeCount, activeCount, inactiveCount, monthlySalaryTotal? }`। `monthlySalaryTotal` শুধু **সক্রিয়** কর্মচারীদের ধার্য বেতনের যোগ (`employee.salary.view`)।
+- **`GET :id`** → এক কর্মচারী (নিচের ঘরগুলো)।
+- **`POST`** (`employee.manage`): `{ "name" (১–১২০), "designationId", "monthlySalary"?, "joiningDate"?, "phone"?, "userId"?, "address"?, "nid"?, "note"? }` → 201। `monthlySalary` দিলে `employee.salary.view` লাগে; না দিলে `"0.00"` থেকে শুরু। `joiningDate` না দিলে আজ (ব্যবসার সময়-অঞ্চলে); পেছনের তারিখ চলে, ভবিষ্যতের নয়। কোড `EMP-0001`। তৈরির সাথেই ইতিহাসের প্রথম সারি লেখা হয় (`previousAmount: null`)।
+- **`PATCH :id`** (`employee.manage`): শুধু যোগাযোগের তথ্য, পদবি, `userId`, `joiningDate`, `note`। **বেতন ও নিষ্ক্রিয় করা এখানে নয়** — তাদের নিজস্ব endpoint আছে, কারণ দুটোতেই কারণ ও ইতিহাস লাগে। কিছুই না বদলালে 400 `NOTHING_TO_CHANGE`।
+- **`GET :id/salary-history?page=`** (`employee.salary.view`) → `{ items: [{ id, effectiveFrom, previousAmount, amount, reason, createdBy, createdAt }], page, pageSize, total }`, শেষেরটা আগে। `previousAmount: null` মানে ওটাই প্রথম সারি (যে বেতনে কাজ শুরু)।
+- **`POST :id/salary`** (`employee.salary.view` + `employee.salary.edit`): `{ "monthlySalary", "reason" (১–৫০০), "effectiveFrom"? }` → 201, হালনাগাদ কর্মচারী। একই অঙ্ক আবার দিলে 400 `NOTHING_TO_CHANGE`। সারি লক করে একই transaction-এ বেতন, ইতিহাসের সারি, `version` ও audit — তাই দুইজন একসাথে বদলালেও গোলমাল হয় না।
+- **`POST :id/deactivate`** / **`POST :id/activate`** (`employee.deactivate`): `{ "reason" (১–৫০০) }` → 201। নিষ্ক্রিয় কর্মচারী তালিকা থেকে হারান না (`?active=false`), শুধু নতুন কাজে বাছাই করা যায় না।
+
+কর্মচারীর ঘর: `{ id, code, name, phone, designation: { id, nameEn, nameBn }, user: { id, name } | null, monthlySalary?, joiningDate, isActive, inactiveReason, inactiveAt, address, nid, note, version, createdBy, createdAt, updatedAt }`।
+
+### সংশোধনের অনুরোধ (§১২)
+
+`entityType: "employee"` — বদলানো যায় `monthlySalary` (`employee.salary.edit` / দেখতে `employee.salary.view`) ও `isActive` (`employee.deactivate`)। অনুরোধের নিজের তারিখ নেই, তাই অনুমোদনের দিন থেকে বেতন গোনা হয়; সরাসরি বসালে (`POST :id/salary`) `effectiveFrom` দেওয়া যায়। `entityType: "employee_designation"` — শুধু `isActive`।
+
+### ত্রুটি (কর্মচারী)
+
+| code                                         | status | field             | কখন                                                         |
+| -------------------------------------------- | ------ | ----------------- | ----------------------------------------------------------- |
+| `EMPLOYEE_NOT_FOUND`                         | 404    | —                 | নেই, বা অন্য ব্যবসার id                                       |
+| `EMPLOYEE_DESIGNATION_NOT_FOUND`             | 404    | —                 | পদবি নেই, বা অন্য ব্যবসার id                                  |
+| `EMPLOYEE_DESIGNATION_NOT_FOUND_OR_INACTIVE` | 400    | `designationId`   | পদবি নেই বা নিষ্ক্রিয়                                         |
+| `EMPLOYEE_DESIGNATION_DUPLICATE`             | 409    | `nameEn`/`nameBn` | একই ব্যবসায় একই নামের পদবি                                   |
+| `EMPLOYEE_PHONE_DUPLICATE`                   | 409    | `phone`           | একই ব্যবসায় একই ফোন নম্বর                                     |
+| `EMPLOYEE_USER_DUPLICATE`                    | 409    | `userId`          | ওই ইউজারের কর্মচারী-সারি আগেই আছে                            |
+| `EMPLOYEE_USER_NOT_FOUND`                    | 400    | `userId`          | ইউজার এই ব্যবসার সদস্য নন (অন্য ব্যবসার ও না-থাকা id একই বার্তা) |
+| `MONTHLY_SALARY_INVALID`                     | 400    | `monthlySalary`   | টাকার রূপ নয়, বা ঋণাত্মক                                      |
+| `EFFECTIVE_FROM_INVALID` / `_IN_FUTURE`      | 400    | `effectiveFrom`   | ভুল বা ভবিষ্যতের তারিখ                                        |
+| `JOINING_DATE_INVALID` / `_IN_FUTURE`        | 400    | `joiningDate`     | ভুল বা ভবিষ্যতের তারিখ                                        |
+| `REASON_REQUIRED`                            | 400    | `reason`          | বেতন বদল, নিষ্ক্রিয় বা সক্রিয় করায় কারণ নেই                    |
+| `NOTHING_TO_CHANGE`                          | 400    | —                 | একই মান আবার পাঠানো                                         |
+
+---
+
 ## ১৫. ত্রুটির রূপ ও কোড
 
 ### রূপ
@@ -4396,73 +4467,79 @@ Retry-After: 60
 
 ✓ = ডিফল্টে পায়। owner-only অনুমতি শুধু platform owner পান; কাউকে দেওয়া যায় না।
 
-| অনুমতি                       | module     | owner-only | manager | accountant | salesman | মানে                                                                                                                          |
-| --------------------------- | ---------- | ---------- | ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `settings.view`             | core       |            | ✓       | ✓          |          | ব্যবসার Settings দেখা                                                                                                          |
-| `settings.manage`           | core       | **হ্যাঁ**    |         |            |          | Settings বদলানো                                                                                                               |
-| `users.view`                | core       |            | ✓       |            |          | ইউজারের তালিকা দেখা                                                                                                           |
-| `users.manage`              | core       | **হ্যাঁ**    |         |            |          | ইউজার তৈরি, রোল বদল, নিষ্ক্রিয়, রিসেট                                                                                           |
-| `roles.manage`              | core       | **হ্যাঁ**    |         |            |          | রোলের অনুমতি দেখা ও বদলানো                                                                                                     |
-| `audit.view`                | core       | **হ্যাঁ**    |         |            |          | audit log দেখা (API পরে)                                                                                                      |
-| `capital.view`              | dealership | **হ্যাঁ**    |         |            |          | পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ডের অবস্থান দেখা                                                                           |
-| `capital.manage`            | dealership | **হ্যাঁ**    |         |            |          | পুঁজি যোগ/তোলা, টাকা সরানো, বাতিল, ফান্ড-নিয়ন্ত্রণ চালু/বন্ধ                                                                         |
-| `change.request`            | core       |            | ✓       | ✓          | ✓        | সংশোধন/বাতিলের অনুরোধ পাঠানো                                                                                                   |
-| `change.view.own`           | core       |            | ✓       | ✓          | ✓        | নিজের অনুরোধ দেখা ও তুলে নেওয়া                                                                                                  |
-| `change.view.all`           | core       |            |         |            |          | সবার অনুরোধ দেখা, ব্যাজ                                                                                                         |
-| `change.approve`            | core       |            |         |            |          | অনুরোধ অনুমোদন ও প্রত্যাখ্যান (+ সংশ্লিষ্ট সরাসরি-অনুমতি)                                                                             |
-| `product.view`              | dealership |            | ✓       |            | ✓        | পণ্য ও category দেখা                                                                                                           |
-| `product.manage`            | dealership |            | ✓       |            |          | পণ্য ও category বানানো, বদলানো                                                                                                 |
-| `product.cost.view`         | dealership |            | ✓       |            |          | কেনা-দাম দেখা, যেখানেই থাকুক (পণ্যের শেষ কেনা-দাম, পরে কেনার লাইন ও স্টকের মূল্য)                                                  |
-| `product.deactivate`        | dealership |            |         |            |          | পণ্য ও ক্যাটাগরি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
-| `customer.view`             | dealership |            | ✓       | ✓          | ✓        | গ্রাহক ও গ্রাহক-area-র তালিকা                                                                                                   |
-| `customer.manage`           | dealership |            | ✓       |            | ✓        | গ্রাহক ও গ্রাহক-area যোগ ও বদল                                                                                                  |
-| `customer.due.view`         | dealership |            | ✓       | ✓          |          | গ্রাহকের বাকি ও ক্রেডিট সীমা দেখা                                                                                               |
-| `customer.balance.edit`     | dealership |            |         |            |          | তৈরির পরে শুরুর বাকি ও ক্রেডিট সীমা বদল (কারণসহ)                                                                                 |
-| `customer.deactivate`       | dealership |            |         |            |          | গ্রাহক ও গ্রাহক-area নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                     |
-| `collection.create`         | dealership |            | ✓       | ✓          |          | টাকা আদায়ের এন্ট্রি                                                                                                             |
-| `collection.view`           | dealership |            | ✓       | ✓          |          | আদায় দেখা                                                                                                                     |
-| `collection.edit`           | dealership |            |         |            |          | আদায় সংশোধন সরাসরি বা অনুমোদন                                                                                                  |
-| `collection.void`           | dealership |            |         |            |          | আদায় বাতিল সরাসরি বা অনুমোদন                                                                                                   |
-| `supplier.view`             | dealership |            | ✓       |            |          | সরবরাহকারী দেখা                                                                                                               |
-| `purchase.view`             | dealership |            | ✓       |            |          | কেনা দেখা (দাম শুধু `product.cost.view`-এ)                                                                                      |
-| `purchase.create`           | dealership |            | ✓       |            |          | কেনার এন্ট্রি, নোট ও রেফারেন্স সংশোধন                                                                                            |
-| `purchase.edit`             | dealership |            |         |            |          | কেনার তারিখ, বস্তা, দাম সংশোধন সরাসরি বা অনুমোদন; ৭ দিনের বেশি পুরনো তারিখে কেনা                                                 |
-| `purchase.void`             | dealership |            |         |            |          | কেনা বাতিল সরাসরি বা অনুমোদন                                                                                                   |
-| `stock.view`                | dealership |            | ✓       |            | ✓        | স্টকের পরিমাণ ও ইতিহাস (দাম নয়)                                                                                                |
-| `stock.adjust`              | dealership |            | ✓       |            |          | দৈনিক সীমার মধ্যে স্টক সমন্বয়                                                                                                    |
-| `stock.adjust.large`        | dealership |            |         |            |          | সীমা ছাড়া সমন্বয়, বড় সমন্বয়ের অনুমোদন                                                                                            |
-| `sale.create`               | dealership |            | ✓       |            | ✓        | গ্রাহকের অর্ডার তৈরি                                                                                                            |
-| `sale.view.all`             | dealership |            | ✓       |            |          | সব অর্ডার দেখা                                                                                                                 |
-| `sale.view.own`             | dealership |            |         |            | ✓        | শুধু নিজের অর্ডার দেখা                                                                                                           |
-| `sale.edit`                 | dealership |            |         |            |          | অর্ডার সংশোধন (দাম, বস্তা, তারিখ, সময়সীমা) সরাসরি বা অনুমোদন                                                                     |
-| `sale.void`                 | dealership |            |         |            |          | অর্ডার বাতিল সরাসরি বা অনুমোদন                                                                                                  |
-| `delivery.view`             | dealership |            | ✓       |            |          | ডেলিভারি দেখা                                                                                                                 |
-| `delivery.create`           | dealership |            | ✓       |            |          | ডেলিভারি দেওয়া                                                                                                                |
-| `delivery.edit`             | dealership |            |         |            |          | ডেলিভারি সংশোধন সরাসরি বা অনুমোদন                                                                                              |
-| `delivery.void`             | dealership |            |         |            |          | ডেলিভারি বাতিল সরাসরি বা অনুমোদন                                                                                               |
-| `delivery.credit.override`  | dealership |            |         |            |          | block মোডে ক্রেডিট সীমা পার হয়েও ডেলিভারি                                                                                      |
-| `ledger.view`               | dealership |            |         | ✓          |          | খাতা দেখা                                                                                                                     |
-| `ledger.entry.create`       | dealership |            |         | ✓          |          | খাতায় এন্ট্রি                                                                                                                   |
-| `payment.create`            | dealership |            |         | ✓          |          | পেমেন্ট এন্ট্রি                                                                                                                  |
-| `expense.view`              | dealership |            | ✓       | ✓          |          | খরচ দেখা                                                                                                                      |
-| `expense.create`            | dealership |            | ✓       | ✓          |          | খরচ এন্ট্রি                                                                                                                     |
-| `expense.edit`              | dealership |            |         |            |          | খরচ সংশোধন সরাসরি বা অনুমোদন                                                                                                   |
-| `expense.void`              | dealership |            |         |            |          | খরচ বাতিল সরাসরি বা অনুমোদন                                                                                                    |
-| `expense.category.manage`   | dealership |            | ✓       |            |          | খরচের ধরন তৈরি, বদল, নিষ্ক্রিয়/সক্রিয়                                                                                            |
-| `cashbook.view`             | dealership |            | ✓       | ✓          |          | দৈনিক ক্যাশ বই দেখা                                                                                                            |
-| `report.view`               | dealership |            | ✓       | ✓          |          | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ/সম্মিলিত রিপোর্ট দেখা; কেনার রিপোর্টে সঙ্গে `purchase.view`, কমিশন রিপোর্টে `commission.view` |
-| `summary.finance.view`      | dealership |            |         |            |          | মোট আয়ের সারাংশ (ভবিষ্যতের ধাপ)                                                                                                |
-| `reports.finance.view`      | dealership |            |         |            |          | লাভ ও কমিশনের আর্থিক রিপোর্ট (ভবিষ্যতের ধাপ)                                                                                     |
-| `commission.view`           | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা                                                                                       |
-| `commission.manage`         | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন                                                                          |
-| `profit.view`               | dealership | **হ্যাঁ**    |         |            |          | লাভ দেখা                                                                                                                      |
-| `dashboard.settings.manage` | dealership | **হ্যাঁ**    |         |            |          | ড্যাশবোর্ডের মালিক-স্তরের পছন্দ বদল (এখন: মাসিক কেনার লক্ষ্যমাত্রা)                                                                  |
-| `opening.balance.view`      | dealership |            |         |            |          | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা                                                                                        |
-| `opening.balance.manage`    | dealership |            |         |            |          | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ)                                                                                        |
+| অনুমতি                         | module     | owner-only | manager | accountant | salesman | মানে                                                                                                                          |
+| ----------------------------- | ---------- | ---------- | ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `settings.view`               | core       |            | ✓       | ✓          |          | ব্যবসার Settings দেখা                                                                                                          |
+| `settings.manage`             | core       | **হ্যাঁ**    |         |            |          | Settings বদলানো                                                                                                               |
+| `users.view`                  | core       |            | ✓       |            |          | ইউজারের তালিকা দেখা                                                                                                           |
+| `users.manage`                | core       | **হ্যাঁ**    |         |            |          | ইউজার তৈরি, রোল বদল, নিষ্ক্রিয়, রিসেট                                                                                           |
+| `roles.manage`                | core       | **হ্যাঁ**    |         |            |          | রোলের অনুমতি দেখা ও বদলানো                                                                                                     |
+| `audit.view`                  | core       | **হ্যাঁ**    |         |            |          | audit log দেখা (API পরে)                                                                                                      |
+| `capital.view`                | dealership | **হ্যাঁ**    |         |            |          | পুঁজি, ব্যবসাগুলোর মধ্যে টাকা সরানো ও ফান্ডের অবস্থান দেখা                                                                           |
+| `capital.manage`              | dealership | **হ্যাঁ**    |         |            |          | পুঁজি যোগ/তোলা, টাকা সরানো, বাতিল, ফান্ড-নিয়ন্ত্রণ চালু/বন্ধ                                                                         |
+| `change.request`              | core       |            | ✓       | ✓          | ✓        | সংশোধন/বাতিলের অনুরোধ পাঠানো                                                                                                   |
+| `change.view.own`             | core       |            | ✓       | ✓          | ✓        | নিজের অনুরোধ দেখা ও তুলে নেওয়া                                                                                                  |
+| `change.view.all`             | core       |            |         |            |          | সবার অনুরোধ দেখা, ব্যাজ                                                                                                         |
+| `change.approve`              | core       |            |         |            |          | অনুরোধ অনুমোদন ও প্রত্যাখ্যান (+ সংশ্লিষ্ট সরাসরি-অনুমতি)                                                                             |
+| `product.view`                | dealership |            | ✓       |            | ✓        | পণ্য ও category দেখা                                                                                                           |
+| `product.manage`              | dealership |            | ✓       |            |          | পণ্য ও category বানানো, বদলানো                                                                                                 |
+| `product.cost.view`           | dealership |            | ✓       |            |          | কেনা-দাম দেখা, যেখানেই থাকুক (পণ্যের শেষ কেনা-দাম, পরে কেনার লাইন ও স্টকের মূল্য)                                                  |
+| `product.deactivate`          | dealership |            |         |            |          | পণ্য ও ক্যাটাগরি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
+| `customer.view`               | dealership |            | ✓       | ✓          | ✓        | গ্রাহক ও গ্রাহক-area-র তালিকা                                                                                                   |
+| `customer.manage`             | dealership |            | ✓       |            | ✓        | গ্রাহক ও গ্রাহক-area যোগ ও বদল                                                                                                  |
+| `customer.due.view`           | dealership |            | ✓       | ✓          |          | গ্রাহকের বাকি ও ক্রেডিট সীমা দেখা                                                                                               |
+| `customer.balance.edit`       | dealership |            |         |            |          | তৈরির পরে শুরুর বাকি ও ক্রেডিট সীমা বদল (কারণসহ)                                                                                 |
+| `customer.deactivate`         | dealership |            |         |            |          | গ্রাহক ও গ্রাহক-area নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                     |
+| `collection.create`           | dealership |            | ✓       | ✓          |          | টাকা আদায়ের এন্ট্রি                                                                                                             |
+| `collection.view`             | dealership |            | ✓       | ✓          |          | আদায় দেখা                                                                                                                     |
+| `collection.edit`             | dealership |            |         |            |          | আদায় সংশোধন সরাসরি বা অনুমোদন                                                                                                  |
+| `collection.void`             | dealership |            |         |            |          | আদায় বাতিল সরাসরি বা অনুমোদন                                                                                                   |
+| `supplier.view`               | dealership |            | ✓       |            |          | সরবরাহকারী দেখা                                                                                                               |
+| `purchase.view`               | dealership |            | ✓       |            |          | কেনা দেখা (দাম শুধু `product.cost.view`-এ)                                                                                      |
+| `purchase.create`             | dealership |            | ✓       |            |          | কেনার এন্ট্রি, নোট ও রেফারেন্স সংশোধন                                                                                            |
+| `purchase.edit`               | dealership |            |         |            |          | কেনার তারিখ, বস্তা, দাম সংশোধন সরাসরি বা অনুমোদন; ৭ দিনের বেশি পুরনো তারিখে কেনা                                                 |
+| `purchase.void`               | dealership |            |         |            |          | কেনা বাতিল সরাসরি বা অনুমোদন                                                                                                   |
+| `stock.view`                  | dealership |            | ✓       |            | ✓        | স্টকের পরিমাণ ও ইতিহাস (দাম নয়)                                                                                                |
+| `stock.adjust`                | dealership |            | ✓       |            |          | দৈনিক সীমার মধ্যে স্টক সমন্বয়                                                                                                    |
+| `stock.adjust.large`          | dealership |            |         |            |          | সীমা ছাড়া সমন্বয়, বড় সমন্বয়ের অনুমোদন                                                                                            |
+| `sale.create`                 | dealership |            | ✓       |            | ✓        | গ্রাহকের অর্ডার তৈরি                                                                                                            |
+| `sale.view.all`               | dealership |            | ✓       |            |          | সব অর্ডার দেখা                                                                                                                 |
+| `sale.view.own`               | dealership |            |         |            | ✓        | শুধু নিজের অর্ডার দেখা                                                                                                           |
+| `sale.edit`                   | dealership |            |         |            |          | অর্ডার সংশোধন (দাম, বস্তা, তারিখ, সময়সীমা) সরাসরি বা অনুমোদন                                                                     |
+| `sale.void`                   | dealership |            |         |            |          | অর্ডার বাতিল সরাসরি বা অনুমোদন                                                                                                  |
+| `delivery.view`               | dealership |            | ✓       |            |          | ডেলিভারি দেখা                                                                                                                 |
+| `delivery.create`             | dealership |            | ✓       |            |          | ডেলিভারি দেওয়া                                                                                                                |
+| `delivery.edit`               | dealership |            |         |            |          | ডেলিভারি সংশোধন সরাসরি বা অনুমোদন                                                                                              |
+| `delivery.void`               | dealership |            |         |            |          | ডেলিভারি বাতিল সরাসরি বা অনুমোদন                                                                                               |
+| `delivery.credit.override`    | dealership |            |         |            |          | block মোডে ক্রেডিট সীমা পার হয়েও ডেলিভারি                                                                                      |
+| `ledger.view`                 | dealership |            |         | ✓          |          | খাতা দেখা                                                                                                                     |
+| `ledger.entry.create`         | dealership |            |         | ✓          |          | খাতায় এন্ট্রি                                                                                                                   |
+| `payment.create`              | dealership |            |         | ✓          |          | পেমেন্ট এন্ট্রি                                                                                                                  |
+| `expense.view`                | dealership |            | ✓       | ✓          |          | খরচ দেখা                                                                                                                      |
+| `expense.create`              | dealership |            | ✓       | ✓          |          | খরচ এন্ট্রি                                                                                                                     |
+| `expense.edit`                | dealership |            |         |            |          | খরচ সংশোধন সরাসরি বা অনুমোদন                                                                                                   |
+| `expense.void`                | dealership |            |         |            |          | খরচ বাতিল সরাসরি বা অনুমোদন                                                                                                    |
+| `expense.category.manage`     | dealership |            | ✓       |            |          | খরচের ধরন তৈরি, বদল, নিষ্ক্রিয়/সক্রিয়                                                                                            |
+| `cashbook.view`               | dealership |            | ✓       | ✓          |          | দৈনিক ক্যাশ বই দেখা                                                                                                            |
+| `report.view`                 | dealership |            | ✓       | ✓          |          | বিক্রয়/আদায়/বাকি/স্টক/খরচ/দৈনিক সারাংশ/সম্মিলিত রিপোর্ট দেখা; কেনার রিপোর্টে সঙ্গে `purchase.view`, কমিশন রিপোর্টে `commission.view` |
+| `summary.finance.view`        | dealership |            |         |            |          | মোট আয়ের সারাংশ (ভবিষ্যতের ধাপ)                                                                                                |
+| `reports.finance.view`        | dealership |            |         |            |          | লাভ ও কমিশনের আর্থিক রিপোর্ট (ভবিষ্যতের ধাপ)                                                                                     |
+| `commission.view`             | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকার তালিকা ও সারাংশ দেখা                                                                                       |
+| `commission.manage`           | dealership | **হ্যাঁ**    |         |            |          | কমিশনে পাওয়া টাকা (পরিমাণ, তারিখ, কারণ) যোগ ও সংশোধন                                                                          |
+| `profit.view`                 | dealership | **হ্যাঁ**    |         |            |          | লাভ দেখা                                                                                                                      |
+| `dashboard.settings.manage`   | dealership | **হ্যাঁ**    |         |            |          | ড্যাশবোর্ডের মালিক-স্তরের পছন্দ বদল (এখন: মাসিক কেনার লক্ষ্যমাত্রা)                                                                  |
+| `opening.balance.view`        | dealership |            |         |            |          | প্ল্যাটফর্মে আসার আগের মাসগুলোর হিসাব দেখা                                                                                        |
+| `opening.balance.manage`      | dealership |            |         |            |          | সেই মাসের হিসাব লেখা ও সংশোধন (কারণসহ)                                                                                        |
+| `employee.view`               | dealership |            | ✓       | ✓          |          | কর্মচারী ও পদবির তালিকা দেখা (বেতন ছাড়া)                                                                                       |
+| `employee.manage`             | dealership |            | ✓       |            |          | কর্মচারী যোগ ও তথ্য বদল (বেতন ছাড়া)                                                                                             |
+| `employee.salary.view`        | dealership |            | ✓       | ✓          |          | ধার্য বেতন, বেতনের ইতিহাস ও মাসিক বেতনের মোট দেখা                                                                              |
+| `employee.salary.edit`        | dealership |            |         |            |          | ধার্য বেতন বসানো সরাসরি বা অনুমোদন (কারণসহ)                                                                                     |
+| `employee.deactivate`         | dealership |            |         |            |          | কর্মচারী ও পদবি নিষ্ক্রিয়/সক্রিয় (কারণসহ)                                                                                         |
+| `employee.designation.manage` | dealership |            | ✓       |            |          | পদবি তৈরি ও বদল                                                                                                               |
 
 `dealership` module-এর অনুমতি শুধু `type: "dealership"` ব্যবসায় প্রযোজ্য; ভবিষ্যতের অন্য ধরনের ব্যবসা (যেমন manufacturing) নিজের অনুমতি আনবে। এখন পর্যন্ত মাস্টার ডেটা, কেনা ও স্টক (অংশ ১০), অর্ডার, ডেলিভারি ও আদায় (অংশ ১১), খরচ, ক্যাশ বই ও রিপোর্ট (অংশ ১৩), আর Akij কমিশনে পাওয়া টাকা ও কারণ (অংশ ১০-এর শেষে) তৈরি হয়েছে; `summary.finance.view` ও `reports.finance.view` ভবিষ্যতের লাভের ধাপের জন্য আগে থেকে ঘোষণা করা আছে, এখনো কোনো endpoint নেই।
 
-তৈরির পরে বাকি বা সীমা বদল আর নিষ্ক্রিয় করার তিনটা অনুমতি (`customer.balance.edit`, `product.deactivate`, `customer.deactivate`), কেনার সংশোধন ও বাতিল (`purchase.edit`, `purchase.void`), বড় স্টক সমন্বয় (`stock.adjust.large`), অর্ডার, ডেলিভারি ও আদায়ের সংশোধন ও বাতিল (`sale.edit`, `sale.void`, `delivery.edit`, `delivery.void`, `collection.edit`, `collection.void`), খরচের সংশোধন ও বাতিল (`expense.edit`, `expense.void`), ক্রেডিট সীমা পারের অনুমতি (`delivery.credit.override`), আর `change.view.all` ও `change.approve`, কোনো স্টাফ রোলের ডিফল্টে নেই; ব্যবসা-স্তরের `owner` রোল ও platform owner এগুলো পান (owner-only নয়, তাই মালিক চাইলে কাউকে দিতে পারেন)। স্টাফ এসব বদল অনুরোধের মাধ্যমে করেন (অংশ ১২)।
+তৈরির পরে বাকি বা সীমা বদল আর নিষ্ক্রিয় করার তিনটা অনুমতি (`customer.balance.edit`, `product.deactivate`, `customer.deactivate`), কেনার সংশোধন ও বাতিল (`purchase.edit`, `purchase.void`), বড় স্টক সমন্বয় (`stock.adjust.large`), অর্ডার, ডেলিভারি ও আদায়ের সংশোধন ও বাতিল (`sale.edit`, `sale.void`, `delivery.edit`, `delivery.void`, `collection.edit`, `collection.void`), খরচের সংশোধন ও বাতিল (`expense.edit`, `expense.void`), ধার্য বেতন বসানো ও কর্মচারী নিষ্ক্রিয় করা (`employee.salary.edit`, `employee.deactivate`), ক্রেডিট সীমা পারের অনুমতি (`delivery.credit.override`), আর `change.view.all` ও `change.approve`, কোনো স্টাফ রোলের ডিফল্টে নেই; ব্যবসা-স্তরের `owner` রোল ও platform owner এগুলো পান (owner-only নয়, তাই মালিক চাইলে কাউকে দিতে পারেন)। স্টাফ এসব বদল অনুরোধের মাধ্যমে করেন (অংশ ১২)।
 
 ### frontend-এ কীভাবে ব্যবহার করবেন
 

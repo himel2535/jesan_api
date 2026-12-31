@@ -341,6 +341,70 @@ export function positionSheets(
       { header: say('Taken out', 'তুলেছেন'), ...money, value: (row) => row.taken },
       { header: say('Net', 'নিট'), ...money, value: (row) => row.put.sub(row.taken) },
     ]),
+    sheetOf('employees', say('Employees and their pay', 'কর্মচারী ও তাঁদের বেতন'), data.employees, [
+      { header: header.code, kind: 'text', weight: 0.8, value: (row) => row.code },
+      { header: header.name, kind: 'text', weight: 2, value: (row) => row.name },
+      {
+        header: say('Designation', 'পদবি'),
+        kind: 'text',
+        weight: 1.5,
+        value: (row) => words.name(designationOf(data, row.designationId)),
+      },
+      { header: say('Phone', 'ফোন'), kind: 'text', weight: 1.3, value: (row) => row.phone ?? '' },
+      {
+        header: say('Joined', 'যোগদান'),
+        kind: 'date',
+        value: (row) => words.day(row.joiningDate),
+      },
+      {
+        header: say('Monthly salary', 'মাসিক বেতন'),
+        ...money,
+        value: (row) => row.monthlySalary,
+      },
+      {
+        header: say('Address', 'ঠিকানা'),
+        kind: 'text',
+        excelOnly: true,
+        value: (row) => row.address ?? '',
+      },
+      {
+        header: say('Status', 'অবস্থা'),
+        kind: 'text',
+        excelOnly: true,
+        value: (row) => (row.isActive ? '' : (row.inactiveReason ?? inactive)),
+      },
+    ]),
+    sheetOf('salary-history', say('Salary changes', 'বেতন বদলের ইতিহাস'), data.salaryChanges, [
+      {
+        header: say('From', 'যে তারিখ থেকে'),
+        kind: 'date',
+        value: (row) => words.day(row.effectiveFrom),
+      },
+      {
+        header: header.name,
+        kind: 'text',
+        weight: 2,
+        value: (row) => employeeOf(data, row.employeeId),
+      },
+      {
+        header: say('Was', 'আগে ছিল'),
+        kind: 'money',
+        value: (row) => row.previousAmount,
+      },
+      { header: say('Became', 'হলো'), kind: 'money', value: (row) => row.amount },
+      {
+        header: say('Why', 'কারণ'),
+        kind: 'text',
+        weight: 2.4,
+        value: (row) => row.reason ?? '',
+      },
+      {
+        header: say('Set by', 'বসিয়েছেন'),
+        kind: 'text',
+        excelOnly: true,
+        value: (row) => words.user(row.createdBy),
+      },
+    ]),
     sheetOf('between', say('With our other businesses', 'নিজের অন্য ব্যবসার সঙ্গে'), others, [
       {
         header: say('Business', 'ব্যবসা'),
@@ -369,4 +433,15 @@ function pendingLines(data: BusinessData) {
       .filter((item) => item.quantity.greaterThan(item.deliveredQuantity))
       .map((item) => ({ order, item })),
   );
+}
+
+/** The designation a person is on, for the readable sheets. */
+function designationOf(data: BusinessData, id: string) {
+  return data.designations.find((row) => row.id === id);
+}
+
+/** "EMP-0001 Karim" for a salary-history line. */
+function employeeOf(data: BusinessData, id: string): string {
+  const row = data.employees.find((person) => person.id === id);
+  return row ? `${row.code} ${row.name}` : '';
 }

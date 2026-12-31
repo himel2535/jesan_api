@@ -130,6 +130,13 @@ import {
   TerritoryTreeController,
   ZonesController,
 } from './territory/territory.controller';
+import { EmployeeDesignationsController, EmployeesController } from './payroll/payroll.controllers';
+import { DesignationsService } from './payroll/designations.service';
+import { EmployeesService } from './payroll/employees.service';
+import {
+  employeeChangeHandler,
+  employeeDesignationChangeHandler,
+} from './payroll/payroll-change-handlers';
 import { SrAssignmentsService } from './territory/sr-assignments.service';
 import { SrTargetsService } from './territory/sr-targets.service';
 import { TerritoryScope } from './territory/territory-scope.service';
@@ -183,6 +190,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     PaymentAccountsController,
     LoansController,
     BalanceSheetController,
+    EmployeeDesignationsController,
+    EmployeesController,
   ],
   providers: [
     DealershipContext,
@@ -241,6 +250,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     PaymentAccountsService,
     LoansService,
     BalanceSheetService,
+    DesignationsService,
+    EmployeesService,
     DealershipBackupSource,
   ],
 })
@@ -277,6 +288,10 @@ export class DealershipModule {
     // Expenses and their kinds (Step 6).
     changeHandlers.register(expenseHandler);
     changeHandlers.register(expenseCategoryChangeHandler);
+    // Payroll: the agreed salary and (de)activating a person — both money-weight,
+    // so staff without the direct permission send a request.
+    changeHandlers.register(employeeChangeHandler);
+    changeHandlers.register(employeeDesignationChangeHandler);
     // Settings → full backup: everything a dealership has recorded, in readable files.
     backups.register(backupSource);
   }
