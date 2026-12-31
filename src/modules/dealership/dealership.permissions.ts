@@ -44,6 +44,9 @@ export const DEALERSHIP_TENANT_MODELS = [
   'PaymentAccount',
   'Loan',
   'LoanRepayment',
+  'EmployeeDesignation',
+  'Employee',
+  'EmployeeSalaryChange',
   'InventoryBatch',
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
@@ -162,5 +165,15 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     // money" switch. Owner only: nobody but the platform owner can hold these.
     { key: 'capital.view', ownerOnly: true },
     { key: 'capital.manage', ownerOnly: true },
+    // Payroll (2026-12-31). The people a business employs and what it pays them.
+    // Pay is per person, never per designation, so the salary figure is a field
+    // of its own: reading it is manager/accountant work, CHANGING it is a money
+    // correction and owner level by default (reason + audit + history row).
+    { key: 'employee.view', defaultRoles: ['manager', 'accountant'] },
+    { key: 'employee.manage', defaultRoles: ['manager'] },
+    { key: 'employee.salary.view', defaultRoles: ['manager', 'accountant'] },
+    { key: 'employee.salary.edit' },
+    { key: 'employee.deactivate' },
+    { key: 'employee.designation.manage', defaultRoles: ['manager'] },
   ],
 };

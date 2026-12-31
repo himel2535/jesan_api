@@ -254,6 +254,11 @@ export class TestData {
         'DELETE FROM inventory_backfill_runs WHERE business_id = ANY($1::uuid[])',
         businessIds,
       ),
+      // The salary history is append-only too.
+      db.$executeRawUnsafe(
+        'DELETE FROM employee_salary_changes WHERE business_id = ANY($1::uuid[])',
+        businessIds,
+      ),
     ]);
     for (const table of [
       'fund_transfers',
@@ -266,6 +271,8 @@ export class TestData {
       'opening_balances',
       'business_ledger_entries',
       'commission_receipts',
+      'employees',
+      'employee_designations',
       'expenses',
       'expense_categories',
       'collections',

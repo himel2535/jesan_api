@@ -75,6 +75,9 @@ model Business {
   paymentAccounts            PaymentAccount[]
   loans                      Loan[]
   loanRepayments             LoanRepayment[]
+  employeeDesignations       EmployeeDesignation[]
+  employees                  Employee[]
+  employeeSalaryChanges      EmployeeSalaryChange[]
 
   @@map("businesses")
 }
@@ -176,6 +179,12 @@ model User {
   voidedLoans              Loan[]                    @relation("voidedLoans")
   createdLoanRepayments    LoanRepayment[]           @relation("createdLoanRepayments")
   voidedLoanRepayments     LoanRepayment[]           @relation("voidedLoanRepayments")
+  employeeRecords          Employee[]                @relation("employeeUser")
+  createdDesignations      EmployeeDesignation[]     @relation("createdDesignations")
+  updatedDesignations      EmployeeDesignation[]     @relation("updatedDesignations")
+  createdEmployees         Employee[]                @relation("createdEmployees")
+  updatedEmployees         Employee[]                @relation("updatedEmployees")
+  salaryChanges            EmployeeSalaryChange[]    @relation("createdSalaryChanges")
 
   @@map("users")
 }
@@ -1570,6 +1579,10 @@ model ExpenseCategory {
   businessId String   @map("business_id") @db.Uuid
   nameEn     String   @map("name_en") @db.VarChar(80)
   nameBn     String   @map("name_bn") @db.VarChar(80)
+  /// Set on the kinds another module books into (`salary`, `loan_interest`), so the
+  /// ordinary expense form never offers them and nobody double-counts that money.
+  /// Null on the kinds the business made itself.
+  systemKey  String?  @map("system_key") @db.VarChar(32)
   sortOrder  Int      @default(0) @map("sort_order")
   isActive   Boolean  @default(true) @map("is_active")
   createdBy  String?  @map("created_by") @db.Uuid
@@ -1587,6 +1600,7 @@ model ExpenseCategory {
   @@unique([businessId, nameEn])
   @@unique([businessId, nameBn])
   @@unique([businessId, id])
+  @@unique([businessId, systemKey])
   @@index([businessId, isActive, sortOrder, id])
   @@index([createdBy])
   @@index([updatedBy])
@@ -2040,4 +2054,128 @@ model SrTargetQuantity {
 
   @@unique([businessId, targetId, unitKey])
   @@map("sr_target_quantities")
+}
+
+// ---------------------------------------------------------------------------
+// Payroll (2026-12-31): the people a business employs and what it pays them
+// every month. Business data, never deleted (deactivated with a reason).
+//
+// The agreed monthly salary sits on the EMPLOYEE, never on the designation, so
+// two managers may be on different pay. Every change to it writes a row in
+// `employee_salary_changes`, so "what is it now, what was it before" always has
+// an answer. A payment itself books an ordinary expense under the business's
+// reserved "Salary" kind (see `expense_categories.system_key`), which is what
+// keeps the cash book, the fund and every report right without a second path
+// for the money.
+// ---------------------------------------------------------------------------
+
+/// What an employee is called: Manager, SR, Driver, Loader. A label only — it
+/// carries no money, because pay is per person.
+model EmployeeDesignation {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  nameEn     String   @map("name_en") @db.VarChar(80)
+  nameBn     String   @map("name_bn") @db.VarChar(80)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  /// Goes up on every change, so a pending change request turns stale.
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  creator   User?      @relation("createdDesignations", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater   User?      @relation("updatedDesignations", fields: [updatedBy], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([businessId, nameEn])
+  @@unique([businessId, nameBn])
+  @@unique([businessId, id])
+  @@index([businessId, isActive, sortOrder, id])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("employee_designations")
+}
+
+/// A person the business employs. Most never sign in (driver, loader, guard),
+/// so this is not a user; `userId` links the ones who do, at most one employee
+/// row per user per business.
+model Employee {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  /// From document_counters, e.g. EMP-0001.
+  code           String    @db.VarChar(32)
+  name           String    @db.VarChar(120)
+  phone          String?   @db.VarChar(20)
+  designationId  String    @map("designation_id") @db.Uuid
+  /// The user account of an employee who signs in; null for everyone else.
+  userId         String?   @map("user_id") @db.Uuid
+  /// The salary agreed with THIS person, per month. Never from the designation.
+  /// Always the amount in force now; `employee_salary_changes` holds the history.
+  /// Hidden from callers without employee.salary.view (@VisibleWith).
+  monthlySalary  Decimal   @map("monthly_salary") @db.Decimal(14, 2)
+  joiningDate    DateTime  @map("joining_date") @db.Date
+  address        String?   @db.VarChar(255)
+  /// National ID or another reference the business keeps; free text.
+  nid            String?   @db.VarChar(30)
+  note           String?   @db.VarChar(500)
+  isActive       Boolean   @default(true) @map("is_active")
+  /// Why the person was deactivated (left, dismissed). Required when inactive
+  /// (CHECK constraint in the migration).
+  inactiveReason String?   @map("inactive_reason") @db.VarChar(500)
+  inactiveAt     DateTime? @map("inactive_at") @db.Timestamptz(3)
+  createdBy      String    @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business      Business               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  designation   EmployeeDesignation    @relation(fields: [businessId, designationId], references: [businessId, id], onDelete: Restrict)
+  user          User?                  @relation("employeeUser", fields: [userId], references: [id], onDelete: Restrict)
+  creator       User                   @relation("createdEmployees", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater       User?                  @relation("updatedEmployees", fields: [updatedBy], references: [id], onDelete: Restrict)
+  salaryChanges EmployeeSalaryChange[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@unique([businessId, phone])
+  @@unique([businessId, userId])
+  @@index([businessId, isActive, name, id])
+  @@index([businessId, designationId, isActive])
+  @@index([businessId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("employees")
+}
+
+/// Every setting of an employee's agreed monthly salary, oldest first: what it
+/// became, what it was before (null on the first row, when the person was
+/// added), from which date, and why. Append-only (trigger in the migration):
+/// the history is never rewritten.
+model EmployeeSalaryChange {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  /// The business date the new salary counts from (its time zone).
+  effectiveFrom  DateTime @map("effective_from") @db.Date
+  /// What it was before this change; null on the employee's first row.
+  previousAmount Decimal? @map("previous_amount") @db.Decimal(14, 2)
+  amount         Decimal  @db.Decimal(14, 2)
+  /// Why it changed. On the first row the business may leave it empty.
+  reason         String?  @db.VarChar(500)
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [businessId, employeeId], references: [businessId, id], onDelete: Restrict)
+  creator  User     @relation("createdSalaryChanges", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, employeeId, effectiveFrom(sort: Desc), id(sort: Desc)])
+  @@index([createdBy])
+  @@map("employee_salary_changes")
 }

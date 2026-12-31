@@ -4,7 +4,8 @@
 //          user_business_access, businesses (the table structure is untouched).
 // DELETED: products, product and expense categories, customers, suppliers,
 //          purchases, stock, orders, deliveries, collections, ledgers,
-//          expenses, opening balances, commission receipts, capital entries, method transfers, investors,
+//          expenses, employees and their salary history,
+//          opening balances, commission receipts, capital entries, method transfers, investors,
 //          bank and mobile accounts,
 //          fund transfers, change requests,
 //          audit logs, document counters (numbering starts again).
@@ -46,6 +47,9 @@ const TABLES = [
   { table: 'purchase_items' },
   { table: 'purchases' },
   { table: 'monthly_purchase_counters' },
+  { table: 'employee_salary_changes' },
+  { table: 'employees' },
+  { table: 'employee_designations' },
   { table: 'expenses' },
   { table: 'expense_categories' },
   { table: 'commission_receipts' },

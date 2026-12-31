@@ -46,6 +46,8 @@ describe('parseDealershipConfig', () => {
       loanRepayment: 'LRP',
       commissionReceipt: 'COM',
       voucher: 'VCH',
+      employee: 'EMP',
+      salaryPayment: 'SAL',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
@@ -97,6 +99,8 @@ describe('parseDealershipConfig', () => {
       loanRepayment: 'LRP',
       commissionReceipt: 'COM',
       voucher: 'VCH',
+      employee: 'EMP',
+      salaryPayment: 'SAL',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);
