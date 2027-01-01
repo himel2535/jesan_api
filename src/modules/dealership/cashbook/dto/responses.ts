@@ -94,6 +94,8 @@ class CashBookEntryDetails {
   @Expose() proofNote?: string | null;
   @Expose() supplierReference?: string | null;
   @Expose() purchaseCode?: string | null;
+  /** This expense is a salary payment; `partyNameEn` is the employee it was paid to. */
+  @Expose() isSalary?: boolean;
   @Expose() fromMethod?: string;
   @Expose() toMethod?: string;
   @Expose() @Type(() => PaymentAccountRef) fromAccount?: PaymentAccountRef | null;

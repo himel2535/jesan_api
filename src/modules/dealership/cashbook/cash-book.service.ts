@@ -122,6 +122,8 @@ export class CashBookService {
       capitalEntries,
       loans,
       fundTransfers,
+      loanRepayments,
+      salaryPayments,
     ] = await Promise.all([
       unique(refIds['collection']).length
         ? db.collection.findMany({
@@ -211,6 +213,20 @@ export class CashBookService {
             },
           })
         : [],
+      unique(refIds['loan_repayment']).length
+        ? db.loanRepayment.findMany({
+            where: { id: { in: unique(refIds['loan_repayment']) } },
+            select: { id: true, code: true, loan: { select: { lenderName: true } } },
+          })
+        : [],
+      // A salary payment's ledger line points at its expense (the same line two modules read),
+      // so the employee it was paid to is found through that expense's id, not its own.
+      unique(refIds['expense']).length
+        ? db.salaryPayment.findMany({
+            where: { expenseId: { in: unique(refIds['expense']) } },
+            select: { expenseId: true, employee: { select: { name: true } } },
+          })
+        : [],
     ]);
 
     const collectionMap = new Map(collections.map((c) => [c.id, c]));
@@ -221,6 +237,8 @@ export class CashBookService {
     const capitalMap = new Map(capitalEntries.map((c) => [c.id, c]));
     const loanMap = new Map(loans.map((l) => [l.id, l]));
     const fundMap = new Map(fundTransfers.map((f) => [f.id, f]));
+    const loanRepaymentMap = new Map(loanRepayments.map((r) => [r.id, r]));
+    const salaryByExpenseId = new Map(salaryPayments.map((s) => [s.expenseId, s]));
 
     function entryDetails(row: (typeof entries)[0]) {
       const rt = row.referenceType;
@@ -242,11 +260,15 @@ export class CashBookService {
       if (rt === 'expense') {
         const e = expenseMap.get(rid);
         if (!e) return null;
+        // A salary payment is booked as an ordinary expense, but the cash book should still
+        // name who it went to, not the reserved "Salary" category it is filed under.
+        const salary = salaryByExpenseId.get(rid);
         return {
           sourceCode: e.code,
           categoryNameEn: e.category.nameEn,
           categoryNameBn: e.category.nameBn,
           proofNote: e.proofNote,
+          ...(salary ? { partyNameEn: salary.employee.name, isSalary: true } : null),
         };
       }
       if (rt === 'purchase') {
@@ -299,6 +321,15 @@ export class CashBookService {
           partyNameEn: l.lenderName,
           partyNameBn: null,
           sourceCode: l.code,
+        };
+      }
+      if (rt === 'loan_repayment') {
+        const r = loanRepaymentMap.get(rid);
+        if (!r) return null;
+        return {
+          partyNameEn: r.loan.lenderName,
+          partyNameBn: null,
+          sourceCode: r.code,
         };
       }
       if (rt === 'fund_transfer') {
