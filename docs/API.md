@@ -2885,11 +2885,15 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
 **এন্ট্রির রূপ (CashBookDayEntry):** `id`, `code`, `type`, `direction`, `amount`, `method`, `account`, `referenceType`, `referenceId`, `entryDate`, `note`, `status`, `createdBy`, `createdAt` — accounts/ledger-এর মতোই, তার সাথে `details` (object | null) — সংশ্লিষ্ট রেকর্ড থেকে বিস্তারিত:
 
 - **collection**: `partyName`, `sourceCode`, `reference` (স্লিপ), `isFreight`, `orderCode`
-- **expense**: `sourceCode`, `categoryNameEn`, `categoryNameBn`, `proofNote`
+- **expense**: `sourceCode`, `categoryNameEn`, `categoryNameBn`, `proofNote`; মাসিক বেতন হলে (নতুন) `partyNameEn` = কর্মচারীর নাম আর `isSalary: true`ও থাকে, যাতে ক্যাশ বই "বেতন" খরচকে সাধারণ খরচ থেকে আলাদা করে আর টাকাটা কাকে দেওয়া হলো তা দেখাতে পারে — category-র নাম ("Salary") না।
 - **purchase**: `partyName`, `sourceCode`, `supplierReference`
 - **supplier_payment**: `partyName`, `sourceCode`, `reference`, `purchaseCode`
 - **method_transfer**: `sourceCode`, `reference`, `fromMethod`, `toMethod`, `fromAccount`, `toAccount`
-- **manual/capital/transfer/loan**: `null`
+- **capital_entry**: `partyName` (বিনিয়োগকারী), `sourceCode`, `reference`
+- **loan**: `partyName` (ঋণদাতা), `sourceCode`
+- **loan_repayment** (নতুন — আগে এই রেফারেন্স টাইপের কোনো lookup-ই ছিল না, তাই ঋণ শোধের এন্ট্রিতে ঋণদাতার নামও দেখাত না, স্লিপ নম্বরও না): `partyName` (ঋণদাতা), `sourceCode`
+- **fund_transfer**: `partyName` (অন্য ব্যবসা), `sourceCode`
+- **commission_receipt/manual**: `null` — কোনো লিংকড রেকর্ড নেই, শুধু নিজের `note`/`code`
 
 - `entriesIn`/`entriesOut`: ব্যবসায় টাকা ঢোকা ও বের হওয়ার সব সক্রিয় এন্ট্রি (`status: 'active'`), সময়ের ক্রমে (`createdAt asc`)।
 - `internalTransfers`: ব্যবসার নিজের পদ্ধতিগুলোর মধ্যে সরানো (`method_transfer_in`/`method_transfer_out`) — `in`/`out`-এ গোনা হয় না।

@@ -238,4 +238,54 @@ describe.skipIf(!hasDatabase)('cash book', () => {
   it('lets a manager read it too', async () => {
     await get(t.server, path('cash-book'), who('manager')).expect(200);
   });
+
+  it('names the employee, not the "Salary" category, on a salary payment', async () => {
+    const designation = (
+      await post('owner', 'employee-designations', {
+        nameEn: 'Staff',
+        nameBn: 'স্টাফ',
+        sortOrder: 1,
+      }).expect(201)
+    ).body as { id: string };
+    const employee = (
+      await post('owner', 'employees', {
+        name: 'Nasima',
+        designationId: designation.id,
+        monthlySalary: '15000',
+      }).expect(201)
+    ).body as { id: string };
+    await post('owner', 'salary-payments', {
+      employeeId: employee.id,
+      periodMonth: TODAY.slice(0, 7),
+      amount: '15000',
+      method: 'cash',
+    }).expect(201);
+
+    const day = (await get(t.server, path(`cash-book/${TODAY}`), who('owner')).expect(200)).body as {
+      entriesOut: {
+        details: { partyNameEn?: string; isSalary?: boolean; categoryNameEn?: string } | null;
+      }[];
+    };
+    const line = day.entriesOut.find((e) => e.details?.isSalary);
+    expect(line?.details).toMatchObject({ partyNameEn: 'Nasima', isSalary: true });
+  });
+
+  it('names the lender on a loan repayment (the cash book used to miss this reference entirely)', async () => {
+    const loan = (
+      await post('owner', 'loans', {
+        lenderName: 'Uncle Karim',
+        method: 'cash',
+        amount: '50000',
+      }).expect(201)
+    ).body as { id: string };
+    await post('owner', `loans/${loan.id}/repayments`, { method: 'cash', principal: '10000' }).expect(
+      201,
+    );
+
+    const day = (await get(t.server, path(`cash-book/${TODAY}`), who('owner')).expect(200)).body as {
+      entriesOut: { details: { partyNameEn?: string; sourceCode?: string } | null }[];
+    };
+    const line = day.entriesOut.find((e) => e.details?.partyNameEn === 'Uncle Karim');
+    expect(line?.details?.sourceCode).toMatch(/^LRP-/);
+  });
 });
