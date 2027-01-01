@@ -109,6 +109,13 @@ ALTER TABLE "sales_returns" ADD CONSTRAINT "sales_returns_updated_by_fkey"
 ALTER TABLE "sales_returns" ADD CONSTRAINT "sales_returns_voided_by_fkey"
   FOREIGN KEY ("voided_by") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- Composite unique indexes on delivery_items and purchase_items (FK targets)
+CREATE UNIQUE INDEX "delivery_items_business_id_id_key"
+  ON "delivery_items"("business_id", "id");
+
+CREATE UNIQUE INDEX "purchase_items_business_id_id_key"
+  ON "purchase_items"("business_id", "id");
+
 -- Foreign keys for sales_return_items
 ALTER TABLE "sales_return_items" ADD CONSTRAINT "sales_return_items_business_id_fkey"
   FOREIGN KEY ("business_id") REFERENCES "businesses"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -321,18 +328,7 @@ ALTER TABLE "purchase_return_items"
 
 
 -- ============================================================================
--- 3. Composite unique indexes for FK targets
--- ============================================================================
-
-CREATE UNIQUE INDEX "delivery_items_business_id_id_key"
-  ON "delivery_items"("business_id", "id");
-
-CREATE UNIQUE INDEX "purchase_items_business_id_id_key"
-  ON "purchase_items"("business_id", "id");
-
-
--- ============================================================================
--- 4. Track returned quantities on delivery items and purchase items
+-- 3. Track returned quantities
 -- ============================================================================
 
 ALTER TABLE "delivery_items" ADD COLUMN "returned_quantity" DECIMAL(14,3) NOT NULL DEFAULT 0;
