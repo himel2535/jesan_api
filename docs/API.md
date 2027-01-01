@@ -4243,6 +4243,96 @@ business-এর হিসাব নতুন করে পরীক্ষার 
 
 ---
 
+## ১৪-জ. পণ্য রিটার্ন (নতুন ২০২৭-০১-০১)
+
+গ্রাহকের কাছ থেকে ফেরত আসা পণ্য (বিক্রয় রিটার্ন) এবং সরবরাহকারীকে ফেরত দেওয়া পণ্য (ক্রয় রিটার্ন)।
+
+### বিক্রয় রিটার্ন (Sales Returns)
+
+| Method | Path | Permission | বিবরণ |
+|--------|------|------------|--------|
+| `POST` | `/b/:slug/sales-returns` | `sales.return.create` | নতুন বিক্রয় রিটার্ন তৈরি |
+| `GET` | `/b/:slug/sales-returns` | `sales.return.view` | তালিকা (পাতায়) |
+| `GET` | `/b/:slug/sales-returns/:id` | `sales.return.view` | একটি রিটার্নের বিস্তারিত |
+| `POST` | `/b/:slug/sales-returns/:id/void` | `sales.return.void` | রিটার্ন বাতিল |
+
+**`POST /b/:slug/sales-returns`** — Header: `Idempotency-Key`
+
+```jsonc
+{
+  "deliveryId": "string",       // বাধ্যতামূলক
+  "returnDate": "YYYY-MM-DD",   // ঐচ্ছিক, ডিফল্ট আজ
+  "note": "string",             // ঐচ্ছিক, সর্বোচ্চ ৫০০ অক্ষর
+  "items": [
+    { "deliveryItemId": "string", "quantity": "string" }  // quantity > 0, <= অবশিষ্ট
+  ]
+}
+```
+
+Response: `201 Created` (নতুন) বা `200 OK` (idempotent replay)। কোড `SR-XXXX`।
+
+**`GET /b/:slug/sales-returns`** — Query: `page`, `from`, `to`, `customerId`, `deliveryId`, `status` (active/void), `all=true` (ছাপা)।
+
+**`POST /b/:slug/sales-returns/:id/void`**
+
+```jsonc
+{ "reason": "string" }  // কমপক্ষে ৩ অক্ষর
+```
+
+#### প্রভাব
+- স্টক ফেরত আসে (`stock_movements.kind = 'sales_return'`)।
+- গ্রাহকের পাওনা কমে (`customer_ledger_entries.kind = 'sales_return'`)।
+- বাতিলে উল্টো (`sales_return_void`)।
+
+### ক্রয় রিটার্ন (Purchase Returns)
+
+| Method | Path | Permission | বিবরণ |
+|--------|------|------------|--------|
+| `POST` | `/b/:slug/purchase-returns` | `purchase.return.create` | নতুন ক্রয় রিটার্ন তৈরি |
+| `GET` | `/b/:slug/purchase-returns` | `purchase.return.view` | তালিকা (পাতায়) |
+| `GET` | `/b/:slug/purchase-returns/:id` | `purchase.return.view` | একটি রিটার্নের বিস্তারিত |
+| `POST` | `/b/:slug/purchase-returns/:id/void` | `purchase.return.void` | রিটার্ন বাতিল |
+
+**`POST /b/:slug/purchase-returns`** — Header: `Idempotency-Key`
+
+```jsonc
+{
+  "purchaseId": "string",       // বাধ্যতামূলক
+  "returnDate": "YYYY-MM-DD",   // ঐচ্ছিক, ডিফল্ট আজ
+  "note": "string",             // ঐচ্ছিক, সর্বোচ্চ ৫০০ অক্ষর
+  "items": [
+    { "purchaseItemId": "string", "quantity": "string" }  // quantity > 0, <= অবশিষ্ট
+  ]
+}
+```
+
+Response: `201 Created` (নতুন) বা `200 OK` (idempotent replay)। কোড `PR-XXXX`।
+
+**`POST /b/:slug/purchase-returns/:id/void`**
+
+```jsonc
+{ "reason": "string" }  // কমপক্ষে ৩ অক্ষর
+```
+
+#### প্রভাব
+- স্টক কমে (`stock_movements.kind = 'purchase_return'`)।
+- সরবরাহকারীর পাওনা কমে (`supplier_ledger_entries.kind = 'purchase_return'`)।
+- বাতিলে উল্টো (`purchase_return_void`)।
+
+#### ত্রুটি কোড
+
+| Code | Status | Field | কখন |
+|------|--------|-------|------|
+| `DELIVERY_NOT_FOUND_OR_VOID` | 404 | — | ডেলিভারি নেই বা বাতিল |
+| `PURCHASE_NOT_FOUND_OR_VOID` | 404 | — | কেনা নেই বা বাতিল |
+| `RETURN_QUANTITY_TOO_LARGE` | 400 | `items[i].quantity` | ফেরতের পরিমাণ অবশিষ্টের বেশি |
+| `RETURN_QUANTITY_INVALID` | 400 | `items[i].quantity` | শূন্য বা ঋণাত্মক |
+| `SALES_RETURN_ALREADY_VOID` | 409 | — | ইতিমধ্যে বাতিল |
+| `PURCHASE_RETURN_ALREADY_VOID` | 409 | — | ইতিমধ্যে বাতিল |
+| `STOCK_INSUFFICIENT` | 409 | — | বিক্রয় রিটার্ন বাতিলে স্টকে পণ্য নেই |
+
+---
+
 ## ১৫. ত্রুটির রূপ ও কোড
 
 ### রূপ
@@ -4591,6 +4681,12 @@ Retry-After: 60
 | `salary.payment.create`       | dealership |            |         | ✓          |          | বেতন পরিশোধ করা (একক বা মাসের পুরো run)                                                                                         |
 | `salary.payment.edit`         | dealership |            |         |            |          | পরিশোধ সংশোধন সরাসরি বা অনুমোদন (কারণসহ)                                                                                        |
 | `salary.payment.void`         | dealership |            |         |            |          | পরিশোধ বাতিল সরাসরি বা অনুমোদন (কারণসহ)                                                                                         |
+| `sales.return.view`           | dealership |            | ✓       | ✓          |          | বিক্রয় রিটার্নের তালিকা ও বিস্তারিত দেখা                                                                                        |
+| `sales.return.create`         | dealership |            |         |            |          | বিক্রয় রিটার্ন তৈরি                                                                                                            |
+| `sales.return.void`           | dealership |            |         |            |          | বিক্রয় রিটার্ন বাতিল সরাসরি বা অনুমোদন (কারণসহ)                                                                                 |
+| `purchase.return.view`        | dealership |            | ✓       | ✓          |          | ক্রয় রিটার্নের তালিকা ও বিস্তারিত দেখা                                                                                          |
+| `purchase.return.create`      | dealership |            |         |            |          | ক্রয় রিটার্ন তৈরি                                                                                                              |
+| `purchase.return.void`        | dealership |            |         |            |          | ক্রয় রিটার্ন বাতিল সরাসরি বা অনুমোদন (কারণসহ)                                                                                   |
 
 `dealership` module-এর অনুমতি শুধু `type: "dealership"` ব্যবসায় প্রযোজ্য; ভবিষ্যতের অন্য ধরনের ব্যবসা (যেমন manufacturing) নিজের অনুমতি আনবে। এখন পর্যন্ত মাস্টার ডেটা, কেনা ও স্টক (অংশ ১০), অর্ডার, ডেলিভারি ও আদায় (অংশ ১১), খরচ, ক্যাশ বই ও রিপোর্ট (অংশ ১৩), আর Akij কমিশনে পাওয়া টাকা ও কারণ (অংশ ১০-এর শেষে) তৈরি হয়েছে; `summary.finance.view` ও `reports.finance.view` ভবিষ্যতের লাভের ধাপের জন্য আগে থেকে ঘোষণা করা আছে, এখনো কোনো endpoint নেই।
 

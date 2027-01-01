@@ -59,6 +59,10 @@ export const BACKUP_TABLES: readonly string[] = [
   'employees',
   'employee_salary_changes',
   'salary_payments',
+  'sales_returns',
+  'sales_return_items',
+  'purchase_returns',
+  'purchase_return_items',
   'change_requests',
 ];
 
@@ -555,6 +559,68 @@ export async function readBusiness(tx: Prisma.TransactionClient, businessId: str
         unitCost: true,
       },
     }),
+    salesReturns: await readAll(
+      (after) =>
+        tx.salesReturn.findMany({
+          where: { ...where, ...after },
+          ...page,
+          select: {
+            ...record,
+            returnDate: true,
+            deliveryId: true,
+            customerId: true,
+            totalQuantity: true,
+            totalAmount: true,
+          },
+        }),
+      (a, b) => +a.returnDate - +b.returnDate,
+    ),
+    salesReturnItems: await readAll((after) =>
+      tx.salesReturnItem.findMany({
+        where: { ...where, ...after },
+        ...page,
+        select: {
+          id: true,
+          salesReturnId: true,
+          deliveryItemId: true,
+          productId: true,
+          quantity: true,
+          unitPrice: true,
+          lineTotal: true,
+        },
+      }),
+    ),
+    purchaseReturns: await readAll(
+      (after) =>
+        tx.purchaseReturn.findMany({
+          where: { ...where, ...after },
+          ...page,
+          select: {
+            ...record,
+            returnDate: true,
+            purchaseId: true,
+            supplierId: true,
+            totalQuantity: true,
+            totalAmount: true,
+          },
+        }),
+      (a, b) => +a.returnDate - +b.returnDate,
+    ),
+    purchaseReturnItems: await readAll((after) =>
+      tx.purchaseReturnItem.findMany({
+        where: { ...where, ...after },
+        ...page,
+        select: {
+          id: true,
+          purchaseReturnId: true,
+          purchaseItemId: true,
+          productId: true,
+          quantity: true,
+          unitPrice: true,
+          lineTotal: true,
+        },
+      }),
+    ),
     changeRequests: await tx.changeRequest.findMany({
       where,
       orderBy: { requestedAt: 'asc' },

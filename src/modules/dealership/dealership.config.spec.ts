@@ -48,6 +48,8 @@ describe('parseDealershipConfig', () => {
       voucher: 'VCH',
       employee: 'EMP',
       salaryPayment: 'SAL',
+      salesReturn: 'SR',
+      purchaseReturn: 'PRET',
     });
     expect(config.creditLimitMode).toBe('block');
     expect(config.collectionMethods).toEqual(['cash', 'bkash']);
@@ -101,6 +103,8 @@ describe('parseDealershipConfig', () => {
       voucher: 'VCH',
       employee: 'EMP',
       salaryPayment: 'SAL',
+      salesReturn: 'SR',
+      purchaseReturn: 'PRET',
     });
     expect(config.creditLimitMode).toBe('warn');
     expect(config.collectionMethods).toEqual(['cash', 'bkash', 'nagad', 'bank', 'cheque']);

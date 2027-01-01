@@ -52,6 +52,10 @@ export const DEALERSHIP_TENANT_MODELS = [
   'InventoryBatchEvent',
   'DeliveryItemAllocation',
   'InventoryBackfillRun',
+  'SalesReturn',
+  'SalesReturnItem',
+  'PurchaseReturn',
+  'PurchaseReturnItem',
 ] as const;
 
 /**
@@ -183,5 +187,14 @@ export const DEALERSHIP_PERMISSIONS: PermissionGroup = {
     { key: 'salary.payment.create', defaultRoles: ['accountant'] },
     { key: 'salary.payment.edit' },
     { key: 'salary.payment.void' },
+    // Product returns (2027-01-01). Returning goods a customer brought back or
+    // returning purchased goods to a supplier. Creating a return is owner level
+    // by default (staff send a change request); viewing is manager/accountant.
+    { key: 'sales.return.view', defaultRoles: ['manager', 'accountant'] },
+    { key: 'sales.return.create' },
+    { key: 'sales.return.void' },
+    { key: 'purchase.return.view', defaultRoles: ['manager', 'accountant'] },
+    { key: 'purchase.return.create' },
+    { key: 'purchase.return.void' },
   ],
 };

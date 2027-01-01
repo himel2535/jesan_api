@@ -9,7 +9,9 @@ export type LedgerKind =
   | 'delivery_void'
   | 'collection'
   | 'collection_edit'
-  | 'collection_void';
+  | 'collection_void'
+  | 'sales_return'
+  | 'sales_return_void';
 
 export interface AccountChange {
   /** Value delivered (+) or taken back (-). */
@@ -22,7 +24,7 @@ export interface AccountChange {
   ledger?: {
     kind: LedgerKind;
     entryDate: string;
-    sourceType: 'delivery' | 'collection';
+    sourceType: 'delivery' | 'collection' | 'sales_return';
     sourceId: string;
     reason: string | null;
   };
