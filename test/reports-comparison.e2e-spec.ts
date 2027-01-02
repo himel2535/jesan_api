@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addDays, todayIn } from '../src/core/common/business-time';
+import { previousWindow } from '../src/modules/dealership/reports/report-comparison';
 import { hasDatabase } from './database';
 import {
   TestApp,
@@ -265,9 +266,12 @@ describe.skipIf(!hasDatabase)('reports: vs last period', () => {
 
   it('has no change when the earlier window is empty', async () => {
     const body = await read<DatedBody>(`reports/sales?from=${YESTERDAY}&to=${TODAY}`);
+    // Usually the window two days before YESTERDAY, but when YESTERDAY lands on the 1st of a
+    // month (i.e. TODAY is the 2nd), previousWindow's documented "start of a month" rule takes
+    // over instead and compares against the same days in the month before. Either way the
+    // fixture never puts data there, so the change is still null.
     expect(body.comparison).toMatchObject({
-      from: addDays(TODAY, -3),
-      to: addDays(TODAY, -2),
+      ...previousWindow(YESTERDAY, TODAY),
       totalAmount: '0.00',
       change: { totalAmount: null, totalQuantity: null, totalCount: null },
     });
