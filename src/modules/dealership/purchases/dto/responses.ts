@@ -26,6 +26,7 @@ export class PurchaseItemResponse {
   @Expose() id!: string;
   @Expose() @Type(() => ProductRef) product!: ProductRef;
   @Expose() quantity!: string;
+  @Expose() returnedQuantity!: string;
   /** Purchase prices and totals: product.cost.view only. */
   @VisibleWith('product.cost.view') unitPrice!: string;
   @VisibleWith('product.cost.view') lineTotal!: string;

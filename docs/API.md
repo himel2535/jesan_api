@@ -1515,6 +1515,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "unitKey": "bag"
       },
       "quantity": "500",
+      "returnedQuantity": "0",
       "unitPrice": "570.00",
       "lineTotal": "285000.00"
     },
@@ -1528,6 +1529,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "unitKey": "bag"
       },
       "quantity": "200",
+      "returnedQuantity": "0",
       "unitPrice": "545.00",
       "lineTotal": "109000.00"
     }
@@ -2285,6 +2287,7 @@ Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউ�
         "unitKey": "bag"
       },
       "quantity": "40",
+      "returnedQuantity": "0",
       "unitPrice": "565.00",
       "lineTotal": "22600.00"
     }
