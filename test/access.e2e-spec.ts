@@ -333,6 +333,7 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
       }).expect(400);
       await send(t.server, 'post', `/b/${shopA.slug}/users/${ownerId}/reset-password`, owner, {
         newPassword: 'another-long-password',
+        password: TEST_PASSWORD,
       }).expect(400);
       await send(t.server, 'post', `/b/${shopA.slug}/users/${ownerId}/access`, owner, {
         roleKey: 'manager',
@@ -450,6 +451,7 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
 
       await send(t.server, 'patch', `/b/${shopA.slug}/users/${staff.id}/status`, owner, {
         isActive: false,
+        password: TEST_PASSWORD,
       }).expect(204);
       await get(t.server, '/auth/me', session).expect(401);
       await get(t.server, `/b/${shopA.slug}/sample/stock`, session).expect(401);
@@ -459,6 +461,42 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
         isActive: true,
       }).expect(204);
       expect((await login(t.server, staff.email, TEST_PASSWORD)).status).toBe(200);
+    });
+
+    it("asks for the acting user's own password before deactivating or resetting, and only then", async () => {
+      const staff = await createStaff('manager');
+      const statusPath = `/b/${shopA.slug}/users/${staff.id}/status`;
+      const resetPath = `/b/${shopA.slug}/users/${staff.id}/reset-password`;
+
+      const missing = await send(t.server, 'patch', statusPath, owner, { isActive: false });
+      expect(missing.status).toBe(400);
+      expect(missing.body).toMatchObject({ code: 'PASSWORD_REQUIRED', field: 'password' });
+      const wrong = await send(t.server, 'patch', statusPath, owner, {
+        isActive: false,
+        password: 'not-the-password-123',
+      });
+      expect(wrong.status).toBe(400);
+      expect(wrong.body).toMatchObject({ code: 'PASSWORD_INVALID', field: 'password' });
+
+      const resetWithout = await send(t.server, 'post', resetPath, owner, {
+        newPassword: `${TEST_PASSWORD}-new`,
+      });
+      expect(resetWithout.status).toBe(400);
+      const resetWrong = await send(t.server, 'post', resetPath, owner, {
+        newPassword: `${TEST_PASSWORD}-new`,
+        password: 'not-the-password-123',
+      });
+      expect(resetWrong.body).toMatchObject({ code: 'PASSWORD_INVALID', field: 'password' });
+
+      // Nothing happened: the user still signs in with the old password.
+      expect((await login(t.server, staff.email, TEST_PASSWORD)).status).toBe(200);
+
+      // Switching a user back on needs no password.
+      await send(t.server, 'patch', statusPath, owner, {
+        isActive: false,
+        password: TEST_PASSWORD,
+      }).expect(204);
+      await send(t.server, 'patch', statusPath, owner, { isActive: true }).expect(204);
     });
 
     it('refuses to let anyone deactivate themselves', async () => {
@@ -478,6 +516,7 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
       const newPassword = `${TEST_PASSWORD}-reset`;
       await send(t.server, 'post', `/b/${shopA.slug}/users/${staff.id}/reset-password`, owner, {
         newPassword,
+        password: TEST_PASSWORD,
       }).expect(204);
 
       await get(t.server, '/auth/me', session).expect(401);
@@ -494,9 +533,11 @@ describe.skipIf(!hasDatabase)('Settings: users, roles and permissions', () => {
       const staff = await createStaff('manager');
       await send(t.server, 'post', `/b/${shopA.slug}/users/${staff.id}/reset-password`, owner, {
         newPassword: 'short',
+        password: TEST_PASSWORD,
       }).expect(400);
       await send(t.server, 'post', `/b/${shopA.slug}/users/${staff.id}/reset-password`, owner, {
         newPassword: staff.email,
+        password: TEST_PASSWORD,
       }).expect(400);
     });
   });

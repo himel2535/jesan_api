@@ -30,6 +30,7 @@ export interface LoginResult {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
+  refreshCookieMaxAgeMs: number | null;
 }
 
 /** Every key a user's failed sign-ins are counted under. */
@@ -68,7 +69,12 @@ export class AuthService {
    * Every kind of failure (unknown user, wrong password, inactive, locked)
    * gives the same error and takes about the same time.
    */
-  async login(identifier: string, password: string, meta: ClientMeta): Promise<LoginResult> {
+  async login(
+    identifier: string,
+    password: string,
+    meta: ClientMeta,
+    remember = true,
+  ): Promise<LoginResult> {
     const parsed = parseLoginIdentifier(identifier);
     const db = this.prisma.client;
     const user = parsed
@@ -102,11 +108,12 @@ export class AuthService {
       where: { id: user.id },
       data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
     });
-    const session = await this.sessions.create(user.id, meta);
+    const session = await this.sessions.create(user.id, meta, remember);
     return {
       user: this.toPublicUser(user),
       accessToken: this.tokens.signAccessToken(user.id, session.sessionId),
       refreshToken: session.refreshToken,
+      refreshCookieMaxAgeMs: session.refreshCookieMaxAgeMs,
     };
   }
 
@@ -114,11 +121,14 @@ export class AuthService {
   async refresh(
     refreshToken: string,
     meta: ClientMeta,
-  ): Promise<{ accessToken: string } & Pick<IssuedSession, 'refreshToken'>> {
+  ): Promise<
+    { accessToken: string } & Pick<IssuedSession, 'refreshToken' | 'refreshCookieMaxAgeMs'>
+  > {
     const issued = await this.sessions.rotate(refreshToken, meta);
     return {
       accessToken: this.tokens.signAccessToken(issued.userId, issued.sessionId),
       refreshToken: issued.refreshToken,
+      refreshCookieMaxAgeMs: issued.refreshCookieMaxAgeMs,
     };
   }
 

@@ -60,6 +60,12 @@ export class RoleKeyDto {
 export class SetStatusDto {
   @IsBoolean()
   isActive!: boolean;
+
+  /** The signed-in user's own password, asked again before a user is deactivated. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  password?: string;
 }
 
 export class ResetPasswordDto {
@@ -67,6 +73,12 @@ export class ResetPasswordDto {
   @IsNotEmpty()
   @MaxLength(PASSWORD_MAX_LENGTH)
   newPassword!: string;
+
+  /** The signed-in user's own password, asked again before someone else's is replaced. */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  password!: string;
 }
 
 export class PageQueryDto {

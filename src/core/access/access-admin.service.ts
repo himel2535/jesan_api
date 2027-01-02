@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { normalizeEmail, normalizePhone, parseLoginIdentifier } from '../auth/identifier';
 import { AttemptTracker } from '../auth/attempt-tracker';
 import { loginKeyPrefix } from '../auth/auth.service';
+import { PasswordConfirmation } from '../auth/password-confirmation.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
 import { BusinessAccess } from '../common/request-context';
@@ -33,6 +34,7 @@ export class AccessAdminService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly attempts: AttemptTracker,
+    private readonly confirmation: PasswordConfirmation,
   ) {}
 
   /** The role-by-permission table for one business. */
@@ -352,11 +354,17 @@ export class AccessAdminService {
     userId: string,
     isActive: boolean,
     actor: ActorInfo,
+    password?: string,
   ): Promise<void> {
     if (userId === actor.userId) {
       throw badRequest('OWN_STATUS_CHANGE_FORBIDDEN', 'You cannot change your own status');
     }
     await this.requireManageableUser(userId, access);
+    // Switching someone off is serious (they are signed out everywhere at once), so the person
+    // doing it proves who they are again; reactivating needs no extra proof.
+    if (!isActive) {
+      await this.confirmActor(actor, password);
+    }
     await this.prisma.client.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { isActive } });
       await this.audit.record(
@@ -383,10 +391,12 @@ export class AccessAdminService {
     access: BusinessAccess,
     userId: string,
     newPassword: string,
+    actorPassword: string,
     actor: ActorInfo,
   ): Promise<void> {
     const target = await this.requireManageableUser(userId, access);
     this.passwords.assertAcceptable(newPassword, target, 'newPassword');
+    await this.confirmActor(actor, actorPassword);
     const passwordHash = await this.passwords.hash(newPassword);
 
     await this.prisma.client.$transaction(async (tx) => {
@@ -415,6 +425,18 @@ export class AccessAdminService {
     this.attempts.clear(`account:${userId}`);
     this.attempts.clear(`pwchange:${userId}`);
     await this.sessions.revokeAllForUser(userId, 'password_reset');
+  }
+
+  /** The acting user's own password, asked again before a serious change to someone else. */
+  private async confirmActor(actor: ActorInfo, password: string | undefined): Promise<void> {
+    if (!password) {
+      throw badRequest(
+        'PASSWORD_REQUIRED',
+        'Your password is required for this action',
+        'password',
+      );
+    }
+    await this.confirmation.confirm('user-admin', actor.userId, password);
   }
 
   private async requireRole(roleKey: string): Promise<{ id: string; key: string }> {
