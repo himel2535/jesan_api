@@ -143,6 +143,13 @@ import {
 } from './payroll/payroll-change-handlers';
 import { SalaryPaymentChangeHandler } from './payroll/salary-payment-change-handler';
 import { SalaryPaymentsService } from './payroll/salary-payments.service';
+import { SalesReturnsController, PurchaseReturnsController } from './returns/returns.controller';
+import { SalesReturnsService } from './returns/sales-returns.service';
+import { PurchaseReturnsService } from './returns/purchase-returns.service';
+import {
+  SalesReturnChangeHandler,
+  PurchaseReturnChangeHandler,
+} from './returns/returns-change-handlers';
 import { SrAssignmentsService } from './territory/sr-assignments.service';
 import { SrTargetsService } from './territory/sr-targets.service';
 import { TerritoryScope } from './territory/territory-scope.service';
@@ -199,6 +206,8 @@ import { TerritoryLevelsService } from './territory/territory.service';
     EmployeeDesignationsController,
     EmployeesController,
     SalaryPaymentsController,
+    SalesReturnsController,
+    PurchaseReturnsController,
   ],
   providers: [
     DealershipContext,
@@ -262,6 +271,10 @@ import { TerritoryLevelsService } from './territory/territory.service';
     SalaryPaymentsService,
     SalaryPaymentChangeHandler,
     DealershipBackupSource,
+    SalesReturnsService,
+    PurchaseReturnsService,
+    SalesReturnChangeHandler,
+    PurchaseReturnChangeHandler,
   ],
 })
 export class DealershipModule {
@@ -276,6 +289,8 @@ export class DealershipModule {
     collectionHandler: CollectionChangeHandler,
     expenseHandler: ExpenseChangeHandler,
     salaryPaymentHandler: SalaryPaymentChangeHandler,
+    salesReturnHandler: SalesReturnChangeHandler,
+    purchaseReturnHandler: PurchaseReturnChangeHandler,
     backups: BackupRegistry,
     backupSource: DealershipBackupSource,
   ) {
@@ -305,6 +320,9 @@ export class DealershipModule {
     // Salary payments: correcting or voiding one moves the cash book, so it goes
     // through the same workflow as every other money record.
     changeHandlers.register(salaryPaymentHandler);
+    // Product returns: void through the same workflow (2027-01-01).
+    changeHandlers.register(salesReturnHandler);
+    changeHandlers.register(purchaseReturnHandler);
     // Settings → full backup: everything a dealership has recorded, in readable files.
     backups.register(backupSource);
   }

@@ -27,7 +27,11 @@ export type MovementKind =
   | 'adjustment'
   | 'delivery'
   | 'delivery_edit'
-  | 'delivery_void';
+  | 'delivery_void'
+  | 'sales_return'
+  | 'sales_return_void'
+  | 'purchase_return'
+  | 'purchase_return_void';
 
 export interface StockEntry {
   productId: string;
@@ -36,7 +40,7 @@ export interface StockEntry {
   kind: MovementKind;
   /** Business date it counts on (YYYY-MM-DD). */
   movementDate: string;
-  sourceType: 'purchase' | 'delivery' | 'adjustment';
+  sourceType: 'purchase' | 'delivery' | 'adjustment' | 'sales_return' | 'purchase_return';
   sourceId: string | null;
   reason: string | null;
   /**

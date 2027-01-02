@@ -1276,3 +1276,16 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **`salary.payment.create` ডিফল্টে accountant-এর** (manager-এর নয়): টাকা বের করা হিসাবরক্ষকের কাজ, আর manager দেখতে পান। সংশোধন ও বাতিল মালিক-স্তরে, বাকি সব টাকার রেকর্ডের মতোই।
 - **`month` ও `summary` আলাদা।** পাতায় ১০ জন করে দেখানো হয় (সবখানে এক নিয়ম), কিন্তু সারাংশের কার্ডে পুরো মাসের মোট — তাই পাতা ঘুরিয়ে run করলেও কতটা বাকি তা সবসময় দেখা যায়।
 - **`totalRemaining` কখনো ঋণাত্মক নয়:** ধার্যের বেশি দেওয়া (বোনাস, অগ্রিম) কোনো দেনা নয়, তাই শূন্যে থামে। সারির `remaining` ঋণাত্মক হতে পারে, কারণ সেখানে সত্যিটা দেখানোই দরকার।
+
+## ২০২৭-০১-০১: পণ্য রিটার্ন (বিক্রয় ও ক্রয়)
+
+- **আলাদা module নয়, dealership-এর ভেতরে।** `src/modules/dealership/returns/` ফোল্ডারে দুটো service, একটা controller, একটা DTO ফাইল ও দুটো change handler।
+- **sidebar-এ নতুন আইটেম নেই।** বিক্রয় রিটার্ন sales-এর ভেতরে, ক্রয় রিটার্ন purchases-এর ভেতরে।
+- **অনুমতির key dotted lowercase:** `sales.return.view`, `sales.return.create`, `sales.return.void`, `purchase.return.view`, `purchase.return.create`, `purchase.return.void`।
+- **কোড:** বিক্রয় রিটার্ন `SR-XXXX`, ক্রয় রিটার্ন `PRET-XXXX` (`DocumentCounterService`)।
+- **FIFO inventory:** স্টক বদলায় `StockLedger.apply()` দিয়ে; movement kind `sales_return`, `sales_return_void`, `purchase_return`, `purchase_return_void`।
+- **গ্রাহকের হিসাব:** `CustomerAccounts.move()` দিয়ে; ledger kind `sales_return`, `sales_return_void`।
+- **সরবরাহকারীর হিসাব:** `SupplierAccounts.move()` দিয়ে; ledger kind `purchase_return`, `purchase_return_void`।
+- **`returnedQuantity`:** `delivery_items` ও `purchase_items`-এ নতুন কলাম; রিটার্নের সময় atomic increment, বাতিলে decrement। কত পরিমাণ ফেরত দেওয়া যাবে তা `original - returned` থেকে বের হয়।
+- **বাতিল:** সরাসরি অনুমতি থাকলে এক ক্লিকে (কারণসহ); না থাকলে সংশোধনের অনুরোধ (`ChangeHandler`)। বাতিলে উল্টো movement ও ledger entry।
+- **মোছা নেই, শুধু বাতিল (void)।**

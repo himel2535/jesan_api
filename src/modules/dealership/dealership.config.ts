@@ -30,6 +30,8 @@ export interface DealershipConfig {
     voucher: string;
     employee: string;
     salaryPayment: string;
+    salesReturn: string;
+    purchaseReturn: string;
   };
   principalSupplier: { nameEn: string; nameBn: string } | null;
   /** IANA time zone for business dates (purchase dates, months). */
@@ -189,6 +191,8 @@ export function parseDealershipConfig(raw: unknown): DealershipConfig {
       voucher: prefix(prefixes['voucher'], 'VCH'),
       employee: prefix(prefixes['employee'], 'EMP'),
       salaryPayment: prefix(prefixes['salaryPayment'], 'SAL'),
+      salesReturn: prefix(prefixes['salesReturn'], 'SR'),
+      purchaseReturn: prefix(prefixes['purchaseReturn'], 'PRET'),
     },
     principalSupplier: principalName
       ? { nameEn: principalName, nameBn: text(principal['nameBn'], principalName) }

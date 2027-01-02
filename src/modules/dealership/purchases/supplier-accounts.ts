@@ -6,7 +6,14 @@ import { lockRows } from '../../../core/database/row-lock';
 import { errorBody } from '../../../core/errors';
 
 export type LedgerKind =
-  'purchase' | 'purchase_edit' | 'purchase_void' | 'payment' | 'payment_edit' | 'payment_void';
+  | 'purchase'
+  | 'purchase_edit'
+  | 'purchase_void'
+  | 'payment'
+  | 'payment_edit'
+  | 'payment_void'
+  | 'purchase_return'
+  | 'purchase_return_void';
 
 export interface AccountChange {
   /** What we bought (+) or reversed (-). */
@@ -17,7 +24,7 @@ export interface AccountChange {
   ledger?: {
     kind: LedgerKind;
     entryDate: string;
-    sourceType: 'purchase' | 'supplier_payment';
+    sourceType: 'purchase' | 'supplier_payment' | 'purchase_return';
     sourceId: string;
     reason: string | null;
   };

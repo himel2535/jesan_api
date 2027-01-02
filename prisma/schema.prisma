@@ -79,6 +79,10 @@ model Business {
   employees                  Employee[]
   employeeSalaryChanges      EmployeeSalaryChange[]
   salaryPayments             SalaryPayment[]
+  salesReturns               SalesReturn[]
+  salesReturnItems           SalesReturnItem[]
+  purchaseReturns            PurchaseReturn[]
+  purchaseReturnItems        PurchaseReturnItem[]
 
   @@map("businesses")
 }
@@ -189,6 +193,12 @@ model User {
   createdSalaryPayments    SalaryPayment[]           @relation("createdSalaryPayments")
   updatedSalaryPayments    SalaryPayment[]           @relation("updatedSalaryPayments")
   voidedSalaryPayments     SalaryPayment[]           @relation("voidedSalaryPayments")
+  createdSalesReturns      SalesReturn[]             @relation("createdSalesReturns")
+  updatedSalesReturns      SalesReturn[]             @relation("updatedSalesReturns")
+  voidedSalesReturns       SalesReturn[]             @relation("voidedSalesReturns")
+  createdPurchaseReturns   PurchaseReturn[]          @relation("createdPurchaseReturns")
+  updatedPurchaseReturns   PurchaseReturn[]          @relation("updatedPurchaseReturns")
+  voidedPurchaseReturns    PurchaseReturn[]          @relation("voidedPurchaseReturns")
 
   @@map("users")
 }
@@ -590,6 +600,8 @@ model Product {
   deliveryAllocations      DeliveryItemAllocation[]
   salesOrderItems          SalesOrderItem[]
   deliveryItems            DeliveryItem[]
+  salesReturnItems         SalesReturnItem[]
+  purchaseReturnItems      PurchaseReturnItem[]
 
   @@unique([businessId, code])
   // Target of composite foreign keys from business data (same-business rows only).
@@ -657,6 +669,7 @@ model Customer {
   deliveries    Delivery[]
   collections   Collection[]
   ledgerEntries CustomerLedgerEntry[]
+  salesReturns  SalesReturn[]
 
   @@unique([businessId, code])
   @@unique([businessId, phone])
@@ -714,9 +727,10 @@ model Supplier {
   creator  User?    @relation("createdSuppliers", fields: [createdBy], references: [id], onDelete: Restrict)
   updater  User?    @relation("updatedSuppliers", fields: [updatedBy], references: [id], onDelete: Restrict)
 
-  purchases     Purchase[]
-  ledgerEntries SupplierLedgerEntry[]
-  payments      SupplierPayment[]
+  purchases       Purchase[]
+  ledgerEntries   SupplierLedgerEntry[]
+  payments        SupplierPayment[]
+  purchaseReturns PurchaseReturn[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -821,9 +835,10 @@ model Purchase {
   creator        User              @relation("createdPurchases", fields: [createdBy], references: [id], onDelete: Restrict)
   updater        User?             @relation("updatedPurchases", fields: [updatedBy], references: [id], onDelete: Restrict)
   voider         User?             @relation("voidedPurchases", fields: [voidedBy], references: [id], onDelete: Restrict)
-  items          PurchaseItem[]
-  payments       SupplierPayment[]
-  paymentAccount PaymentAccount?   @relation("Purchase", fields: [businessId, paymentAccountId], references: [businessId, id], onDelete: Restrict)
+  items           PurchaseItem[]
+  payments        SupplierPayment[]
+  paymentAccount  PaymentAccount?   @relation("Purchase", fields: [businessId, paymentAccountId], references: [businessId, id], onDelete: Restrict)
+  purchaseReturns PurchaseReturn[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -850,15 +865,18 @@ model PurchaseItem {
   unitPrice    Decimal  @map("unit_price") @db.Decimal(14, 2)
   /// round(quantity * unit_price, 2), half up (CHECK in the migration).
   lineTotal    Decimal  @map("line_total") @db.Decimal(14, 2)
-  purchaseDate DateTime @map("purchase_date") @db.Date
-  status       String   @default("active") @db.VarChar(8)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  purchaseDate     DateTime @map("purchase_date") @db.Date
+  returnedQuantity Decimal  @default(0) @map("returned_quantity") @db.Decimal(14, 3)
+  status           String   @default("active") @db.VarChar(8)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  purchase Purchase @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: Restrict)
-  product  Product  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  business    Business             @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  purchase    Purchase             @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: Restrict)
+  product     Product              @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  returnItems PurchaseReturnItem[]
 
+  @@unique([businessId, id])
   @@unique([purchaseId, productId])
   @@index([businessId, purchaseId])
   @@index([businessId, productId, purchaseDate(sort: Desc), createdAt(sort: Desc)])
@@ -1349,6 +1367,7 @@ model Delivery {
   voider             User?          @relation("voidedDeliveries", fields: [voidedBy], references: [id], onDelete: Restrict)
   items              DeliveryItem[]
   freightCollections Collection[]
+  salesReturns       SalesReturn[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1389,6 +1408,7 @@ model DeliveryItem {
   /// `backfill` (rebuilt from history after approval). Null = written before FIFO
   /// batches existed (moving-average snapshot, or none).
   costSource       String?  @map("cost_source") @db.VarChar(12)
+  returnedQuantity Decimal  @default(0) @map("returned_quantity") @db.Decimal(14, 3)
   status           String   @default("active") @db.VarChar(8)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1398,7 +1418,9 @@ model DeliveryItem {
   orderItem   SalesOrderItem           @relation(fields: [businessId, orderItemId], references: [businessId, id], onDelete: Restrict)
   product     Product                  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
   allocations DeliveryItemAllocation[]
+  returnItems SalesReturnItem[]
 
+  @@unique([businessId, id])
   @@unique([deliveryId, orderItemId])
   @@index([businessId, deliveryId])
   @@index([businessId, orderItemId, status])
@@ -2255,4 +2277,144 @@ model SalaryPayment {
   @@index([updatedBy])
   @@index([voidedBy])
   @@map("salary_payments")
+}
+
+// ---------------------------------------------------------------------------
+// Product returns (2027-01-01). Sales returns reverse deliveries (stock back,
+// customer's balance down); purchase returns reverse purchases (stock out,
+// supplier's balance down). Neither moves cash directly.
+// ---------------------------------------------------------------------------
+
+model SalesReturn {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  code           String    @db.VarChar(32)
+  deliveryId     String    @map("delivery_id") @db.Uuid
+  customerId     String    @map("customer_id") @db.Uuid
+  returnDate     DateTime  @map("return_date") @db.Date
+  totalQuantity  Decimal   @map("total_quantity") @db.Decimal(14, 3)
+  totalAmount    Decimal   @map("total_amount") @db.Decimal(14, 2)
+  note           String?   @db.VarChar(500)
+  status         String    @default("active") @db.VarChar(8)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  delivery Delivery @relation(fields: [businessId, deliveryId], references: [businessId, id], onDelete: Restrict)
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  creator  User     @relation("createdSalesReturns", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?    @relation("updatedSalesReturns", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?    @relation("voidedSalesReturns", fields: [voidedBy], references: [id], onDelete: Restrict)
+  items    SalesReturnItem[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, returnDate(sort: Desc), id(sort: Desc)])
+  @@index([businessId, customerId, returnDate(sort: Desc)])
+  @@index([businessId, deliveryId])
+  @@index([businessId, status, returnDate(sort: Desc)])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@index([voidedBy])
+  @@map("sales_returns")
+}
+
+model SalesReturnItem {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  salesReturnId  String   @map("sales_return_id") @db.Uuid
+  deliveryItemId String   @map("delivery_item_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  quantity       Decimal  @db.Decimal(14, 3)
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(14, 2)
+  lineTotal      Decimal  @map("line_total") @db.Decimal(14, 2)
+  unitCost       Decimal? @map("unit_cost") @db.Decimal(14, 2)
+  costAmount     Decimal? @map("cost_amount") @db.Decimal(14, 2)
+  status         String   @default("active") @db.VarChar(8)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business     Business     @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  salesReturn  SalesReturn  @relation(fields: [businessId, salesReturnId], references: [businessId, id], onDelete: Restrict)
+  deliveryItem DeliveryItem @relation(fields: [businessId, deliveryItemId], references: [businessId, id], onDelete: Restrict)
+  product      Product      @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, salesReturnId])
+  @@index([businessId, deliveryItemId])
+  @@index([businessId, productId])
+  @@map("sales_return_items")
+}
+
+model PurchaseReturn {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  code           String    @db.VarChar(32)
+  purchaseId     String    @map("purchase_id") @db.Uuid
+  supplierId     String    @map("supplier_id") @db.Uuid
+  returnDate     DateTime  @map("return_date") @db.Date
+  totalQuantity  Decimal   @map("total_quantity") @db.Decimal(14, 3)
+  totalAmount    Decimal   @map("total_amount") @db.Decimal(14, 2)
+  note           String?   @db.VarChar(500)
+  status         String    @default("active") @db.VarChar(8)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(64)
+  version        Int       @default(1)
+  createdBy      String    @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason     String?   @map("void_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  purchase Purchase @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  creator  User     @relation("createdPurchaseReturns", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater  User?    @relation("updatedPurchaseReturns", fields: [updatedBy], references: [id], onDelete: Restrict)
+  voider   User?    @relation("voidedPurchaseReturns", fields: [voidedBy], references: [id], onDelete: Restrict)
+  items    PurchaseReturnItem[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId, returnDate(sort: Desc), id(sort: Desc)])
+  @@index([businessId, supplierId, returnDate(sort: Desc)])
+  @@index([businessId, purchaseId])
+  @@index([businessId, status, returnDate(sort: Desc)])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@index([voidedBy])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnItem {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  businessId       String   @map("business_id") @db.Uuid
+  purchaseReturnId String   @map("purchase_return_id") @db.Uuid
+  purchaseItemId   String   @map("purchase_item_id") @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  quantity         Decimal  @db.Decimal(14, 3)
+  unitPrice        Decimal  @map("unit_price") @db.Decimal(14, 2)
+  lineTotal        Decimal  @map("line_total") @db.Decimal(14, 2)
+  status           String   @default("active") @db.VarChar(8)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business       Business     @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  purchaseReturn PurchaseReturn @relation(fields: [businessId, purchaseReturnId], references: [businessId, id], onDelete: Restrict)
+  purchaseItem   PurchaseItem   @relation(fields: [businessId, purchaseItemId], references: [businessId, id], onDelete: Restrict)
+  product        Product        @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, purchaseReturnId])
+  @@index([businessId, purchaseItemId])
+  @@index([businessId, productId])
+  @@map("purchase_return_items")
 }
