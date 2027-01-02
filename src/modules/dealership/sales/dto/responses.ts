@@ -157,6 +157,7 @@ class DeliveryItemResponse {
   @Expose() orderItemId!: string;
   @Expose() @Type(() => ProductRef) product!: ProductRef;
   @Expose() quantity!: string;
+  @Expose() returnedQuantity!: string;
   @Expose() unitPrice!: string;
   @Expose() lineTotal!: string;
 }

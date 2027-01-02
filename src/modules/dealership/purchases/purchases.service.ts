@@ -77,6 +77,7 @@ const detailSelect = {
     select: {
       id: true,
       quantity: true,
+      returnedQuantity: true,
       unitPrice: true,
       lineTotal: true,
       product: { select: { id: true, code: true, nameEn: true, nameBn: true, unitKey: true } },
@@ -128,6 +129,7 @@ function detail(row: DetailRow) {
       id: item.id,
       product: item.product,
       quantity: quantityString(item.quantity),
+      returnedQuantity: quantityString(item.returnedQuantity),
       unitPrice: moneyString(item.unitPrice),
       lineTotal: moneyString(item.lineTotal),
     })),
