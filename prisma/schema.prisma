@@ -895,8 +895,9 @@ model StockMovement {
   seq          BigInt   @default(autoincrement())
   businessId   String   @map("business_id") @db.Uuid
   productId    String   @map("product_id") @db.Uuid
-  /// purchase, purchase_edit, purchase_void, adjustment, delivery, delivery_edit, delivery_void.
-  kind         String   @db.VarChar(16)
+  /// purchase, purchase_edit, purchase_void, adjustment, delivery, delivery_edit, delivery_void,
+  /// sales_return, sales_return_void, purchase_return, purchase_return_void.
+  kind         String   @db.VarChar(24)
   quantity     Decimal  @db.Decimal(14, 3)
   balanceAfter Decimal  @map("balance_after") @db.Decimal(14, 3)
   /// The business date it counts on: the purchase date, or the day of a void, edit or adjustment.
@@ -1505,8 +1506,9 @@ model CustomerLedgerEntry {
   id         String   @id @default(uuid(7)) @db.Uuid
   businessId String   @map("business_id") @db.Uuid
   customerId String   @map("customer_id") @db.Uuid
-  /// delivery, delivery_edit, delivery_void, collection, collection_edit, collection_void.
-  kind       String   @db.VarChar(16)
+  /// delivery, delivery_edit, delivery_void, collection, collection_edit, collection_void,
+  /// sales_return, sales_return_void.
+  kind       String   @db.VarChar(24)
   amount     Decimal  @db.Decimal(14, 2)
   /// The business date it counts on: the document's date, or the day of an edit or void.
   entryDate  DateTime @map("entry_date") @db.Date
@@ -1531,8 +1533,9 @@ model SupplierLedgerEntry {
   id         String   @id @default(uuid(7)) @db.Uuid
   businessId String   @map("business_id") @db.Uuid
   supplierId String   @map("supplier_id") @db.Uuid
-  /// purchase, purchase_edit, purchase_void, payment, payment_edit, payment_void.
-  kind       String   @db.VarChar(16)
+  /// purchase, purchase_edit, purchase_void, payment, payment_edit, payment_void,
+  /// purchase_return, purchase_return_void.
+  kind       String   @db.VarChar(24)
   /// + increases what we owe, - decreases it (a payment, or its reversal).
   amount     Decimal  @db.Decimal(14, 2)
   /// The business date it counts on: the document's date, or the day of an edit or void.

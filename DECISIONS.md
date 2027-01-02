@@ -1289,3 +1289,9 @@ Frontend dashboard-এর "Top 5 Customers" widget-এর জন্য গ্র
 - **`returnedQuantity`:** `delivery_items` ও `purchase_items`-এ নতুন কলাম; রিটার্নের সময় atomic increment, বাতিলে decrement। কত পরিমাণ ফেরত দেওয়া যাবে তা `original - returned` থেকে বের হয়।
 - **বাতিল:** সরাসরি অনুমতি থাকলে এক ক্লিকে (কারণসহ); না থাকলে সংশোধনের অনুরোধ (`ChangeHandler`)। বাতিলে উল্টো movement ও ledger entry।
 - **মোছা নেই, শুধু বাতিল (void)।**
+
+### ২০২৭-০১-০২: প্রোডাকশনে "server not reachable" বাগ ফিক্স
+
+- **কারণ ১:** `sales-returns.service.ts`/`purchase-returns.service.ts`-এর `listSelect`/`detailSelect`-এ Prisma relation-এর ভুল নাম (`createdByUser`, `voidedByUser`) ব্যবহার হয়েছিল; schema-তে আসল নাম `creator`, `voider`। TypeScript ধরেনি কারণ `as const` দিয়ে আলাদা declare করা object পাস করলে excess-property check হয় না। Prisma runtime-এ প্রতিটা list/detail/create কলে এই কারণে ত্রুটি হতো (500)। সব জায়গায় `creator`/`voider`-এ ঠিক করা হলো।
+- **কারণ ২ (আরও গুরুতর, migration-এর বাগ):** `stock_movements`, `customer_ledger_entries`, `supplier_ledger_entries`-এর `kind` কলাম `VARCHAR(16)`, কিন্তু একই migration (`20270101090000_product_returns`)-এ CHECK constraint-এ যোগ হওয়া `purchase_return_void` (২১ অক্ষর) ও `sales_return_void` (১৮ অক্ষর) এই দৈর্ঘ্যে ধরে না। তাই রিটার্ন বাতিল (void) করতে গেলেই ৫০০ error হতো। নতুন migration (`20270102141016_widen_ledger_kind_columns`) দিয়ে তিনটা কলাম `VARCHAR(24)`-এ বাড়ানো হলো (purely additive, ডেটা হারানোর ঝুঁকি নেই)।
+- **টেস্টের ঘাটতি:** রিটার্ন ফিচারের কোনো e2e টেস্ট ছিল না বলে এই দুটো বাগ ধরা পড়েনি। `test/returns.e2e-spec.ts` যোগ করা হলো (create, list, findOne, void — দুটো রিটার্নের জন্যই), আর `test/helpers.ts`-এর cleanup-এ `sales_return_items`/`sales_returns`/`purchase_return_items`/`purchase_returns` টেবিল যোগ করা হলো (FK অর্ডারে)।

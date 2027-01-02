@@ -39,7 +39,7 @@ const listSelect = {
   createdAt: true,
   supplier: { select: { id: true, code: true, nameEn: true, nameBn: true } },
   purchase: { select: { id: true, code: true } },
-  createdByUser: { select: { id: true, name: true } },
+  creator: { select: { id: true, name: true } },
 } as const;
 
 const detailSelect = {
@@ -49,7 +49,7 @@ const detailSelect = {
   voidedAt: true,
   voidReason: true,
   updatedAt: true,
-  voidedByUser: { select: { id: true, name: true } },
+  voider: { select: { id: true, name: true } },
   items: {
     select: {
       id: true,
@@ -73,7 +73,7 @@ function listItem(row: ListRow) {
     totalQuantity: quantityString(row.totalQuantity),
     totalAmount: moneyString(row.totalAmount),
     status: row.status,
-    createdBy: row.createdByUser,
+    createdBy: row.creator,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -92,8 +92,8 @@ function detailItem(row: Prisma.PurchaseReturnGetPayload<{ select: typeof detail
     version: row.version,
     voidedAt: row.voidedAt?.toISOString() ?? null,
     voidReason: row.voidReason,
-    createdBy: row.createdByUser,
-    voider: row.voidedByUser,
+    createdBy: row.creator,
+    voider: row.voider,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     items: row.items.map((item) => ({
