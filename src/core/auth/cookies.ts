@@ -4,7 +4,6 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
-  REFRESH_TOKEN_TTL_MS,
 } from './auth.constants';
 import { AuthSettings } from './auth.settings';
 
@@ -20,7 +19,7 @@ function baseOptions(settings: AuthSettings): CookieOptions {
 export function setAuthCookies(
   response: Response,
   settings: AuthSettings,
-  tokens: { accessToken: string; refreshToken: string },
+  tokens: { accessToken: string; refreshToken: string; refreshCookieMaxAgeMs: number | null },
 ): void {
   response.cookie(ACCESS_COOKIE, tokens.accessToken, {
     ...baseOptions(settings),
@@ -30,7 +29,8 @@ export function setAuthCookies(
   response.cookie(REFRESH_COOKIE, tokens.refreshToken, {
     ...baseOptions(settings),
     path: REFRESH_COOKIE_PATH,
-    maxAge: REFRESH_TOKEN_TTL_MS,
+    // No maxAge = a browser-session cookie: gone when the browser closes (device not remembered).
+    ...(tokens.refreshCookieMaxAgeMs === null ? {} : { maxAge: tokens.refreshCookieMaxAgeMs }),
   });
 }
 

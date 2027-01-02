@@ -294,7 +294,12 @@ model Session {
   previousTokenHash String?   @map("previous_token_hash") @db.Char(64)
   rotatedAt         DateTime? @map("rotated_at") @db.Timestamptz(3)
   lastUsedAt        DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  /// Idle limit: pushed forward on every refresh, never beyond `absoluteExpiresAt`.
   expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Hard limit from sign-in; a refresh never extends it.
+  absoluteExpiresAt DateTime  @map("absolute_expires_at") @db.Timestamptz(3)
+  /// "Remember this device": false means a browser-session cookie and a short server-side life.
+  remember          Boolean   @default(true)
   revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
   revokedReason     String?   @map("revoked_reason") @db.VarChar(32)
   userAgent         String?   @map("user_agent") @db.VarChar(255)

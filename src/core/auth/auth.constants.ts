@@ -2,7 +2,26 @@ export const ACCESS_COOKIE = 'jesan_at';
 export const REFRESH_COOKIE = 'jesan_rt';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * How long a device stays signed in. A session has two limits: it ends after this much time
+ * without use (`idleMs`, renewed on every refresh) and never lasts beyond `absoluteMs` from the
+ * sign-in, however often it is used, so a forgotten device cannot stay signed in for ever.
+ * "Remember this device" (the default) keeps the browser signed in for weeks; without it the
+ * refresh cookie is a browser-session cookie and the server also ends it after a working day.
+ */
+export const SESSION_LIFETIME = {
+  remembered: { idleMs: 30 * DAY_MS, absoluteMs: 90 * DAY_MS },
+  temporary: { idleMs: 12 * HOUR_MS, absoluteMs: 24 * HOUR_MS },
+} as const;
+
+export const sessionLifetime = (remember: boolean) =>
+  remember ? SESSION_LIFETIME.remembered : SESSION_LIFETIME.temporary;
+
+/** A signed-in user can list and end their own sessions, a page at a time. */
+export const SESSIONS_PAGE_SIZE = 10;
 
 /**
  * A just-rotated refresh token that shows up again within this window is

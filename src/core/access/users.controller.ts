@@ -121,7 +121,13 @@ export class UsersController {
     @Body() body: SetStatusDto,
     @Req() request: AppRequest,
   ) {
-    return this.admin.setStatus(access, userId, body.isActive, actorOf(auth, request));
+    return this.admin.setStatus(
+      access,
+      userId,
+      body.isActive,
+      actorOf(auth, request),
+      body.password,
+    );
   }
 
   @Post(':userId/reset-password')
@@ -134,6 +140,12 @@ export class UsersController {
     @Body() body: ResetPasswordDto,
     @Req() request: AppRequest,
   ) {
-    return this.admin.resetPassword(access, userId, body.newPassword, actorOf(auth, request));
+    return this.admin.resetPassword(
+      access,
+      userId,
+      body.newPassword,
+      body.password,
+      actorOf(auth, request),
+    );
   }
 }

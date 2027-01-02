@@ -58,7 +58,7 @@ API বদলালে এই ফাইলও একই PR-এ হালনা�
 | Cookie     | কাজ                           | মেয়াদ                      | Path           | ধরন                                                |
 | ---------- | ----------------------------- | -------------------------- | -------------- | -------------------------------------------------- |
 | `jesan_at` | access token (JWT)            | ১৫ মিনিট (`Max-Age=900`)   | `/`            | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
-| `jesan_rt` | refresh token (এলোমেলো স্ট্রিং) | ৩০ দিন (`Max-Age=2592000`) | `/api/v1/auth` | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
+| `jesan_rt` | refresh token (এলোমেলো স্ট্রিং) | ৩০ দিন (`Max-Age=2592000`); "এই ডিভাইসে মনে রাখো" বন্ধ থাকলে `Max-Age` নেই (browser বন্ধ হলে শেষ) | `/api/v1/auth` | `HttpOnly; SameSite=Lax` (+ production-এ `Secure`) |
 
 আসল `Set-Cookie` header (মান সরানো):
 
@@ -69,6 +69,7 @@ Set-Cookie: jesan_rt=<redacted>; Max-Age=2592000; Path=/api/v1/auth; Expires=Thu
 
 - `HttpOnly`: পাতার JavaScript এগুলো পড়তে পারে না (`document.cookie`-তে দেখা যায় না)। frontend token নিয়ে কিছু করে না; ব্রাউজার নিজে পাঠায়।
 - refresh cookie শুধু `/api/v1/auth/...` পথে যায়, অন্য API ডাকে যায় না।
+- **সেশনের মেয়াদ (২০২৭-০১-০২):** প্রতিটা সেশনের দুটো সীমা। (১) **নিষ্ক্রিয়তার সীমা**: প্রতিবার refresh-এ নতুন করে শুরু। (২) **পূর্ণ সীমা**: লগইনের সময় থেকে গোনা, refresh এটা বাড়ায় না। "মনে রাখো" (ডিফল্ট): নিষ্ক্রিয়তা ৩০ দিন, পূর্ণ ৯০ দিন। "মনে রাখো" বন্ধ: cookie শুধু browser খোলা থাকা পর্যন্ত, সার্ভারেও নিষ্ক্রিয়তা ১২ ঘণ্টা, পূর্ণ ২৪ ঘণ্টা। refresh cookie-র `Max-Age` প্রতিবার পূর্ণ সীমার বেশি হয় না।
 - লগইন অবস্থা জানতে `GET /auth/me` ডাকুন (200 মানে লগইন আছে, 401 মানে নেই)।
 - `Authorization: Bearer <access token>` header-ও গ্রহণযোগ্য (পরীক্ষা বা ভবিষ্যতের মোবাইল অ্যাপের জন্য)। ব্রাউজারের frontend cookie-ই ব্যবহার করবে।
 
@@ -146,6 +147,9 @@ Next.js-এর Server Component বা Route Handler থেকে ডাকল�
 | POST   | `/auth/login`                                                                                                                         | না                  | -                                                                                                                       | 200                                               |
 | POST   | `/auth/refresh`                                                                                                                       | না (refresh cookie) | -                                                                                                                       | 200                                               |
 | POST   | `/auth/logout`                                                                                                                        | না                  | -                                                                                                                       | 204                                               |
+| GET    | `/auth/sessions`                                                                                                                      | হ্যাঁ                 | -                                                                                                                       | 200                                               |
+| POST   | `/auth/sessions/revoke-others`                                                                                                        | হ্যাঁ                 | -                                                                                                                       | 200                                               |
+| DELETE | `/auth/sessions/:sessionId`                                                                                                           | হ্যাঁ                 | -                                                                                                                       | 204                                               |
 | GET    | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
 | POST   | `/auth/change-password`                                                                                                               | হ্যাঁ                 | -                                                                                                                       | 204                                               |
 | PATCH  | `/auth/me`                                                                                                                            | হ্যাঁ                 | -                                                                                                                       | 200                                               |
@@ -358,8 +362,10 @@ email **বা** phone, একটাই `identifier` ফিল্ডে। email
 Request:
 
 ```json
-{ "identifier": "owner@example.com", "password": "<password>" }
+{ "identifier": "owner@example.com", "password": "<password>", "remember": true }
 ```
+
+`remember` ঐচ্ছিক boolean (**নতুন ২০২৭-০১-০২**; না দিলে `true`, আগের আচরণ)। `false` হলে refresh cookie-তে `Max-Age` থাকে না আর সার্ভারও সেশন ১২ ঘণ্টা নিষ্ক্রিয় বা ২৪ ঘণ্টা পরে শেষ করে: শেয়ার করা কম্পিউটারের জন্য। boolean ছাড়া অন্য কিছু দিলে 400 `VALIDATION_FAILED`।
 
 Response 200 (সাথে দুটো `Set-Cookie`, অংশ ২ দেখুন):
 
@@ -394,6 +400,8 @@ Body লাগে না; refresh cookie থেকে পড়ে। সফল 
 ```
 
 ব্যর্থ হলে 401 (`{ "message": "Unauthorized", "statusCode": 401 }`) এবং দুটো cookie মুছে দেয়। তখন লগইন পাতায় পাঠান।
+
+**গুরুত্বপূর্ণ:** refresh একবার সফল হলেই সার্ভারে token বদলে যায়। উত্তর না পৌঁছালে (timeout) পুরনো token আর চলে না; ১০ সেকেন্ডের পর সেটা আবার পাঠালে সেশন "চুরি" ধরে বাতিল হয়। তাই উত্তরের অপেক্ষায় থেমে যাবেন না: ঘুমন্ত সার্ভারের জন্য আগে `GET /health` দিয়ে জাগিয়ে তারপর refresh পাঠান, আর ফল না পেলে লগইনে না পাঠিয়ে "সার্ভার পাওয়া যাচ্ছে না" দেখান।
 
 ### `POST /auth/logout`
 
@@ -581,6 +589,43 @@ Response: **204**, body নেই।
 **পাসওয়ার্ডের নিয়ম:** ১০ থেকে ১২৮ অক্ষর; ইউজারের নিজের email বা phone হতে পারবে না; চিহ্ন বা বড় হাতের অক্ষর বাধ্যতামূলক নয়।
 
 **forgot-password এখন নেই।** পাসওয়ার্ড ভুলে গেলে মালিক Settings থেকে `reset-password` দিয়ে নতুন পাসওয়ার্ড বসাবেন।
+
+### `GET /auth/sessions`: আমার সাইন-ইন থাকা ডিভাইস
+
+(নতুন ২০২৭-০১-০২) যে ডিভাইসগুলোতে এই ইউজার এখনো লগইন আছেন (বাতিল বা মেয়াদ-শেষ সেশন আসে না), সবচেয়ে সাম্প্রতিক ব্যবহার আগে। প্রতি পাতায় ১০টা, `?page=` (১ থেকে; ০ বা অক্ষর দিলে 400)। যেকোনো লগইন-করা ইউজার, নিজের সেশনই শুধু দেখেন।
+
+```json
+{
+  "items": [
+    {
+      "id": "01a1e86e-8c23-786b-8210-923026b5cbc3",
+      "current": true,
+      "remember": true,
+      "browser": "Chrome",
+      "os": "Windows",
+      "ip": "203.0.113.7",
+      "createdAt": "2027-01-02T08:00:00.000Z",
+      "lastUsedAt": "2027-01-02T09:15:00.000Z",
+      "expiresAt": "2027-02-01T09:15:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 1
+}
+```
+
+- `current`: এই অনুরোধ যে ডিভাইস থেকে এসেছে। `browser` ও `os` ব্রাউজারের User-Agent থেকে নেওয়া সংক্ষিপ্ত নাম (`Chrome`, `Edge`, `Safari`, `Firefox`, `Samsung Internet`, `Opera` / `Windows`, `macOS`, `Android`, `iOS`, `Linux`, `ChromeOS`); চেনা না গেলে `null`। কাঁচা User-Agent বা কোনো token/hash কখনো আসে না।
+- `remember`: লগইনে "মনে রাখো" ছিল কিনা। `expiresAt`: এই মুহূর্তের নিষ্ক্রিয়তার সীমা (পূর্ণ সীমা দেখানো হয় না)।
+- `lastUsedAt` শেষ refresh-এর সময় (অর্থাৎ access token-এর ১৫ মিনিটের ধাপে), প্রতি অনুরোধে বদলায় না।
+
+### `DELETE /auth/sessions/:sessionId`: একটা অন্য ডিভাইস থেকে বের করে দেওয়া
+
+(নতুন ২০২৭-০১-০২) Response **204**। ওই ডিভাইসের access token সঙ্গে সঙ্গে অকেজো হয় আর refresh চলে না। `audit_logs`-এ `auth.session_revoked`। নিজের এই ডিভাইসের id দিলে 400 `SESSION_CURRENT_NOT_ALLOWED` (এটার জন্য `POST /auth/logout`)। অন্যের বা না-থাকা বা আগেই শেষ হওয়া id-তে একই 404 `SESSION_NOT_FOUND`। মিনিটে ৩০টির বেশি অনুরোধে 429।
+
+### `POST /auth/sessions/revoke-others`: এটা বাদে সব ডিভাইস থেকে বের করা
+
+(নতুন ২০২৭-০১-০২) Body লাগে না। Response **200**: `{ "revoked": 2 }` (যত সেশন শেষ হলো; কিছু না থাকলে `0`)। `audit_logs`-এ `auth.other_sessions_revoked`। মিনিটে ১০টির বেশি অনুরোধে 429।
 
 ### `PATCH /auth/me`
 
@@ -852,11 +897,15 @@ Request: `{ "roleKey": "salesman" }` → Response 200: `{ "id": "<userId>", "rol
 
 ### `PATCH users/:userId/status`: সক্রিয় বা নিষ্ক্রিয়
 
-Request: `{ "isActive": false }` → Response: **204**। নিষ্ক্রিয় করলে ইউজার **সব ব্যবসা** থেকে সঙ্গে সঙ্গে লগআউট হন এবং লগইন করতে পারেন না। নিজেকে নিষ্ক্রিয় করা যায় না (400)।
+Request: `{ "isActive": false, "password": "<আপনার নিজের পাসওয়ার্ড>" }` → Response: **204**। নিষ্ক্রিয় করলে ইউজার **সব ব্যবসা** থেকে সঙ্গে সঙ্গে লগআউট হন এবং লগইন করতে পারেন না। নিজেকে নিষ্ক্রিয় করা যায় না (400)।
+
+**বদল ২০২৭-০১-০২:** নিষ্ক্রিয় করতে (`isActive: false`) **যিনি করছেন তাঁর নিজের পাসওয়ার্ড** `password`-এ দিতে হয়; না দিলে 400 `PASSWORD_REQUIRED` (`password`), ভুল হলে 400 `PASSWORD_INVALID` (`password`); ১৫ মিনিটে ৫ বার ভুল হলে ১৫ মিনিট 429 `RATE_LIMITED`। আবার সক্রিয় করতে (`isActive: true`) পাসওয়ার্ড লাগে না। কারণ: লম্বা সময় লগইন থাকা ডিভাইসে কেউ বসে অন্যকে বন্ধ করে দিতে না পারে।
 
 ### `POST users/:userId/reset-password`: নতুন পাসওয়ার্ড বসানো
 
-Request: `{ "newPassword": "<new password>" }` → Response: **204**। ইউজারের সব সেশন শেষ হয়, আর লক থাকলে খুলে যায়। নতুন পাসওয়ার্ড ইউজারকে নিরাপদ পথে জানান।
+Request: `{ "newPassword": "<new password>", "password": "<আপনার নিজের পাসওয়ার্ড>" }` → Response: **204**। ইউজারের সব সেশন শেষ হয়, আর লক থাকলে খুলে যায়। নতুন পাসওয়ার্ড ইউজারকে নিরাপদ পথে জানান।
+
+**বদল ২০২৭-০১-০২:** `password` (যিনি রিসেট করছেন তাঁর নিজের পাসওয়ার্ড) **বাধ্যতামূলক**: না দিলে 400 `PASSWORD_REQUIRED` (`password`), ভুল হলে 400 `PASSWORD_INVALID` (`password`), বারবার ভুলে 429। নতুন পাসওয়ার্ডের নিয়ম আগে যাচাই হয় (`PASSWORD_TOO_SHORT` ইত্যাদি, `newPassword`)।
 
 ### `GET settings/letterhead` ও `PUT settings/letterhead`: ছাপার লেটারহেড
 
@@ -4441,7 +4490,10 @@ query string-এর ভুলও (`?page=0`) একই রূপে আসে, `
 | **লগইন ও পাসওয়ার্ড**                                                                               |           |                                                                                                      |                                                                                                                                                                |
 | `INVALID_CREDENTIALS`                                                                             | 401       | -                                                                                                    | লগইন ব্যর্থ (ভুল পাসওয়ার্ড, অজানা ইউজার, নিষ্ক্রিয় বা লক, সবই একই)                                                                                                   |
 | `CURRENT_PASSWORD_INCORRECT`                                                                      | 400       | `currentPassword`                                                                                    | পাসওয়ার্ড বদলে বর্তমান পাসওয়ার্ড ভুল                                                                                                                               |
-| `PASSWORD_INVALID`                                                                                | 400       | `password`                                                                                           | ডাটাবেস রিসেট বা পূর্ণ ব্যাকআপে পাসওয়ার্ড ভুল                                                                                                                       |
+| `PASSWORD_INVALID`                                                                                | 400       | `password`                                                                                           | ডাটাবেস রিসেট, পূর্ণ ব্যাকআপ, ইউজার নিষ্ক্রিয় বা অন্যের পাসওয়ার্ড রিসেটে নিজের পাসওয়ার্ড ভুল                                                                                                                       |
+| `PASSWORD_REQUIRED`                                                                               | 400       | `password`                                                                                           | ইউজার নিষ্ক্রিয় বা অন্যের পাসওয়ার্ড রিসেটে নিজের পাসওয়ার্ড দেওয়া হয়নি                                                                                           |
+| `SESSION_CURRENT_NOT_ALLOWED`                                                                     | 400       | -                                                                                                    | `DELETE /auth/sessions/:id`-তে এই ডিভাইসেরই id (এটার জন্য logout)                                                                                                    |
+| `SESSION_NOT_FOUND`                                                                               | 404       | -                                                                                                    | `DELETE /auth/sessions/:id`-তে অন্যের, না-থাকা বা আগেই শেষ হওয়া সেশনের id                                                                                           |
 | `CONFIRM_TEXT_INVALID`                                                                            | 400       | `confirmText`                                                                                        | ডাটাবেস রিসেটে লেখা `RESET` নয়                                                                                                                                 |
 | `DATABASE_RESET_NOT_ALLOWED`                                                                      | 403       | -                                                                                                    | `ALLOW_DB_RESET=true` নেই                                                                                                                                      |
 | `DATABASE_RESET_FORBIDDEN`                                                                        | 403       | -                                                                                                    | ডাটাবেস রিসেট platform owner ছাড়া কেউ করতে পারেন না                                                                                                            |
