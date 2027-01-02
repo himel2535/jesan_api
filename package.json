@@ -64,7 +64,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@nestjs/cli": "12.0.13",
+    "@nestjs/cli": "12.1.0",
     "@nestjs/schematics": "12.0.13",
     "@nestjs/testing": "12.5.0",
     "@swc/core": "1.16.22",
@@ -86,5 +86,10 @@
     "typescript-eslint": "8.72.2",
     "unplugin-swc": "2.0.0",
     "vitest": "5.1.0"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0",
+    "minimatch": "11.0.33"
   }
 }
